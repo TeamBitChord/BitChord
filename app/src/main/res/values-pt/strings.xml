@@ -1205,7 +1205,7 @@
 
     <string name="equalizer_bands">Bandas</string>
 
-    <string name="equalizer_bands_footer">Moving a band leaves the preset behind and the curve becomes your own.</string>
+    <string name="equalizer_bands_footer">Ao mover uma banda, a predefinição é deixada para trás e a curva passa a ser a sua própria.</string>
 
     <string name="equalizer_reset">Redefinir todas as bandas</string>
 
@@ -1215,36 +1215,36 @@
 
     <string name="equalizer_balance_right">R</string>
 
-    <string name="equalizer_balance_footer">Shifts the sound towards one ear by quietening the other.</string>
+    <string name="equalizer_balance_footer">Desvia o som para um dos ouvidos, atenuando o som no outro.</string>
     <string name="equalizer_bitstream_title">Inativo no momento</string>
     <string name="equalizer_bitstream_subtitle">Esta faixa é enviada à saída sem decodificação</string>
     <string name="equalizer_bitstream_footer">O equalizador trabalha com áudio decodificado. Esta faixa passa como bitstream para o seu dispositivo decodificar, então não há amostras aqui para filtrar.</string>
 
-    <string name="system_equalizer">System equalizer</string>
+    <string name="system_equalizer">Equalizador do Sistema</string>
 
-    <string name="system_equalizer_subtitle">Your device\'s own panel</string>
+    <string name="system_equalizer_subtitle">O próprio painel do seu aparelho</string>
 
-    <string name="system_equalizer_footer">Runs after BitChord\'s, on the whole audio session. Using both applies both.</string>
+    <string name="system_equalizer_footer">É executado após o BitChord, em toda a sessão de áudio. Ao usar os dois, ambos são aplicados.</string>
 
     <string name="eq_preset_flat">Flat</string>
 
-    <string name="eq_preset_acoustic">Acoustic</string>
+    <string name="eq_preset_acoustic">Acústica</string>
 
-    <string name="eq_preset_bass_boost">Bass boost</string>
+    <string name="eq_preset_bass_boost">Reforço de Graves</string>
 
-    <string name="eq_preset_bass_cut">Bass cut</string>
+    <string name="eq_preset_bass_cut">Corte de Graves</string>
 
     <string name="eq_preset_vocal">Vocal</string>
 
-    <string name="eq_preset_treble_boost">Treble boost</string>
+    <string name="eq_preset_treble_boost">Reforço de Agudos</string>
 
-    <string name="eq_preset_treble_cut">Treble cut</string>
+    <string name="eq_preset_treble_cut">Corte de Agudos</string>
 
     <string name="eq_preset_loudness">Loudness</string>
 
     <string name="eq_preset_spoken_word">Spoken word</string>
 
-    <string name="eq_preset_electronic">Electronic</string>
+    <string name="eq_preset_electronic">Eletrônica</string>
 
     <string name="eq_preset_rock">Rock</string>
 
@@ -1252,7 +1252,7 @@
 
     <string name="eq_preset_jazz">Jazz</string>
 
-    <string name="eq_preset_classical">Classical</string>
+    <string name="eq_preset_classical">Clássico</string>
 
     <string name="eq_preset_small_speakers">Small speakers</string>
 
