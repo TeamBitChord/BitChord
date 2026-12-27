@@ -335,12 +335,14 @@ object SpotifyImporter {
         }
 
         // Final broad search on ALL filter (catches top-result / shelf entries
-        // that YTM omits from the strict SONGS tab).
+        // that YTM omits from the strict SONGS tab). Keep video uploads on
+        // bestVideoFallback so unrelated-artist uploads cannot bypass artist
+        // checks via TrackMatcher.best's exact-duration override.
         val allCandidates = search(primaryQuery, SearchFilter.ALL)
             .getOrThrow()
             .filterIsInstance<SearchResult.Track>()
             .map { it.song }
-        return TrackMatcher.best(allCandidates, target)
+        return TrackMatcher.best(allCandidates.filterNot { it.isVideo }, target)
             ?: TrackMatcher.bestVideoFallback(allCandidates, target)
     }
 
