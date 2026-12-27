@@ -2263,4 +2263,6 @@
     <string name="local_duplicates_later">Nanti</string>
     <string name="local_duplicates_delete_count">Hapus (%1$d)</string>
     <string name="local_duplicates_confirm_delete_count">Konfirmasi hapus (%1$d)</string>
+    <string name="retrying_match">Mencari kecocokan…</string>
+    <string name="match_retry_not_found">Masih tidak tersedia di YouTube Music</string>
 </resources>

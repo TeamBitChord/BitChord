@@ -1320,7 +1320,7 @@ private fun AppBrowseMenuBody(
     )
 }
 
-private fun buildBrowseReorderAction(
+internal fun buildBrowseReorderAction(
     playlist: UserPlaylist?,
     target: BrowseTarget,
     importEditable: LocalPlaylist?,
@@ -1356,11 +1356,12 @@ private fun buildBrowseReorderAction(
 } ?: localReorderTarget(target, importEditable)?.let { (localPlaylist, songs) ->
     {
         shell.browseActions = null
-        if (detail?.browseId != localPlaylist.playlistId) {
+        val targetBrowseId = localPlaylist.customOrderBrowseId()
+        if (detail?.browseId != targetBrowseId) {
             viewModel.openDetail(
-                browseId = localPlaylist.playlistId,
+                browseId = targetBrowseId,
                 title = localPlaylist.title,
-                subtitle = "",
+                subtitle = localPlaylist.subtitle,
                 thumbnailUrl = target.thumbnailUrl,
                 type = BrowseType.PLAYLIST,
             )

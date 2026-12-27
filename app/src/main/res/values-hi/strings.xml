@@ -2296,4 +2296,6 @@
     <string name="local_duplicates_later">बाद में</string>
     <string name="local_duplicates_delete_count">हटाएं (%1$d)</string>
     <string name="local_duplicates_confirm_delete_count">हटाने की पुष्टि (%1$d)</string>
+    <string name="retrying_match">मिलान खोजा जा रहा है…</string>
+    <string name="match_retry_not_found">YouTube Music पर अभी भी उपलब्ध नहीं है</string>
 </resources>

@@ -656,7 +656,10 @@ private fun AppReleaseDetailPage(
             actions = actions,
         )
     }
-    val reordering = shell.reorderTarget?.takeIf { it.effectiveBrowseId() == page.browseId }
+    val reordering = shell.reorderTarget?.takeIf {
+        it.playlistId.removePrefix(CUSTOM_ORDER_PLAYLIST_PREFIX) == page.browseId ||
+            it.effectiveBrowseId() == page.browseId
+    }
     val artistAllSongsLoading by viewModel.artistAllSongsLoading.collectAsStateWithLifecycle()
     DetailScreen(
         page = page,
@@ -672,7 +675,28 @@ private fun AppReleaseDetailPage(
         },
         allArtistSongsLoading = page.browseId in artistAllSongsLoading,
         onLoadAllArtistSongs = { viewModel.loadAllArtistSongs(page.browseId) },
-        onSongClick = playDetailSongs,
+        onSongClick = { songs, index ->
+            val clicked = songs.getOrNull(index)
+            if (clicked?.videoId?.startsWith(com.music.bitchord.data.model.SPOTIFY_MISSING_PREFIX) == true &&
+                SpotifySnapshotCache.isSpotifyPlaylist(page.browseId)
+            ) {
+                shell.showQueueNotice(context.getString(R.string.retrying_match))
+                viewModel.retrySpotifyTrackMatch(page.browseId, clicked) { result ->
+                    result.fold(
+                        onSuccess = { matched ->
+                            if (matched == null) {
+                                shell.showQueueNotice(context.getString(R.string.match_retry_not_found))
+                            }
+                        },
+                        onFailure = {
+                            shell.showQueueNotice(context.getString(R.string.failed))
+                        },
+                    )
+                }
+            } else {
+                playDetailSongs(songs, index)
+            }
+        },
         onSongLongPress = { shell.openSongMenu(withAlbum(it)) },
         onSongSwipe = { actions.onSongSwipe(withAlbum(it)) },
         onPlay = { songs ->
@@ -1592,23 +1616,42 @@ internal fun DetailReorderContent(
         palette = palette,
         contentPadding = PaddingValues(bottom = bottomPadding),
         onClose = onClose,
-        onResetOrder = if (
-            reordering.browseId == YtMusicRepository.LIKED_MUSIC &&
-            viewModel.hasCustomLikedOrder()
-        ) {
-            {
-                onSetSaving(true)
-                viewModel.resetLikedOrder(
-                    onOrderRestored = { natural ->
-                        onReordered(YtMusicRepository.LIKED_MUSIC, natural)
-                    },
-                ) {
-                    onSetSaving(false)
-                    onClearIfSame()
+        onResetOrder = when {
+            reordering.browseId == YtMusicRepository.LIKED_MUSIC && viewModel.hasCustomLikedOrder() -> {
+                {
+                    onSetSaving(true)
+                    viewModel.resetLikedOrder(
+                        onOrderRestored = { natural ->
+                            onReordered(YtMusicRepository.LIKED_MUSIC, natural)
+                        },
+                    ) {
+                        onSetSaving(false)
+                        onClearIfSame()
+                    }
                 }
             }
-        } else null,
+            viewModel.hasCustomPlaylistOrder(reordering.customOrderBrowseId()) -> {
+                {
+                    val browseId = reordering.customOrderBrowseId()
+                    onSetSaving(true)
+                    viewModel.resetCustomPlaylistOrder(
+                        browseId = browseId,
+                        onOrderRestored = { natural ->
+                            onReordered(browseId, natural)
+                        },
+                    ) {
+                        onSetSaving(false)
+                        onClearIfSame()
+                    }
+                }
+            }
+            else -> null
+        },
         onSave = { original, reordered ->
+            val browseId = reordering.customOrderBrowseId()
+            val isLocalCustomOrder =
+                SpotifySnapshotCache.isSpotifyPlaylist(browseId) ||
+                    reordering.playlistId.startsWith(CUSTOM_ORDER_PLAYLIST_PREFIX)
             if (OfflinePlaylists.isOfflinePlaylist(reordering.playlistId)) {
                 onSetSaving(true)
                 scope.launch {
@@ -1618,7 +1661,7 @@ internal fun DetailReorderContent(
                     onSetSaving(false)
                     onNotice(context.getString(if (saved) R.string.playlist_reordered else R.string.reorder_failed))
                     if (saved) {
-                        onReordered(reordering.effectiveBrowseId(), reordered)
+                        onReordered(browseId, reordered)
                         onClearIfSame()
                     }
                 }
@@ -1635,7 +1678,17 @@ internal fun DetailReorderContent(
                     onSetSaving(false)
                     onNotice(context.getString(if (saved) R.string.playlist_reordered else R.string.reorder_failed))
                     if (saved) {
-                        onReordered(reordering.effectiveBrowseId(), reordered)
+                        onReordered(browseId, reordered)
+                        onClearIfSame()
+                    }
+                }
+            } else if (isLocalCustomOrder) {
+                onSetSaving(true)
+                viewModel.saveCustomPlaylistOrder(browseId, reordered) { saved ->
+                    onSetSaving(false)
+                    onNotice(context.getString(if (saved) R.string.playlist_reordered else R.string.reorder_failed))
+                    if (saved) {
+                        onReordered(browseId, reordered)
                         onClearIfSame()
                     }
                 }
@@ -1645,7 +1698,7 @@ internal fun DetailReorderContent(
                     onSetSaving(false)
                     onNotice(context.getString(if (saved) R.string.playlist_reordered else R.string.reorder_failed))
                     if (saved) {
-                        onReordered(reordering.effectiveBrowseId(), reordered)
+                        onReordered(browseId, reordered)
                         onClearIfSame()
                     }
                 }
@@ -1654,11 +1707,20 @@ internal fun DetailReorderContent(
     )
 }
 
+internal const val CUSTOM_ORDER_PLAYLIST_PREFIX = "custom_order:"
+
+internal fun UserPlaylist.customOrderBrowseId(): String =
+    if (playlistId.startsWith(CUSTOM_ORDER_PLAYLIST_PREFIX)) {
+        playlistId.removePrefix(CUSTOM_ORDER_PLAYLIST_PREFIX)
+    } else {
+        effectiveBrowseId()
+    }
+
 internal fun localReorderTarget(
     target: BrowseTarget,
     importEditable: LocalPlaylist?,
 ): Pair<UserPlaylist, List<Song>>? {
-    val offline = OfflinePlaylists.get(target.browseId)?.takeIf { !it.isLiked && it.songs.size > 1 }
+    val offline = OfflinePlaylists.get(target.browseId)?.takeIf { it.songs.size > 1 }
     if (offline != null) {
         return UserPlaylist(
             playlistId = offline.browseId,
@@ -1667,13 +1729,27 @@ internal fun localReorderTarget(
             thumbnailUrl = target.thumbnailUrl,
         ) to offline.songs
     }
-    val imported = importEditable?.takeIf { it.songs.size > 1 } ?: return null
+    val imported = importEditable?.takeIf { it.songs.size > 1 }
+    if (imported != null) {
+        return UserPlaylist(
+            playlistId = imported.browseId,
+            title = imported.title,
+            subtitle = "",
+            thumbnailUrl = target.thumbnailUrl,
+        ) to imported.songs
+    }
+    val browseId = target.browseId ?: return null
+    val isCustomOrderEligible = target.type == BrowseType.PLAYLIST &&
+        target.songs.size > 1 &&
+        (SpotifySnapshotCache.isSpotifyPlaylist(browseId) ||
+            PlaylistSnapshotCache.isPlaylist(browseId))
+    if (!isCustomOrderEligible) return null
     return UserPlaylist(
-        playlistId = imported.browseId,
-        title = imported.title,
-        subtitle = "",
+        playlistId = "$CUSTOM_ORDER_PLAYLIST_PREFIX$browseId",
+        title = target.title,
+        subtitle = target.subtitle,
         thumbnailUrl = target.thumbnailUrl,
-    ) to imported.songs
+    ) to target.songs
 }
 
 internal fun mainContentModifier(

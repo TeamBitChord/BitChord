@@ -2253,4 +2253,6 @@
     <string name="local_duplicates_later">Daha sonra</string>
     <string name="local_duplicates_delete_count">Sil (%1$d)</string>
     <string name="local_duplicates_confirm_delete_count">Silmeyi onayla (%1$d)</string>
+    <string name="retrying_match">Eşleşme aranıyor…</string>
+    <string name="match_retry_not_found">YouTube Music\'te hâlâ kullanılamıyor</string>
 </resources>

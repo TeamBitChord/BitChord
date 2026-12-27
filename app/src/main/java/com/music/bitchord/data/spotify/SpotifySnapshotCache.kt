@@ -56,14 +56,14 @@ object SpotifySnapshotCache {
     private const val MAX_DISK_BYTES = 48L * 1024 * 1024
     private const val MAX_SNAPSHOT_BYTES = 16L * 1024 * 1024
     private const val DEFAULT_MAX_MEMORY_ENTRIES = 16
-    private const val MATCH_PARALLELISM = 4
+    private const val MATCH_PARALLELISM = 8
     private const val MATCH_RETRY_BACKOFF_MS = 1_500L
     private const val UI_FLUSH_INTERVAL_MS = 350L
     private const val UI_FLUSH_BATCH_SIZE = 12
     private const val DISK_CHECKPOINT_BATCH = 50
     private const val SCHEMA = 1
     /** Bumped when matching improves so cached playlists retry only previously missing tracks once. */
-    internal const val CURRENT_MATCH_VERSION = 2
+    internal const val CURRENT_MATCH_VERSION = 3
 
     data class MenuUiState(
         val accountKey: String = "",
@@ -239,6 +239,7 @@ object SpotifySnapshotCache {
     private val locks = ConcurrentHashMap<PlaylistKey, Any>()
     private val jobs = ConcurrentHashMap<PlaylistKey, Job>()
     private val lastProbe = ConcurrentHashMap<PlaylistKey, Long>()
+    private val retriedMatches = ConcurrentHashMap<PlaylistKey, ConcurrentHashMap<String, StoredSong>>()
 
     private val syncingLock = Any()
     private val syncingCounts = HashMap<String, Int>()
@@ -623,7 +624,7 @@ object SpotifySnapshotCache {
                         var matchResult = gate.withPermit {
                             if (activeAccountKey != key.accountKey) return@launch
                             try {
-                                Result.success(SpotifyImporter.matchTrack(track))
+                                Result.success(SpotifyImporter.matchTrackCached(track))
                             } catch (cancel: CancellationException) {
                                 throw cancel
                             } catch (err: Exception) {
@@ -636,7 +637,7 @@ object SpotifySnapshotCache {
                             matchResult = gate.withPermit {
                                 if (activeAccountKey != key.accountKey) return@launch
                                 try {
-                                    Result.success(SpotifyImporter.matchTrack(track))
+                                    Result.success(SpotifyImporter.matchTrackCached(track))
                                 } catch (cancel: CancellationException) {
                                     throw cancel
                                 } catch (err: Exception) {
@@ -693,12 +694,13 @@ object SpotifySnapshotCache {
                         }
                         if (snapshotList != null && activeAccountKey == key.accountKey) {
                             val isLiked = key.playlistId == SpotifyLibrary.LIKED_ID
-                            val snapTotal = snapshotList.size
+                            val mergedList = applyRetriedMatches(key, snapshotList)
+                            val snapTotal = mergedList.size
                             updatesFlow.emit(
                                 PlaylistUpdate(
                                     accountKey = key.accountKey,
                                     browseId = browseId,
-                                    songs = snapshotList.mapIndexed { i, e -> e.toSong(i, snapTotal, isLiked) },
+                                    songs = mergedList.mapIndexed { i, e -> e.toSong(i, snapTotal, isLiked) },
                                     complete = false,
                                     title = resolvedTitle,
                                     subtitle = resolvedSubtitle,
@@ -711,7 +713,7 @@ object SpotifySnapshotCache {
             }
 
             if (activeAccountKey != key.accountKey) return
-            val finalEntries = synchronized(workLock) { working.toList() }
+            val finalEntries = applyRetriedMatches(key, synchronized(workLock) { working.toList() })
             val finalSnapshot = PlaylistSnapshot(
                 playlistId = key.playlistId,
                 title = resolvedTitle,
@@ -879,17 +881,110 @@ object SpotifySnapshotCache {
         }.getOrNull()
     }
 
+    /**
+     * Retries YouTube Music matching for a single unavailable Spotify track in
+     * [playlistId], bypassing the positive match cache. On a network error,
+     * leaves the cached entry untouched and returns [Result.failure]. On a
+     * successful match, persists the updated snapshot and emits a
+     * [PlaylistUpdate] so the open playlist refreshes in place.
+     */
+    suspend fun retryTrackMatch(
+        context: Context,
+        cookie: String,
+        playlistId: String,
+        spotifyTrackId: String,
+    ): Result<Song?> = withContext(Dispatchers.IO) {
+        val accKey = accountKey(cookie)
+        if (accKey.isEmpty() || spotifyTrackId.isBlank()) return@withContext Result.success(null)
+        val dir = File(context.cacheDir, "spotify_snapshots").apply { mkdirs() }
+        val key = PlaylistKey(accKey, playlistId)
+        val snapshot = readPlaylist(context, cookie, playlistId) ?: return@withContext Result.success(null)
+        val matchingIndices = snapshot.entries.indices.filter { snapshot.entries[it].spotifyId == spotifyTrackId }
+        if (matchingIndices.isEmpty()) return@withContext Result.success(null)
+        val sample = snapshot.entries[matchingIndices.first()]
+        val track = SpotifyTrack(
+            id = sample.spotifyId,
+            title = sample.title,
+            artist = sample.artist,
+            album = sample.album,
+            durationMs = sample.durationMs,
+            imageUrl = sample.imageUrl,
+        )
+        val match = try {
+            SpotifyImporter.matchTrackCached(track, bypassCache = true)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (err: Exception) {
+            return@withContext Result.failure(err)
+        }
+        if (match == null) return@withContext Result.success(null)
+
+        val updatedSnapshot = synchronized(lock(key)) {
+            retriedMatches.computeIfAbsent(key) { ConcurrentHashMap() }[spotifyTrackId] = StoredSong.from(
+                match.copy(thumbnailUrl = match.thumbnailUrl ?: sample.imageUrl),
+            )
+            val latest = readPlaylistLocked(dir, key) ?: snapshot
+            val updatedEntries = latest.entries.map { entry ->
+                if (entry.spotifyId == spotifyTrackId) {
+                    entry.copy(
+                        matched = StoredSong.from(
+                            match.copy(thumbnailUrl = match.thumbnailUrl ?: entry.imageUrl),
+                        ),
+                        missing = false,
+                    )
+                } else {
+                    entry
+                }
+            }
+            val next = latest.copy(
+                entries = updatedEntries,
+                matchVersion = CURRENT_MATCH_VERSION,
+            )
+            writePlaylistLocked(dir, key, next)
+            next
+        }
+
+        val browseId = SPOTIFY_PAGE_PREFIX + playlistId
+        val isComplete = updatedSnapshot.entries.none { it.matched == null && !it.missing }
+        updatesFlow.emit(
+            PlaylistUpdate(
+                accountKey = accKey,
+                browseId = browseId,
+                songs = updatedSnapshot.toSongs(),
+                complete = isComplete,
+                title = updatedSnapshot.title,
+                subtitle = updatedSnapshot.subtitle,
+                coverUrl = updatedSnapshot.coverUrl,
+            ),
+        )
+        Result.success(match)
+    }
+
+    private fun applyRetriedMatches(key: PlaylistKey, entries: List<CachedTrackEntry>): List<CachedTrackEntry> {
+        val overlay = retriedMatches[key] ?: return entries
+        if (overlay.isEmpty()) return entries
+        return entries.map { entry ->
+            if (entry.matched == null) {
+                val retried = overlay[entry.spotifyId]
+                if (retried != null) entry.copy(matched = retried, missing = false) else entry
+            } else {
+                entry
+            }
+        }
+    }
+
     private fun writePlaylistLocked(dir: File, key: PlaylistKey, snapshot: PlaylistSnapshot) {
+        val mergedSnapshot = snapshot.copy(entries = applyRetriedMatches(key, snapshot.entries))
         val raw = json.encodeToString(
             StoredPlaylistSnapshot(
-                matchVersion = snapshot.matchVersion,
+                matchVersion = mergedSnapshot.matchVersion,
                 accountKey = key.accountKey,
                 playlistId = key.playlistId,
-                title = snapshot.title,
-                subtitle = snapshot.subtitle,
-                coverUrl = snapshot.coverUrl,
-                checkedAt = snapshot.checkedAt,
-                entries = snapshot.entries,
+                title = mergedSnapshot.title,
+                subtitle = mergedSnapshot.subtitle,
+                coverUrl = mergedSnapshot.coverUrl,
+                checkedAt = mergedSnapshot.checkedAt,
+                entries = mergedSnapshot.entries,
             ),
         )
         val bytes = raw.toByteArray(Charsets.UTF_8)
@@ -899,7 +994,7 @@ object SpotifySnapshotCache {
         try {
             out.write(bytes)
             atomic.finishWrite(out)
-            synchronized(memoryLock) { memory[key] = snapshot }
+            synchronized(memoryLock) { memory[key] = mergedSnapshot }
         } catch (e: Exception) {
             atomic.failWrite(out)
             throw e

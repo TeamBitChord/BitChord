@@ -2268,4 +2268,6 @@
     <string name="local_duplicates_later">Más tarde</string>
     <string name="local_duplicates_delete_count">Eliminar (%1$d)</string>
     <string name="local_duplicates_confirm_delete_count">Confirmar (%1$d)</string>
+    <string name="retrying_match">Buscando coincidencia…</string>
+    <string name="match_retry_not_found">Sigue sin estar disponible en YouTube Music</string>
 </resources>

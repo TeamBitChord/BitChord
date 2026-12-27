@@ -2203,4 +2203,6 @@
     <string name="local_duplicates_later">Để sau</string>
     <string name="local_duplicates_delete_count">Xóa (%1$d)</string>
     <string name="local_duplicates_confirm_delete_count">Xác nhận xóa (%1$d)</string>
+    <string name="retrying_match">Đang tìm bản khớp…</string>
+    <string name="match_retry_not_found">Vẫn chưa có trên YouTube Music</string>
 </resources>

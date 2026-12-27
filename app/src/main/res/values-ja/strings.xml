@@ -2264,4 +2264,6 @@
     <string name="local_duplicates_later">後で</string>
     <string name="local_duplicates_delete_count">削除 (%1$d)</string>
     <string name="local_duplicates_confirm_delete_count">削除を確定 (%1$d)</string>
+    <string name="retrying_match">一致する曲を検索中…</string>
+    <string name="match_retry_not_found">YouTube Music ではまだ利用できません</string>
 </resources>

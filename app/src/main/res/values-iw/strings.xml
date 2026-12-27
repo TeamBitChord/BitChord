@@ -2301,4 +2301,6 @@
     <string name="local_duplicates_later">אחר כך</string>
     <string name="local_duplicates_delete_count">מחק (%1$d)</string>
     <string name="local_duplicates_confirm_delete_count">אשר מחיקה (%1$d)</string>
+    <string name="retrying_match">מחפש התאמה…</string>
+    <string name="match_retry_not_found">עדיין לא זמין ב-YouTube Music</string>
 </resources>

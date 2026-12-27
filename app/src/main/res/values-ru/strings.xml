@@ -2348,4 +2348,6 @@
     <string name="local_duplicates_later">Позже</string>
     <string name="local_duplicates_delete_count">Удалить (%1$d)</string>
     <string name="local_duplicates_confirm_delete_count">Подтвердить (%1$d)</string>
+    <string name="retrying_match">Поиск совпадения…</string>
+    <string name="match_retry_not_found">По-прежнему недоступно в YouTube Music</string>
 </resources>

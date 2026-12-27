@@ -2354,4 +2354,6 @@
     <string name="local_duplicates_later">Później</string>
     <string name="local_duplicates_delete_count">Usuń (%1$d)</string>
     <string name="local_duplicates_confirm_delete_count">Potwierdź (%1$d)</string>
+    <string name="retrying_match">Szukanie dopasowania…</string>
+    <string name="match_retry_not_found">Nadal niedostępne w YouTube Music</string>
 </resources>

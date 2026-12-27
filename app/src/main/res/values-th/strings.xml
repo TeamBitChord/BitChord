@@ -2269,4 +2269,6 @@
     <string name="local_duplicates_later">ภายหลัง</string>
     <string name="local_duplicates_delete_count">ลบ (%1$d)</string>
     <string name="local_duplicates_confirm_delete_count">ยืนยันการลบ (%1$d)</string>
+    <string name="retrying_match">กำลังค้นหาเพลงที่ตรงกัน…</string>
+    <string name="match_retry_not_found">ยังไม่พร้อมใช้งานบน YouTube Music</string>
 </resources>

@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -242,6 +243,63 @@ object SpotifyImporter {
     suspend fun matchTrack(track: SpotifyTrack): Song? =
         matchTrackWith(track) { query, filter -> YtMusicRepository.search(query, filter) }
 
+    /**
+     * Cached, singleflight-deduplicated variant of [matchTrack] for high-throughput
+     * playlist syncs. Reuses [positiveMatchCache] across playlists and link imports
+     * so duplicate tracks resolve instantly without redundant YouTube Music searches.
+     *
+     * Never caches misses or transient errors; pass [bypassCache] = true when the
+     * user explicitly retries an unavailable track.
+     */
+    suspend fun matchTrackCached(track: SpotifyTrack, bypassCache: Boolean = false): Song? {
+        val key = matchCacheKey(track)
+        while (true) {
+            if (!bypassCache) {
+                positiveMatchCache[key]?.let { return it }
+                sharedInFlight[key]?.let { existing ->
+                    try {
+                        return existing.await()
+                    } catch (cancel: CancellationException) {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        // Owner was cancelled while we are still active; retry cleanly.
+                        continue
+                    }
+                }
+            }
+            val deferred = kotlinx.coroutines.CompletableDeferred<Song?>()
+            val winner = if (bypassCache) {
+                null
+            } else {
+                sharedInFlight.putIfAbsent(key, deferred)
+            }
+            if (winner != null) {
+                try {
+                    return winner.await()
+                } catch (cancel: CancellationException) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    continue
+                }
+            }
+            try {
+                val match = matchTrack(track)
+                if (match != null) {
+                    positiveMatchCache[key] = match
+                }
+                if (!bypassCache) {
+                    sharedInFlight.remove(key, deferred)
+                }
+                deferred.complete(match)
+                return match
+            } catch (t: Throwable) {
+                if (!bypassCache) {
+                    sharedInFlight.remove(key, deferred)
+                }
+                deferred.completeExceptionally(t)
+                throw t
+            }
+        }
+    }
+
     internal suspend fun matchTrackWith(
         track: SpotifyTrack,
         search: suspend (String, SearchFilter) -> Result<List<SearchResult>>,
@@ -252,18 +310,74 @@ object SpotifyImporter {
             durationSec = track.durationMs.takeIf { it > 0 }?.div(1000),
             album = track.album,
         )
-        val query = searchQueryFor(target, track.title, track.artist)
-        val songCandidates = search(query, SearchFilter.SONGS)
+        val primaryQuery = searchQueryFor(target, track.title, track.artist)
+        val songCandidates = search(primaryQuery, SearchFilter.SONGS)
             .getOrThrow()
             .filterIsInstance<SearchResult.Track>()
             .map { it.song }
         TrackMatcher.best(songCandidates, target)?.let { return it }
 
-        val videoCandidates = search(query, SearchFilter.VIDEOS)
+        val videoCandidates = search(primaryQuery, SearchFilter.VIDEOS)
             .getOrThrow()
             .filterIsInstance<SearchResult.Track>()
             .map { it.song }
-        return TrackMatcher.bestVideoFallback(videoCandidates, target)
+        TrackMatcher.bestVideoFallback(videoCandidates, target)?.let { return it }
+
+        // Multi-query fallback cascade for tracks where YTM indexes under a
+        // secondary artist, album title, raw title, or different script.
+        val fallbacks = fallbackQueriesFor(target, track, primaryQuery)
+        for (fallbackQuery in fallbacks) {
+            val fallbackSongs = search(fallbackQuery, SearchFilter.SONGS)
+                .getOrThrow()
+                .filterIsInstance<SearchResult.Track>()
+                .map { it.song }
+            TrackMatcher.best(fallbackSongs, target)?.let { return it }
+        }
+
+        // Final broad search on ALL filter (catches top-result / shelf entries
+        // that YTM omits from the strict SONGS tab).
+        val allCandidates = search(primaryQuery, SearchFilter.ALL)
+            .getOrThrow()
+            .filterIsInstance<SearchResult.Track>()
+            .map { it.song }
+        return TrackMatcher.best(allCandidates, target)
+            ?: TrackMatcher.bestVideoFallback(allCandidates, target)
+    }
+
+    internal fun fallbackQueriesFor(
+        target: TrackMatcher.Target,
+        track: SpotifyTrack,
+        primaryQuery: String,
+    ): List<String> {
+        val seen = LinkedHashSet<String>()
+        seen.add(primaryQuery.trim().lowercase())
+        val out = mutableListOf<String>()
+        fun addIfNew(q: String) {
+            val trimmed = q.trim()
+            if (trimmed.isNotEmpty() && seen.add(trimmed.lowercase())) {
+                out.add(trimmed)
+            }
+        }
+        val cleanTitle = TrackMatcher.titleQuery(target)
+        val primaryArtist = TrackMatcher.primaryArtist(track.artist)
+        val secondaryArtist = track.artist
+            .split(',', '&', ';')
+            .map { it.trim() }
+            .firstOrNull { it.isNotEmpty() && !it.equals(primaryArtist, ignoreCase = true) }
+        if (cleanTitle.isNotBlank() && !secondaryArtist.isNullOrBlank()) {
+            addIfNew("$cleanTitle $secondaryArtist")
+        }
+        val cleanAlbum = track.album?.trim().orEmpty()
+        if (cleanTitle.isNotBlank() && cleanAlbum.isNotBlank() && !cleanAlbum.equals(cleanTitle, ignoreCase = true)) {
+            addIfNew("$cleanTitle $cleanAlbum")
+        }
+        if (track.title.isNotBlank() && primaryArtist.isNotBlank()) {
+            addIfNew("${track.title.trim()} $primaryArtist")
+        }
+        if (cleanTitle.isNotBlank()) {
+            addIfNew(cleanTitle)
+        }
+        return out
     }
 
     private fun searchQueryFor(target: TrackMatcher.Target, rawTitle: String, rawArtist: String): String {
@@ -352,6 +466,8 @@ object SpotifyImporter {
         },
     )
 
+    private val sharedInFlight = ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<Song?>>()
+
     /** Releases cached positive track matches under memory pressure. */
     fun trimMemory() {
         positiveMatchCache.clear()
@@ -359,6 +475,9 @@ object SpotifyImporter {
 
     private fun matchCacheKey(track: SpotifyImportTrack, cleanLang: String?): String =
         "${track.title.trim().lowercase()}|${track.artist.trim().lowercase()}|${track.durationMs?.div(1000) ?: -1}|${cleanLang?.lowercase().orEmpty()}"
+
+    private fun matchCacheKey(track: SpotifyTrack): String =
+        "${track.title.trim().lowercase()}|${track.artist.trim().lowercase()}|${track.durationMs.takeIf { it > 0 }?.div(1000) ?: -1}|"
 
     /**
      * Resolves a list of tracks to full Song objects using Innertube search.
