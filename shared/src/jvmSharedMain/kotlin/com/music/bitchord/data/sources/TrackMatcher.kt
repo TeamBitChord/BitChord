@@ -699,13 +699,17 @@ object TrackMatcher {
      * with two spellings of its credit, and refusing that pairing is what kept
      * the module out of the way of the very tracks it held.
      *
-     * A side with no credit at all scores zero rather than failing: there is
-     * nothing to disagree with, and the title has already had to match exactly.
+     * When the target itself carries no artist credit at all, any candidate
+     * scores zero so title-only matching still works. When the target *does*
+     * name an artist, a candidate with no credit cannot verify identity and
+     * returns null — refusing uncredited tracks on video switches and keeping
+     * them out of the video-drift allowance and credited tier in [ranked].
      */
     private fun artistScore(wanted: String, got: String): Int? {
         val want = artistNames(wanted)
         val have = artistNames(got)
-        if (want.isEmpty() || have.isEmpty()) return 0
+        if (want.isEmpty()) return 0
+        if (have.isEmpty()) return null
         val shared = sharesArtist(wanted, got)
         if (!shared) return null
         return if (want == have) ARTIST_EXACT else ARTIST_SHARED
