@@ -1549,46 +1549,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     ): List<Song> = playlistManagementDelegate.applyLikedOrderIfNeeded(browseId, listener, songs)
 
     fun hasCustomLikedOrder(): Boolean = playlistManagementDelegate.hasCustomLikedOrder()
-
-    fun hasCustomPlaylistOrder(browseId: String): Boolean =
-        playlistManagementDelegate.hasCustomPlaylistOrder(browseId)
-
-    fun saveCustomPlaylistOrder(
-        browseId: String,
-        reordered: List<Song>,
-        onResult: (Boolean) -> Unit = {},
-    ) = playlistManagementDelegate.saveCustomPlaylistOrder(browseId, reordered, onResult)
-
-    fun resetCustomPlaylistOrder(
-        browseId: String,
-        onOrderRestored: (List<Song>) -> Unit = {},
-        onResult: (Boolean) -> Unit = {},
-    ) = playlistManagementDelegate.resetCustomPlaylistOrder(
-        browseId = browseId,
-        onOrderRestored = onOrderRestored,
-        onResult = onResult,
-    )
-
-    fun retrySpotifyTrackMatch(
-        browseId: String,
-        song: Song,
-        onResult: (Result<Song?>) -> Unit = {},
-    ) {
-        val cookie = AppSettings.spotifySpdcToken.value
-        val playlistId = browseId.removePrefix(SPOTIFY_PAGE_PREFIX)
-        val spotifyId = song.videoId.removePrefix(SPOTIFY_MISSING_PREFIX)
-            .takeIf { it.isNotBlank() && it != song.videoId }
-            ?: return onResult(Result.success(null))
-        viewModelScope.launch {
-            val result = com.music.bitchord.data.spotify.SpotifySnapshotCache.retryTrackMatch(
-                getApplication(),
-                cookie,
-                playlistId,
-                spotifyId,
-            )
-            onResult(result)
-        }
-    }
+    fun hasCustomPlaylistOrder(browseId: String): Boolean = playlistManagementDelegate.hasCustomPlaylistOrder(browseId)
+    fun saveCustomPlaylistOrder(browseId: String, reordered: List<Song>, onResult: (Boolean) -> Unit = {}) =
+        playlistManagementDelegate.saveCustomPlaylistOrder(browseId, reordered, onResult)
+    fun resetCustomPlaylistOrder(browseId: String, onOrderRestored: (List<Song>) -> Unit = {}, onResult: (Boolean) -> Unit = {}) =
+        playlistManagementDelegate.resetCustomPlaylistOrder(browseId, onOrderRestored, onResult)
+    fun retrySpotifyTrackMatch(browseId: String, song: Song, onResult: (Result<Song?>) -> Unit = {}) =
+        playlistManagementDelegate.retrySpotifyTrackMatch(browseId, song, onResult)
 
     fun loadPlaylistEntries(playlist: UserPlaylist, onResult: (Result<List<Song>>) -> Unit) =
         playlistManagementDelegate.loadPlaylistEntries(playlist, onResult)
