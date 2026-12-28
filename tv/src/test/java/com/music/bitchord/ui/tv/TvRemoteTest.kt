@@ -1,8 +1,10 @@
 package com.music.bitchord.ui.tv
 
+import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.tv.components.TvFreshPress
 import com.music.bitchord.ui.tv.dialogs.changesPartyServer
+import com.music.bitchord.ui.tv.player.tvRestShift
 import com.music.bitchord.ui.tv.screens.nextCacheLimit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,5 +43,25 @@ class TvRemoteTest {
         assertFalse(changesPartyServer("https://PARTY.example/", official, customServer = ""))
         assertTrue(changesPartyServer("https://other.example", official, customServer = ""))
         assertTrue(changesPartyServer(null, "https://mine.example", customServer = "https://mine.example"))
+    }
+
+    /** A still picture marks an OLED: each minute's place differs from the last, and none is off the screen. */
+    @Test
+    fun `the player never rests in one place`() {
+        (0..16).forEach { step ->
+            assertFalse(tvRestShift(step) == tvRestShift(step + 1))
+            assertTrue(tvRestShift(step).toList().all { it in -16f..16f })
+        }
+    }
+
+    /** What the home screen's cards open has to be a link the app reads. */
+    @Test
+    fun `a home screen card opens its song or its page`() {
+        fun item(videoId: String?, browseId: String?, art: String? = "https://example.com/a.jpg") =
+            ShelfItem("Title", "Subtitle", art, videoId, browseId)
+        assertEquals("https://music.youtube.com/watch?v=abc", item("abc", "MPREb_1").homeRowLink())
+        assertEquals("https://music.youtube.com/browse/MPREb_1", item(null, "MPREb_1").homeRowLink())
+        assertEquals(null, item(null, null).homeRowLink())
+        assertEquals(null, item("abc", null, art = null).homeRowLink())
     }
 }

@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -75,6 +76,7 @@ import com.music.bitchord.R
 import com.music.bitchord.connect.LanConnect
 import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.data.model.BrowseType
+import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.PlayerState
 import com.music.bitchord.ui.MainViewModel
@@ -200,6 +202,15 @@ fun TvApp(
         }
     }
 
+
+    // Home's first shelf on the TV's own home screen, unless a PIN keeps this profile private.
+    val home by viewModel.home.collectAsState()
+    val firstShelf = (home as? UiState.Success)?.data?.firstOrNull { shelf -> shelf.items.any { it.homeRowLink() != null } }
+    val context = LocalContext.current
+    LaunchedEffect(firstShelf, isCurrentProfileLocked) {
+        if (isCurrentProfileLocked) TvHomeRow.publish(context, null)
+        else if (firstShelf != null) TvHomeRow.publish(context, firstShelf)
+    }
 
     // An album or artist chosen in the player's menu, for the pages underneath to open.
     var playerRoute by remember { mutableStateOf<TvDetailRoute?>(null) }

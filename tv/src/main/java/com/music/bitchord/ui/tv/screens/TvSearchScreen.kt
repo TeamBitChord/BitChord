@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.tv.screens
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -58,6 +62,7 @@ import com.music.bitchord.ui.tv.components.TvShelf
 import com.music.bitchord.ui.tv.components.TvShelfTitle
 import com.music.bitchord.ui.tv.components.TvSongRow
 import com.music.bitchord.ui.tv.components.TvTextField
+import com.music.bitchord.ui.tv.components.TvVoiceSearchAction
 import com.music.bitchord.ui.tv.dialogs.TvSongMenu
 import com.music.bitchord.ui.tv.theme.TvDimensions
 import kotlinx.coroutines.launch
@@ -87,6 +92,7 @@ fun TvSearchScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     var menuSong by remember { mutableStateOf<Song?>(null) }
+    val microphone = remember { FocusRequester() }
 
     val listState = rememberLazyListState()
     TvChromeScrollEffect(listState)
@@ -147,21 +153,35 @@ fun TvSearchScreen(
     ) {
         item(key = "field") {
             Column(
-                modifier = Modifier.padding(horizontal = TvDimensions.SafeMarginHorizontal),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = TvDimensions.SafeMarginHorizontal),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                TvTextField(
-                    value = query,
-                    onValueChange = viewModel::onQueryChange,
-                    placeholder = stringResource(R.string.search_hint),
-                    leadingIcon = Icons.Rounded.Search,
-                    imeAction = ImeAction.Search,
-                    onImeAction = {
-                        keyboard?.hide()
-                        viewModel.submitSearch()
-                    },
-                    modifier = Modifier.widthIn(max = 576.dp),
-                )
+                // Lands on the microphone: the field raises the keyboard as soon as it has focus.
+                Row(
+                    modifier = Modifier
+                        .widthIn(max = 576.dp)
+                        .focusProperties { onEnter = { runCatching { microphone.requestFocus() } } }
+                        .focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TvVoiceSearchAction(
+                        onQuery = viewModel::searchFor,
+                        modifier = Modifier.height(43.dp).focusRequester(microphone),
+                    )
+                    TvTextField(
+                        value = query,
+                        onValueChange = viewModel::onQueryChange,
+                        placeholder = stringResource(R.string.search_hint),
+                        leadingIcon = Icons.Rounded.Search,
+                        imeAction = ImeAction.Search,
+                        onImeAction = {
+                            keyboard?.hide()
+                            viewModel.submitSearch()
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 if (resultsState != null) {
                     Spacer(modifier = Modifier.height(14.dp))
                     TvSegmented(
