@@ -55,7 +55,6 @@ import io.ktor.websocket.readText
 import java.security.interfaces.ECPublicKey
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -73,7 +72,6 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * BitChord Connect on the phone: the desktop app on the same network, as a
@@ -122,21 +120,11 @@ object LanConnect {
         }
     }
 
-    /** A desktop asking to pair; both screens show [code]. */
-    data class PairingRequest(
-        val name: String,
-        val platform: String,
-        val form: String,
-        val code: String,
-        /** A TV asking for this phone's account, rather than a computer asking to pair. */
-        val signIn: Boolean = false,
-    )
-
     private val _peers = MutableStateFlow<List<Peer>>(emptyList())
     val peers: StateFlow<List<Peer>> = _peers.asStateFlow()
 
-    private val _pairing = MutableStateFlow<PairingRequest?>(null)
-    val pairing: StateFlow<PairingRequest?> = _pairing.asStateFlow()
+    private val question = OwnerQuestion()
+    val pairing: StateFlow<PairingRequest?> = question.shown
 
     private val _paired = MutableStateFlow<List<PairedDevice>>(emptyList())
     val paired: StateFlow<List<PairedDevice>> = _paired.asStateFlow()
@@ -177,7 +165,6 @@ object LanConnect {
     private var port = 0
     private var nsdListener: NsdManager.RegistrationListener? = null
     private val sessions = ConcurrentHashMap<String, Session>()
-    private var pairingDecision: CompletableDeferred<Boolean>? = null
 
     private var speaker: PcSpeaker? = null
 
@@ -220,14 +207,6 @@ object LanConnect {
         s.forget(id)
         _paired.value = s.paired()
         sessions[id]?.close("forgotten")
-    }
-
-    fun acceptPairing() = decidePairing(true)
-
-    fun declinePairing() = decidePairing(false)
-
-    private fun decidePairing(accept: Boolean) {
-        pairingDecision?.complete(accept)
     }
 
     // ---- The speaker: this phone driving a desktop ---------------------------------
@@ -602,13 +581,11 @@ object LanConnect {
         serverNonce: ByteArray,
         offer: PairOffer,
     ): ByteArray? {
-        if (pairingDecision != null) {
+        if (!question.take()) {
             ws.sendText(ConnectError("busy"))
             ws.close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "busy"))
             return null
         }
-        val decision = CompletableDeferred<Boolean>()
-        pairingDecision = decision
         try {
             val own = ConnectCrypto.generateKeyPair()
             val ownPub = ConnectCrypto.encodePublic(own.public as ECPublicKey)
@@ -618,8 +595,9 @@ object LanConnect {
             ws.sendText(PairOffer(Base64.encodeToString(ownPub, Base64.NO_WRAP)))
             val shared = ConnectCrypto.agree(own, peer)
             val transcript = ConnectCrypto.transcript(hello.id, s.deviceId, clientNonce, serverNonce, clientPub, ownPub)
-            _pairing.value = PairingRequest(hello.name, hello.platform, hello.form, ConnectCrypto.pairingCode(shared, transcript))
-            val accepted = withTimeoutOrNull(90_000) { decision.await() } == true
+            val accepted = question.ask(
+                PairingRequest(hello.name, hello.platform, hello.form, ConnectCrypto.pairingCode(shared, transcript)),
+            )
             if (!accepted) {
                 ws.sendText(ConnectError("declined"))
                 ws.close(CloseReason(CloseReason.Codes.NORMAL, "declined"))
@@ -639,8 +617,7 @@ object LanConnect {
             _paired.value = s.paired()
             return key
         } finally {
-            _pairing.value = null
-            pairingDecision = null
+            question.release()
         }
     }
 
@@ -654,25 +631,22 @@ object LanConnect {
     ) {
         val session = if (isTv()) null else AuthStore(app).activeSession
         if (session == null) return ws.sendText(ConnectError("signed-out"))
-        if (pairingDecision != null) return ws.sendText(ConnectError("busy"))
-        val decision = CompletableDeferred<Boolean>()
-        pairingDecision = decision
-        // The TV gave up: take the question down with it.
-        val hangUp = scope.launch {
-            ws.closeReason.await()
-            decision.complete(false)
-        }
+        if (!question.take()) return ws.sendText(ConnectError("busy"))
         try {
             SignInHandoff.answer(ws, hello, s.deviceId, serverNonce, request) { code ->
-                _pairing.value = PairingRequest(hello.name, hello.platform, hello.form, code, signIn = true)
+                val asked = PairingRequest(hello.name, hello.platform, hello.form, code, signIn = true)
+                // The TV gave up: take the question down with it.
+                val hangUp = scope.launch {
+                    ws.closeReason.await()
+                    asked.decline()
+                }
                 val profile = session.profiles.firstOrNull { it.profileId == session.activeProfileId }
                 SignInAccount(session.cookie, profile?.pageId, profile?.dataSyncId, profile?.authUser)
-                    .takeIf { withTimeoutOrNull(90_000) { decision.await() } == true }
+                    .takeIf { question.ask(asked) }
+                    .also { hangUp.cancel() }
             }
         } finally {
-            hangUp.cancel()
-            _pairing.value = null
-            pairingDecision = null
+            question.release()
         }
     }
 

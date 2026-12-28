@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import com.music.bitchord.connect.LanConnect
+import com.music.bitchord.connect.PairingRequest
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.audio_output
 import com.music.bitchord.sharedui.resources.audio_output_playing
@@ -49,20 +50,20 @@ import org.jetbrains.compose.resources.stringResource as sharedString
 
 /** A computer on this network asking to pair: both screens show the same code. */
 @Composable
-fun TvPairingDialog(request: LanConnect.PairingRequest) {
+fun TvPairingDialog(request: PairingRequest) {
     TvDialog(
         title = stringResource(R.string.connect_pair_title, request.name),
         message = stringResource(R.string.connect_pair_body, request.name),
-        onDismissRequest = LanConnect::declinePairing,
+        onDismissRequest = request::decline,
     ) {
         TvPairingCode(request.code)
         Spacer(modifier = Modifier.height(21.dp))
-        TvDialogButton(text = stringResource(R.string.connect_pair_accept), onClick = LanConnect::acceptPairing)
+        TvDialogButton(text = stringResource(R.string.connect_pair_accept), onClick = request::accept)
         Spacer(modifier = Modifier.height(6.dp))
         // Focus starts here: this appears unasked, and a stray press must not pair.
         TvDialogButton(
             text = stringResource(R.string.connect_pair_decline),
-            onClick = LanConnect::declinePairing,
+            onClick = request::decline,
             initialFocus = true,
         )
     }
@@ -224,7 +225,7 @@ fun TvConnectDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun TvPairingCode(code: String) = Text(
+internal fun TvPairingCode(code: String) = Text(
     text = code.chunked(3).joinToString(" "),
     style = TvType.LargeTitle.copy(fontSize = 40.sp, lineHeight = 46.sp),
     color = TvGlass.TextPrimary,

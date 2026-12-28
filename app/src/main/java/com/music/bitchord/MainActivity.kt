@@ -6406,8 +6406,8 @@ private fun BitChordApp(
                 description = request.code.chunked(3).joinToString(" ") + "\n\n" +
                     stringResource(if (request.signIn) R.string.connect_sign_in_body else R.string.connect_pair_body, request.name),
                 confirmLabel = stringResource(if (request.signIn) R.string.sign_in else R.string.connect_pair_accept),
-                onConfirm = com.music.bitchord.connect.LanConnect::acceptPairing,
-                onDismiss = com.music.bitchord.connect.LanConnect::declinePairing,
+                onConfirm = request::accept,
+                onDismiss = request::decline,
             )
         }
 
