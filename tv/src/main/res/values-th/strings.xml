@@ -12,6 +12,8 @@
     <string name="tv_download_failed">ดาวน์โหลดไม่สำเร็จ</string>
 
     <string name="tv_automix_blurb">ผสานเพลงหนึ่งเข้ากับเพลงถัดไปตามจังหวะ</string>
+    <string name="tv_burn_in_protection">ป้องกันจอเบิร์น</string>
+    <string name="tv_burn_in_protection_blurb">ขยับภาพของเครื่องเล่นเล็กน้อยทุกนาที และหรี่ลงเมื่อไม่ได้ใช้รีโมตนานสิบนาที</string>
     <string name="tv_crossfade_blurb">ค่อยๆ ลดเสียงเพลงขณะที่เพลงถัดไปดังขึ้น เลือกเพื่อเปลี่ยนระยะเวลา</string>
     <string name="tv_autoplay_blurb">เมื่อคิวจบ จะเล่นเพลงที่คล้ายกันต่อไป</string>
     <string name="tv_equalizer_blurb">ปรับแต่งเสียงด้วยค่าที่ตั้งไว้หรือย่านความถี่เจ็ดย่านของคุณเอง</string>

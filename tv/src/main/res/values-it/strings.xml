@@ -12,6 +12,8 @@
     <string name="tv_download_failed">Download non riuscito</string>
 
     <string name="tv_automix_blurb">Fonde ogni brano con il successivo in base al tempo.</string>
+    <string name="tv_burn_in_protection">Protezione burn-in</string>
+    <string name="tv_burn_in_protection_blurb">Sposta leggermente l\'immagine del lettore ogni minuto e la attenua dopo dieci minuti senza telecomando.</string>
     <string name="tv_crossfade_blurb">Sfuma ogni brano mentre entra il successivo. Seleziona per cambiare la durata.</string>
     <string name="tv_autoplay_blurb">Quando la coda finisce, continua con musica simile.</string>
     <string name="tv_equalizer_blurb">Modella il suono con i preset o con sette bande personalizzate.</string>

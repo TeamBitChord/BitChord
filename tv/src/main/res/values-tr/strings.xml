@@ -12,6 +12,8 @@
     <string name="tv_download_failed">İndirme başarısız oldu</string>
 
     <string name="tv_automix_blurb">Bir şarkıyı temposuna uydurarak sonrakine bağlar.</string>
+    <string name="tv_burn_in_protection">Ekran yanması koruması</string>
+    <string name="tv_burn_in_protection_blurb">Oynatıcı görüntüsünü her dakika hafifçe kaydırır ve kumanda on dakika kullanılmazsa karartır.</string>
     <string name="tv_crossfade_blurb">Sonraki şarkı girerken çalan şarkıyı yavaşça kısar. Süreyi değiştirmek için seçin.</string>
     <string name="tv_autoplay_blurb">Sıra bittiğinde benzer müzikler çalmaya devam eder.</string>
     <string name="tv_equalizer_blurb">Sesi ön ayarlarla veya kendi yedi bandınızla şekillendirin.</string>

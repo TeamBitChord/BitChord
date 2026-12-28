@@ -12,6 +12,8 @@
     <string name="tv_download_failed">بارگیری ناموفق بود</string>
 
     <string name="tv_automix_blurb">هر آهنگ را متناسب با ضرب‌آهنگ به آهنگ بعدی پیوند می‌دهد.</string>
+    <string name="tv_burn_in_protection">محافظت از سوختگی صفحه</string>
+    <string name="tv_burn_in_protection_blurb">تصویر پخش‌کننده را هر دقیقه کمی جابه‌جا می‌کند و پس از ده دقیقه بدون استفاده از کنترل، آن را کم‌نور می‌کند.</string>
     <string name="tv_crossfade_blurb">هم‌زمان با شروع آهنگ بعدی، آهنگ فعلی را محو می‌کند. برای تغییر مدت انتخاب کنید.</string>
     <string name="tv_autoplay_blurb">وقتی صف تمام شود، موسیقی مشابه پخش می‌شود.</string>
     <string name="tv_equalizer_blurb">صدا را با پیش‌تنظیم‌ها یا هفت باند دلخواه شکل دهید.</string>

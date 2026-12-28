@@ -19,6 +19,8 @@
     <string name="tv_download_failed">Download failed</string>
 
     <string name="tv_automix_blurb">Blends one song into the next, matched to their tempo.</string>
+    <string name="tv_burn_in_protection">Burn-in Protection</string>
+    <string name="tv_burn_in_protection_blurb">Moves the player\'s picture slightly every minute and dims it after ten minutes without the remote.</string>
     <string name="tv_crossfade_blurb">Fades each song out as the next one fades in. Select to change the length.</string>
     <string name="tv_autoplay_blurb">When the queue ends, keeps playing similar music.</string>
     <string name="tv_equalizer_blurb">Shape the sound with presets or seven bands of your own.</string>

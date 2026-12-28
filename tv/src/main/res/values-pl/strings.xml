@@ -12,6 +12,8 @@
     <string name="tv_download_failed">Pobieranie nie powiodło się</string>
 
     <string name="tv_automix_blurb">Płynnie łączy kolejne utwory, dopasowując ich tempo.</string>
+    <string name="tv_burn_in_protection">Ochrona przed wypaleniem</string>
+    <string name="tv_burn_in_protection_blurb">Co minutę lekko przesuwa obraz odtwarzacza i przyciemnia go po dziesięciu minutach bez użycia pilota.</string>
     <string name="tv_crossfade_blurb">Wycisza każdy utwór, gdy zaczyna się następny. Wybierz, aby zmienić długość.</string>
     <string name="tv_autoplay_blurb">Gdy kolejka się skończy, odtwarza dalej podobną muzykę.</string>
     <string name="tv_equalizer_blurb">Kształtuj dźwięk za pomocą presetów lub siedmiu własnych pasm.</string>

@@ -12,6 +12,8 @@
     <string name="tv_download_failed">Échec du téléchargement</string>
 
     <string name="tv_automix_blurb">Enchaîne les titres en accordant leur tempo.</string>
+    <string name="tv_burn_in_protection">Protection contre le marquage</string>
+    <string name="tv_burn_in_protection_blurb">Déplace légèrement l\'image du lecteur chaque minute et l\'assombrit après dix minutes sans télécommande.</string>
     <string name="tv_crossfade_blurb">Baisse chaque titre pendant que le suivant démarre. Sélectionnez pour changer la durée.</string>
     <string name="tv_autoplay_blurb">À la fin de la file d\'attente, continue avec de la musique similaire.</string>
     <string name="tv_equalizer_blurb">Façonnez le son avec des préréglages ou vos sept bandes.</string>

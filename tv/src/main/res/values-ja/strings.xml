@@ -12,6 +12,8 @@
     <string name="tv_download_failed">ダウンロードに失敗しました</string>
 
     <string name="tv_automix_blurb">テンポを合わせて曲を次の曲へつなぎます。</string>
+    <string name="tv_burn_in_protection">焼き付き防止</string>
+    <string name="tv_burn_in_protection_blurb">プレーヤーの画面を1分ごとに少し動かし、リモコン操作が10分間ないと暗くします。</string>
     <string name="tv_crossfade_blurb">次の曲がフェードインする間に今の曲をフェードアウトします。選択すると長さを変更できます。</string>
     <string name="tv_autoplay_blurb">キューが終わると、似た音楽の再生を続けます。</string>
     <string name="tv_equalizer_blurb">プリセットまたは7つのバンドで音を調整します。</string>

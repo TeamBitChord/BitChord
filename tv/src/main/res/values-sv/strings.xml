@@ -12,6 +12,8 @@
     <string name="tv_download_failed">Nedladdningen misslyckades</string>
 
     <string name="tv_automix_blurb">Blandar en låt med nästa och matchar tempot.</string>
+    <string name="tv_burn_in_protection">Inbränningsskydd</string>
+    <string name="tv_burn_in_protection_blurb">Flyttar spelarens bild lite varje minut och tonar ned den efter tio minuter utan fjärrkontroll.</string>
     <string name="tv_crossfade_blurb">Tonar ut varje låt medan nästa tonas in. Välj för att ändra längden.</string>
     <string name="tv_autoplay_blurb">När kön tar slut fortsätter liknande musik att spelas.</string>
     <string name="tv_equalizer_blurb">Forma ljudet med förval eller sju egna band.</string>

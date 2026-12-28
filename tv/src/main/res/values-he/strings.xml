@@ -12,6 +12,8 @@
     <string name="tv_download_failed">ההורדה נכשלה</string>
 
     <string name="tv_automix_blurb">משלב כל שיר בשיר הבא בהתאם לקצב.</string>
+    <string name="tv_burn_in_protection">הגנה מפני צריבת מסך</string>
+    <string name="tv_burn_in_protection_blurb">מזיז מעט את תמונת הנגן בכל דקה ומעמעם אותה אחרי עשר דקות ללא שימוש בשלט.</string>
     <string name="tv_crossfade_blurb">מעמעם כל שיר בזמן שהשיר הבא נכנס. בחרו כדי לשנות את המשך.</string>
     <string name="tv_autoplay_blurb">כשהתור מסתיים, ממשיך להשמיע מוזיקה דומה.</string>
     <string name="tv_equalizer_blurb">עצבו את הצליל עם הגדרות מוכנות או עם שבעה תחומים משלכם.</string>

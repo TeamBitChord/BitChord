@@ -12,6 +12,8 @@
     <string name="tv_download_failed">Download fehlgeschlagen</string>
 
     <string name="tv_automix_blurb">Blendet einen Song passend zum Tempo in den nächsten über.</string>
+    <string name="tv_burn_in_protection">Einbrennschutz</string>
+    <string name="tv_burn_in_protection_blurb">Verschiebt das Bild des Players jede Minute leicht und dimmt es nach zehn Minuten ohne Fernbedienung.</string>
     <string name="tv_crossfade_blurb">Blendet jeden Song aus, während der nächste einsetzt. Zum Ändern der Länge auswählen.</string>
     <string name="tv_autoplay_blurb">Spielt ähnliche Musik weiter, wenn die Warteschlange endet.</string>
     <string name="tv_equalizer_blurb">Passe den Klang mit Presets oder sieben eigenen Bändern an.</string>

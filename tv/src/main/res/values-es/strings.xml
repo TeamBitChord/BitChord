@@ -12,6 +12,8 @@
     <string name="tv_download_failed">Error en la descarga</string>
 
     <string name="tv_automix_blurb">Mezcla cada canción con la siguiente según su tempo.</string>
+    <string name="tv_burn_in_protection">Protección contra quemado</string>
+    <string name="tv_burn_in_protection_blurb">Mueve ligeramente la imagen del reproductor cada minuto y la atenúa tras diez minutos sin usar el mando.</string>
     <string name="tv_crossfade_blurb">Atenúa cada canción mientras entra la siguiente. Selecciona para cambiar la duración.</string>
     <string name="tv_autoplay_blurb">Cuando termina la cola, sigue reproduciendo música similar.</string>
     <string name="tv_equalizer_blurb">Ajusta el sonido con preajustes o con siete bandas a tu gusto.</string>

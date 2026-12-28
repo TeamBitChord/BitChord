@@ -199,17 +199,19 @@ fun TvNowPlayingScreen(
     // The screen stays on for as long as the music plays, and hours of one still
     // picture mark an OLED. So the stage never rests in one place, and dims once
     // the remote has been left alone for a while.
+    val burnInProtection by TvSettings.tvBurnInProtection.collectAsState()
     var restStep by remember { mutableIntStateOf(0) }
     var resting by remember { mutableStateOf(false) }
-    LaunchedEffect(isPlaying) {
-        while (isPlaying) {
+    LaunchedEffect(isPlaying, burnInProtection) {
+        if (!burnInProtection) restStep = 0
+        while (isPlaying && burnInProtection) {
             delay(RestShiftEveryMs)
             restStep++
         }
     }
-    LaunchedEffect(lastInput, isPlaying) {
+    LaunchedEffect(lastInput, isPlaying, burnInProtection) {
         resting = false
-        if (isPlaying) {
+        if (isPlaying && burnInProtection) {
             delay(RestDimAfterMs)
             resting = true
         }

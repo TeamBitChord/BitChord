@@ -107,6 +107,7 @@ fun TvSettingsScreen(
     val themeId by TvSettings.tvTheme.collectAsState()
     val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
     val uiScale by TvSettings.tvUiScale.collectAsState()
+    val burnInProtection by TvSettings.tvBurnInProtection.collectAsState()
     val refreshRate by TvRefreshRateController.preference.collectAsState()
     val reduceMotion by AppSettings.reduceAnimation.collectAsState()
     val reduceTransparency by AppSettings.reduceDynamicBlur.collectAsState()
@@ -298,6 +299,14 @@ fun TvSettingsScreen(
                         val styles = TvPlayerStyle.entries
                         TvSettings.setTvPlayerStyle(styles[(playerStyle.ordinal + 1) % styles.size])
                     },
+                )
+            }
+            item {
+                TvListRow(
+                    title = stringResource(R.string.tv_burn_in_protection),
+                    value = tvOnOff(burnInProtection),
+                    onFocused = { blurb = R.string.tv_burn_in_protection_blurb },
+                    onClick = { TvSettings.setTvBurnInProtection(!burnInProtection) },
                 )
             }
             item {

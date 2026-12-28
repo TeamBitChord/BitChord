@@ -12,6 +12,8 @@
     <string name="tv_download_failed">下載失敗</string>
 
     <string name="tv_automix_blurb">依照節奏將一首歌自然銜接到下一首。</string>
+    <string name="tv_burn_in_protection">防烙印保護</string>
+    <string name="tv_burn_in_protection_blurb">每分鐘輕微移動播放器畫面，十分鐘未使用遙控器後調暗。</string>
     <string name="tv_crossfade_blurb">在下一首歌淡入時淡出目前歌曲。選取即可變更長度。</string>
     <string name="tv_autoplay_blurb">佇列結束後，繼續播放類似的音樂。</string>
     <string name="tv_equalizer_blurb">使用預設或自訂七個頻段來調整聲音。</string>

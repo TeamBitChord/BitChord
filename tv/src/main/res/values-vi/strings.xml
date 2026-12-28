@@ -12,6 +12,8 @@
     <string name="tv_download_failed">Tải xuống thất bại</string>
 
     <string name="tv_automix_blurb">Hòa trộn bài hát này sang bài tiếp theo theo nhịp độ.</string>
+    <string name="tv_burn_in_protection">Chống lưu ảnh</string>
+    <string name="tv_burn_in_protection_blurb">Dịch nhẹ hình ảnh của trình phát mỗi phút và làm tối sau mười phút không dùng điều khiển.</string>
     <string name="tv_crossfade_blurb">Giảm dần bài hiện tại khi bài tiếp theo vào. Chọn để đổi thời lượng.</string>
     <string name="tv_autoplay_blurb">Khi hết hàng đợi, tiếp tục phát nhạc tương tự.</string>
     <string name="tv_equalizer_blurb">Tinh chỉnh âm thanh bằng cài đặt sẵn hoặc bảy dải tần của riêng bạn.</string>

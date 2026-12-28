@@ -12,6 +12,8 @@
     <string name="tv_download_failed">Unduhan gagal</string>
 
     <string name="tv_automix_blurb">Memadukan satu lagu ke lagu berikutnya sesuai temponya.</string>
+    <string name="tv_burn_in_protection">Perlindungan burn-in</string>
+    <string name="tv_burn_in_protection_blurb">Menggeser sedikit gambar pemutar setiap menit dan meredupkannya setelah sepuluh menit tanpa remote.</string>
     <string name="tv_crossfade_blurb">Memudarkan setiap lagu saat lagu berikutnya masuk. Pilih untuk mengubah durasinya.</string>
     <string name="tv_autoplay_blurb">Saat antrean habis, terus memutar musik serupa.</string>
     <string name="tv_equalizer_blurb">Atur suara dengan preset atau tujuh pita Anda sendiri.</string>

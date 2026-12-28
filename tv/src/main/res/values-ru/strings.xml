@@ -12,6 +12,8 @@
     <string name="tv_download_failed">Не удалось скачать</string>
 
     <string name="tv_automix_blurb">Плавно сводит песни, подстраиваясь под их темп.</string>
+    <string name="tv_burn_in_protection">Защита от выгорания</string>
+    <string name="tv_burn_in_protection_blurb">Каждую минуту слегка сдвигает изображение плеера и затемняет его через десять минут без пульта.</string>
     <string name="tv_crossfade_blurb">Затихание песни, пока вступает следующая. Нажмите, чтобы изменить длительность.</string>
     <string name="tv_autoplay_blurb">Когда очередь закончится, продолжит играть похожая музыка.</string>
     <string name="tv_equalizer_blurb">Настройте звук с помощью пресетов или семи своих полос.</string>

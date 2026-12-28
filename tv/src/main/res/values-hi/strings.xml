@@ -12,6 +12,8 @@
     <string name="tv_download_failed">डाउनलोड विफल रहा</string>
 
     <string name="tv_automix_blurb">टेम्पो मिलाकर एक गाने को अगले गाने में मिलाता है।</string>
+    <string name="tv_burn_in_protection">बर्न-इन सुरक्षा</string>
+    <string name="tv_burn_in_protection_blurb">प्लेयर की तस्वीर को हर मिनट थोड़ा खिसकाता है और दस मिनट तक रिमोट इस्तेमाल न होने पर उसे मंद कर देता है।</string>
     <string name="tv_crossfade_blurb">अगला गाना शुरू होते समय मौजूदा गाने को धीमा करता है। अवधि बदलने के लिए चुनें।</string>
     <string name="tv_autoplay_blurb">कतार ख़त्म होने पर मिलता-जुलता संगीत चलाता रहता है।</string>
     <string name="tv_equalizer_blurb">प्रीसेट या अपने सात बैंड से साउंड को आकार दें।</string>

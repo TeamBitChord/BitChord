@@ -12,6 +12,8 @@
     <string name="tv_download_failed">Falha no download</string>
 
     <string name="tv_automix_blurb">Mistura uma música na próxima de acordo com o ritmo.</string>
+    <string name="tv_burn_in_protection">Proteção contra burn-in</string>
+    <string name="tv_burn_in_protection_blurb">Move ligeiramente a imagem do player a cada minuto e a escurece após dez minutos sem usar o controle.</string>
     <string name="tv_crossfade_blurb">Diminui cada música enquanto a próxima entra. Selecione para mudar a duração.</string>
     <string name="tv_autoplay_blurb">Quando a fila termina, continua tocando músicas parecidas.</string>
     <string name="tv_equalizer_blurb">Ajuste o som com predefinições ou com sete bandas suas.</string>

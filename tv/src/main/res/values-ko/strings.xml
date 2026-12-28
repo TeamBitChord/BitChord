@@ -12,6 +12,8 @@
     <string name="tv_download_failed">다운로드 실패</string>
 
     <string name="tv_automix_blurb">템포에 맞춰 한 곡을 다음 곡으로 자연스럽게 이어 줍니다.</string>
+    <string name="tv_burn_in_protection">번인 방지</string>
+    <string name="tv_burn_in_protection_blurb">플레이어 화면을 1분마다 조금씩 옮기고, 10분 동안 리모컨을 쓰지 않으면 어둡게 합니다.</string>
     <string name="tv_crossfade_blurb">다음 곡이 시작되는 동안 현재 곡을 서서히 줄입니다. 선택하면 길이를 바꿀 수 있습니다.</string>
     <string name="tv_autoplay_blurb">대기열이 끝나면 비슷한 음악을 계속 재생합니다.</string>
     <string name="tv_equalizer_blurb">프리셋이나 7개 밴드로 사운드를 조절하세요.</string>
