@@ -6,6 +6,11 @@
     <string name="download_notification_title">Laddar ner</string>
     <string name="download_notification_starting">Startar</string>
     <string name="download_notification_queued">%1$s · %2$d till i kö</string>
+    <string name="download_notification_waiting">%1$d till i kön</string>
+    <string name="download_recovery_channel_name">Återställning av nedladdningar</string>
+    <string name="download_recovery_channel_description">Återupptar nedladdningar som avbröts av en omstart</string>
+    <string name="download_recovery_title">Återupptar nedladdningar</string>
+    <string name="download_recovery_progress">Kontrollerar den avbrutna kön</string>
     <string name="upload_channel_name">Uppladdningar</string>
     <string name="upload_channel_description">Låtar som skickas till din WebDAV-server</string>
     <string name="upload_notification_title">Laddar upp</string>
@@ -591,6 +596,9 @@
     </plurals>
     <string name="your_playlists">Dina spellistor</string>
     <string name="who_can_see_it">Vem kan se den</string>
+    <string name="playlist_privacy_private">Privat</string>
+    <string name="playlist_privacy_unlisted">Olistad</string>
+    <string name="playlist_privacy_public">Offentlig</string>
     <string name="about_artist">Om artisten</string>
     <string name="recent_album">Senaste album</string>
     <string name="recent_single">Senaste singel</string>

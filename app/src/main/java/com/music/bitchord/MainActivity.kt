@@ -5552,7 +5552,10 @@ private fun BitChordApp(
                             ),
                         )
                         browseId?.let { id ->
-                            viewModel.openDetail(id, pTitle, "${songs.size} songs", songs.firstOrNull()?.thumbnailUrl)
+                            val subtitle = context.resources.getQuantityString(
+                                R.plurals.song_count_plural, songs.size, songs.size,
+                            )
+                            viewModel.openDetail(id, pTitle, subtitle, songs.firstOrNull()?.thumbnailUrl)
                         }
                     }
                 },
@@ -6260,7 +6263,7 @@ private fun BitChordApp(
                             )
                         }
                         Text(
-                            "Sign in to Discord",
+                            stringResource(R.string.sign_in_discord),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )

@@ -168,6 +168,15 @@
     <string name="retry">फिर कोशिश करें</string>
     <string name="saved_to_youtube_music">YouTube Music में सेव की गई</string>
     <string name="search">खोजें</string>
+    <string name="search_top_result">शीर्ष परिणाम</string>
+    <string name="search_filter_all">सभी</string>
+    <string name="search_filter_songs">गाने</string>
+    <string name="search_filter_videos">वीडियो</string>
+    <string name="search_type_artist">कलाकार</string>
+    <string name="search_type_other">अन्य</string>
+    <string name="search_type_query">खोज शब्द</string>
+    <string name="search_type_track">गाना</string>
+    <string name="unknown_artist">अज्ञात कलाकार</string>
     <string name="search_empty">YouTube Music पर लाखों गाने खोजें।</string>
     <string name="search_hint">कलाकार, गाने, लिरिक्स और बहुत कुछ</string>
     <string name="selected">चयनित</string>

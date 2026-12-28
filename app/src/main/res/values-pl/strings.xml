@@ -7,6 +7,11 @@
     <string name="download_notification_title">Pobieranie</string>
     <string name="download_notification_starting">Rozpoczynanie</string>
     <string name="download_notification_queued">%1$s · %2$d jeszcze w kolejce</string>
+    <string name="download_notification_waiting">Pozostałe w kolejce: %1$d</string>
+    <string name="download_recovery_channel_name">Odzyskiwanie pobierania</string>
+    <string name="download_recovery_channel_description">Wznawia pobieranie przerwane przez ponowne uruchomienie</string>
+    <string name="download_recovery_title">Wznawianie pobierania</string>
+    <string name="download_recovery_progress">Sprawdzanie przerwanej kolejki</string>
     <string name="upload_channel_name">Przesyłanie</string>
     <string name="upload_channel_description">Utwory wysyłane na twój serwer WebDAV</string>
     <string name="upload_notification_title">Przesyłanie</string>
@@ -379,6 +384,9 @@
     <string name="unknown_artist">Nieznany artysta</string>
     <string name="your_playlists">Twoje playlisty</string>
     <string name="who_can_see_it">Kto to widzi</string>
+    <string name="playlist_privacy_private">Prywatna</string>
+    <string name="playlist_privacy_unlisted">Niepubliczna</string>
+    <string name="playlist_privacy_public">Publiczna</string>
     <string name="about_artist">O artyście</string>
     <string name="about_album">O albumie</string>
     <string name="nothing_matches">Nic tu nie pasuje do „%1$s”</string>

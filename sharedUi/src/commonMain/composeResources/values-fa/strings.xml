@@ -167,6 +167,15 @@
     <string name="retry">تلاش مجدد</string>
     <string name="saved_to_youtube_music">در یوتیوب موزیک ذخیره شد</string>
     <string name="search">جست‌وجو</string>
+    <string name="search_top_result">نتیجهٔ برتر</string>
+    <string name="search_filter_all">همه</string>
+    <string name="search_filter_songs">آهنگ‌ها</string>
+    <string name="search_filter_videos">ویدیوها</string>
+    <string name="search_type_artist">هنرمند</string>
+    <string name="search_type_other">سایر</string>
+    <string name="search_type_query">عبارت جستجو</string>
+    <string name="search_type_track">آهنگ</string>
+    <string name="unknown_artist">هنرمند ناشناس</string>
     <string name="search_empty">در میان میلیون‌ها آهنگ در یوتیوب موزیک جست‌وجو کنید.</string>
     <string name="search_hint">هنرمندان، آهنگ‌ها، متن آهنگ و بیشتر</string>
     <string name="search_library_empty">در آهنگ‌های پوشهٔ موسیقی محلی خود جست‌وجو کنید.</string>

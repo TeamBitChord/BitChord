@@ -1,6 +1,7 @@
 package com.music.bitchord.ui
 
 import android.app.Application
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.music.bitchord.R
@@ -1202,9 +1203,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             publishCreatedPlaylist(
                 playlistId = playlistId,
                 title = name,
-                subtitle = getApplication<Application>().resources.getQuantityString(
-                    R.plurals.song_count_plural, accepted.size, accepted.size,
-                ),
+                subtitle = playlistSongCount(accepted.size),
                 thumbnailUrl = uniqueSongs.firstOrNull { it.videoId in accepted }?.thumbnailUrl,
             )
             val counted = HashSet<String>()
@@ -1279,7 +1278,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val created = UserPlaylist(
                             playlistId = playlistId,
                             title = name,
-                            subtitle = "${batches.sumOf { it.size }} songs",
+                            subtitle = playlistSongCount(batches.sumOf { it.size }),
                             thumbnailUrl = null,
                         )
                         _playlists.value = listOf(created) +
@@ -4209,6 +4208,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun text(id: Int): String = getApplication<Application>().getString(id)
+
+    private fun playlistSongCount(count: Int): String =
+        ContextCompat.getContextForLanguage(getApplication<Application>()).resources
+            .getQuantityString(R.plurals.song_count_plural, count, count)
 }
 
 /** Waits before each retry of a page's fill-in, as the service's own loader waits. */

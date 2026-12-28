@@ -6,6 +6,11 @@
     <string name="download_notification_title">Mengunduh</string>
     <string name="download_notification_starting">Memulai</string>
     <string name="download_notification_queued">%1$s · %2$d lagi dalam antrean</string>
+    <string name="download_notification_waiting">%1$d lagi dalam antrean</string>
+    <string name="download_recovery_channel_name">Pemulihan unduhan</string>
+    <string name="download_recovery_channel_description">Melanjutkan unduhan yang terhenti akibat mulai ulang</string>
+    <string name="download_recovery_title">Melanjutkan unduhan</string>
+    <string name="download_recovery_progress">Memeriksa antrean yang terhenti</string>
     <string name="upload_channel_name">Unggahan</string>
     <string name="upload_channel_description">Lagu yang sedang dikirim ke server WebDAV kamu</string>
     <string name="upload_notification_title">Mengunggah</string>
@@ -391,6 +396,9 @@
     </plurals>
     <string name="your_playlists">Playlist Anda</string>
     <string name="who_can_see_it">Siapa yang dapat melihatnya</string>
+    <string name="playlist_privacy_private">Pribadi</string>
+    <string name="playlist_privacy_unlisted">Tidak publik</string>
+    <string name="playlist_privacy_public">Publik</string>
     <string name="about_artist">Tentang artis</string>
     <string name="about_album">Tentang album</string>
     <string name="nothing_matches">Tidak ada yang cocok dengan “%1$s”</string>

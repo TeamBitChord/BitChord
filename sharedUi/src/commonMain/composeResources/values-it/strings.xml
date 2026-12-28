@@ -168,6 +168,15 @@
     <string name="retry">Riprova</string>
     <string name="saved_to_youtube_music">Salvato su YouTube Music</string>
     <string name="search">Cerca</string>
+    <string name="search_top_result">Risultato principale</string>
+    <string name="search_filter_all">Tutti</string>
+    <string name="search_filter_songs">Brani</string>
+    <string name="search_filter_videos">Video</string>
+    <string name="search_type_artist">artista</string>
+    <string name="search_type_other">Altro</string>
+    <string name="search_type_query">Ricerca</string>
+    <string name="search_type_track">Brano</string>
+    <string name="unknown_artist">Artista sconosciuto</string>
     <string name="search_empty">Cerca milioni di brani su YouTube Music.</string>
     <string name="search_hint">Artisti, brani, testi e altro</string>
     <string name="selected">Selezionato</string>

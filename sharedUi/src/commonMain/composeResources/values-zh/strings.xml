@@ -168,6 +168,15 @@
     <string name="retry">重试</string>
     <string name="saved_to_youtube_music">已保存到 YouTube Music</string>
     <string name="search">搜索</string>
+    <string name="search_top_result">最佳结果</string>
+    <string name="search_filter_all">全部</string>
+    <string name="search_filter_songs">歌曲</string>
+    <string name="search_filter_videos">视频</string>
+    <string name="search_type_artist">艺人</string>
+    <string name="search_type_other">其他</string>
+    <string name="search_type_query">搜索词</string>
+    <string name="search_type_track">歌曲</string>
+    <string name="unknown_artist">未知艺人</string>
     <string name="search_empty">在 YouTube Music 上搜索数百万首歌曲。</string>
     <string name="search_hint">艺人、歌曲、歌词等</string>
     <string name="selected">已选择</string>

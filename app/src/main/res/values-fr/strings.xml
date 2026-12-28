@@ -6,6 +6,11 @@
     <string name="download_notification_title">Téléchargement</string>
     <string name="download_notification_starting">Démarrage</string>
     <string name="download_notification_queued">%1$s · %2$d de plus en file d\'attente</string>
+    <string name="download_notification_waiting">%1$d de plus en attente</string>
+    <string name="download_recovery_channel_name">Récupération des téléchargements</string>
+    <string name="download_recovery_channel_description">Reprendre les téléchargements interrompus par un redémarrage</string>
+    <string name="download_recovery_title">Reprise des téléchargements</string>
+    <string name="download_recovery_progress">Vérification de la file interrompue</string>
     <string name="upload_channel_name">Envois</string>
     <string name="upload_channel_description">Titres envoyés vers votre serveur WebDAV</string>
     <string name="upload_notification_title">Envoi en cours</string>
@@ -402,6 +407,9 @@
     </plurals>
     <string name="your_playlists">Vos playlists</string>
     <string name="who_can_see_it">Qui peut la voir</string>
+    <string name="playlist_privacy_private">Privée</string>
+    <string name="playlist_privacy_unlisted">Non répertoriée</string>
+    <string name="playlist_privacy_public">Publique</string>
     <string name="about_artist">À propos de l\'artiste</string>
     <string name="about_album">À propos de l\'album</string>
     <string name="nothing_matches">Rien ne correspond à « %1$s »</string>

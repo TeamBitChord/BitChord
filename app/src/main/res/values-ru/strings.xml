@@ -6,6 +6,11 @@
     <string name="download_notification_title">Загрузка</string>
     <string name="download_notification_starting">Начало</string>
     <string name="download_notification_queued">%1$s · ещё %2$d в очереди</string>
+    <string name="download_notification_waiting">Ещё в очереди: %1$d</string>
+    <string name="download_recovery_channel_name">Восстановление загрузок</string>
+    <string name="download_recovery_channel_description">Возобновляет загрузки, прерванные перезапуском</string>
+    <string name="download_recovery_title">Возобновление загрузок</string>
+    <string name="download_recovery_progress">Проверка прерванной очереди</string>
     <string name="upload_channel_name">Загрузки на сервер</string>
     <string name="upload_channel_description">Песни, отправляемые на ваш сервер WebDAV</string>
     <string name="upload_notification_title">Отправка</string>
@@ -416,6 +421,9 @@
     </plurals>
     <string name="your_playlists">Ваши плейлисты</string>
     <string name="who_can_see_it">Кто может это видеть</string>
+    <string name="playlist_privacy_private">Личный доступ</string>
+    <string name="playlist_privacy_unlisted">Доступ по ссылке</string>
+    <string name="playlist_privacy_public">Открытый доступ</string>
     <string name="about_artist">Об исполнителе</string>
     <string name="about_album">Об альбоме</string>
     <string name="nothing_matches">Здесь ничего не соответствует запросу «%1$s»</string>

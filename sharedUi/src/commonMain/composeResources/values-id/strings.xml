@@ -168,6 +168,15 @@
     <string name="retry">Coba lagi</string>
     <string name="saved_to_youtube_music">Disimpan ke YouTube Music</string>
     <string name="search">Cari</string>
+    <string name="search_top_result">Hasil teratas</string>
+    <string name="search_filter_all">Semua</string>
+    <string name="search_filter_songs">Lagu</string>
+    <string name="search_filter_videos">Video</string>
+    <string name="search_type_artist">artis</string>
+    <string name="search_type_other">Lainnya</string>
+    <string name="search_type_query">Kata pencarian</string>
+    <string name="search_type_track">Lagu</string>
+    <string name="unknown_artist">Artis tidak dikenal</string>
     <string name="search_empty">Cari jutaan lagu di YouTube Music.</string>
     <string name="search_hint">Artis, Lagu, Lirik, dan Lainnya</string>
     <string name="selected">Dipilih</string>

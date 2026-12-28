@@ -7,6 +7,11 @@
     <string name="download_notification_title">در حال دانلود</string>
     <string name="download_notification_starting">در حال شروع</string>
     <string name="download_notification_queued">%1$s · %2$d مورد دیگر در صف</string>
+    <string name="download_notification_waiting">%1$d مورد دیگر در صف</string>
+    <string name="download_recovery_channel_name">بازیابی دانلودها</string>
+    <string name="download_recovery_channel_description">ادامهٔ دانلودهای قطع‌شده پس از راه‌اندازی مجدد</string>
+    <string name="download_recovery_title">در حال ادامهٔ دانلودها</string>
+    <string name="download_recovery_progress">در حال بررسی صف قطع‌شده</string>
     <string name="upload_channel_name">آپلودها</string>
     <string name="upload_channel_description">آهنگ‌هایی که به سرور وب‌داو شما ارسال می‌شوند</string>
     <string name="upload_notification_title">در حال آپلود</string>
@@ -611,6 +616,9 @@
     </plurals>
     <string name="your_playlists">لیست‌های پخش شما</string>
     <string name="who_can_see_it">چه کسانی می‌توانند ببینند</string>
+    <string name="playlist_privacy_private">خصوصی</string>
+    <string name="playlist_privacy_unlisted">فهرست‌نشده</string>
+    <string name="playlist_privacy_public">عمومی</string>
     <string name="about_artist">دربارهٔ هنرمند</string>
     <string name="recent_album">آلبوم اخیر</string>
     <string name="recent_single">تک‌آهنگ اخیر</string>
