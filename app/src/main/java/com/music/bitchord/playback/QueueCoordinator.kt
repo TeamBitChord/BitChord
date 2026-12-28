@@ -13,7 +13,7 @@ import com.music.bitchord.data.model.Song
 private fun Player.queueTierAt(index: Int): QueueTier = getMediaItemAt(index).queueTier
 
 /**
- * Headless orchestrator for two-tier Spotify-style queue operations.
+ * Headless orchestrator for two-tier provider-style queue operations.
  *
  * Owns timeline construction, tier assignment, deterministic queue identity assignment,
  * and user-queue pruning invariants. The list rules themselves live in [QueueTimeline],

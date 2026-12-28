@@ -68,7 +68,7 @@ internal fun isAllowedDiscordWebUrl(url: String?): Boolean {
 /**
  * Forgets the Discord login held by the in-app WebView. Discord keeps cookies
  * and WebStorage separately from the app's encrypted token; disconnecting the
- * account must clear both without touching Google's or Spotify's sessions in
+ * account must clear both without touching Google's or provider's sessions in
  * the same process-wide jar.
  */
 fun clearDiscordWebSession() {

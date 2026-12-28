@@ -7,7 +7,7 @@ import org.junit.Test
 class PlaylistImportBatchesTest {
     @Test
     fun aVideoMatchedTwiceIsSentOnce() {
-        // Two Spotify tracks matched to "v7": sent as-is, the second batch
+        // Two provider tracks matched to "v7": sent as-is, the second batch
         // repeats a video the first already put in the playlist.
         val ids = (1..50).map { "v$it" } + "v7" + listOf("x", "y")
         val batches = playlistImportBatches(ids)

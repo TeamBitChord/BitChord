@@ -1,12 +1,10 @@
 package com.music.bitchord.ui.screens
 
 import com.music.bitchord.ui.icons.SfIcons
-import com.music.bitchord.auth.clearSpotifyWebSession
+import com.music.bitchord.auth.clearExtensionWebSession
+import com.music.bitchord.extensions.InstalledExtensions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.HorizontalDivider
-import com.music.bitchord.sharedui.resources.Res
-import com.music.bitchord.sharedui.resources.spotify_logo
-import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,8 +20,18 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.MaterialTheme
 import com.music.bitchord.ui.components.IosSwitch
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
@@ -48,7 +56,8 @@ fun AccountAndScrobblingScreen(
     onOpenLastfmLogin: () -> Unit,
     onOpenResonanceLogin: () -> Unit,
     onOpenDiscord: () -> Unit,
-    onOpenSpotify: () -> Unit,
+    onOpenProvider: (String) -> Unit,
+    onImportExtension: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -74,7 +83,6 @@ fun AccountAndScrobblingScreen(
     val discordToken by AppSettings.discordToken.collectAsStateWithLifecycle()
     val discordUsername by AppSettings.discordUsername.collectAsStateWithLifecycle()
     val discordRpcEnabled by AppSettings.discordRpcEnabled.collectAsStateWithLifecycle()
-    val spotifyConnected by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
     val youtubePremiumAudio by AppSettings.youtubePremiumAudio.collectAsStateWithLifecycle()
 
     Column(
@@ -126,28 +134,66 @@ fun AccountAndScrobblingScreen(
             }
         }
 
+        val installed by InstalledExtensions.manifests.collectAsStateWithLifecycle()
+        var settingsFor by remember { mutableStateOf<String?>(null) }
+        val uiScope = rememberCoroutineScope()
         SettingsGroup(
-            header = stringResource(R.string.spotify),
-            footer = stringResource(R.string.spotify_connect_subtitle),
+            header = stringResource(R.string.provider_extensions),
+            footer = stringResource(R.string.provider_extensions_footer),
         ) {
-            SettingsRow(
-                iconPainter = painterResource(Res.drawable.spotify_logo),
-                title = stringResource(R.string.spotify),
-                subtitle = stringResource(
-                    if (spotifyConnected.isNotBlank()) R.string.connected else R.string.tap_to_connect,
-                ),
-                onClick = onOpenSpotify,
-            )
-            if (spotifyConnected.isNotBlank()) {
+            if (installed.isEmpty()) {
+                SettingsRow(
+                    icon = androidx.compose.material.icons.Icons.Rounded.Cloud,
+                    title = stringResource(R.string.provider_extension),
+                    subtitle = stringResource(R.string.tap_to_connect),
+                    onClick = onImportExtension,
+                )
+            }
+            installed.forEachIndexed { index, manifest ->
+                if (index > 0) FullWidthDivider()
+                SettingsRow(
+                    icon = androidx.compose.material.icons.Icons.Rounded.Cloud,
+                    title = manifest.name,
+                    subtitle = "${manifest.version} • ${manifest.id}",
+                    onClick = { onOpenProvider(manifest.id) },
+                )
+                if (manifest.settings.isNotEmpty()) {
+                    RowDivider()
+                    SettingsRow(
+                        icon = androidx.compose.material.icons.Icons.Rounded.Tune,
+                        title = manifest.name,
+                        subtitle = stringResource(R.string.settings),
+                        onClick = { settingsFor = manifest.id },
+                    )
+                }
                 FullWidthDivider()
                 DestructiveRow(
-                    label = stringResource(R.string.spotify_disconnect),
+                    label = stringResource(R.string.disconnect),
                     onClick = {
-                        clearSpotifyWebSession()
-                        AppSettings.setSpotifySpdcToken("")
+                        uiScope.launch {
+                            InstalledExtensions.uninstall(manifest.id)
+                            clearExtensionWebSession()
+                        }
                     },
                 )
             }
+            if (installed.isNotEmpty()) {
+                FullWidthDivider()
+                SettingsRow(
+                    icon = androidx.compose.material.icons.Icons.Rounded.Cloud,
+                    title = stringResource(R.string.provider_extension),
+                    subtitle = stringResource(R.string.tap_to_connect),
+                    onClick = onImportExtension,
+                )
+            }
+        }
+        settingsFor?.let { extId ->
+            InstalledExtensions.manifests.value.firstOrNull { it.id == extId }?.let { manifest ->
+                ExtensionSettingsDialog(
+                    manifest = manifest,
+                    onDismiss = { settingsFor = null },
+                )
+            } ?: run { settingsFor = null }
         }
 
         SettingsGroup(
@@ -415,4 +461,66 @@ fun AccountAndScrobblingScreen(
 @Composable
 private fun FullWidthDivider() {
     HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+}
+
+/** Auto-generated form for one extension's manifest-declared settings. */
+@Composable
+private fun ExtensionSettingsDialog(
+    manifest: com.music.bitchord.extensions.ExtensionManifest,
+    onDismiss: () -> Unit,
+) {
+    val bridge = InstalledExtensions.settings
+    val fields = remember(manifest.id) {
+        manifest.settings.associate { it.key to (bridge.get(manifest.id, it.key) ?: "") }
+            .toMutableMap()
+    }
+    var draft by remember(manifest.id) { mutableStateOf(fields.toMap()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(manifest.name) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                manifest.settings.forEach { setting ->
+                    Text(
+                        text = setting.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    if (setting.hint.isNotBlank()) {
+                        Text(
+                            text = setting.hint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextField(
+                        value = draft[setting.key].orEmpty(),
+                        onValueChange = { draft = draft + (setting.key to it) },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        singleLine = true,
+                        visualTransformation = if (setting.secret) {
+                            PasswordVisualTransformation()
+                        } else {
+                            VisualTransformation.None
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                for ((key, value) in draft) {
+                    bridge.set(manifest.id, key, value.ifBlank { null })
+                }
+                onDismiss()
+            }) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }

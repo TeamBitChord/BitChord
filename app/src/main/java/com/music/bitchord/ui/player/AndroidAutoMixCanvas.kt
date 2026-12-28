@@ -55,7 +55,7 @@ internal object NowPlayingCanvasDecoders {
 
         private var pendingRelease: () -> Unit = {}
 
-        // A retired Spotify Canvas or sealed-out standby closes while the mix is still
+        // A retired provider Canvas or sealed-out standby closes while the mix is still
         // animating. Keep its blocking release() off every frame of that mix.
         private fun releaseWhenIdle() {
             if (AutoMixVisualFeed.state.value?.mixActive == true) {

@@ -170,9 +170,9 @@ internal fun TvNowPlayingStage(
     // While the transport is up the lyrics fade out above it rather than run under it.
     val underControls by animateFloatAsState(if (controlsVisible) 1f else 0f, tween(320), label = "lyricsFade")
     val canvasEnabled by AppSettings.animatedCanvas.collectAsState()
-    val disableSpotifyCanvas by AppSettings.disableSpotifyCanvas.collectAsState()
+    val disableProviderCanvas by AppSettings.disableProviderCanvas.collectAsState()
     var canvas by remember(song.videoId) { mutableStateOf<CanvasArtwork?>(null) }
-    LaunchedEffect(song.videoId, canvasEnabled, disableSpotifyCanvas) {
+    LaunchedEffect(song.videoId, canvasEnabled, disableProviderCanvas) {
         canvas = null
         canvas = if (canvasEnabled) CanvasRepository.canvasFor(song) else null
     }
@@ -205,7 +205,7 @@ internal fun TvNowPlayingStage(
                 },
         ) {
             TvArtwork(url = song.thumbnailUrl, px = 720, shape = RectangleShape, modifier = Modifier.fillMaxSize())
-            canvas?.takeIf { !disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY }?.let {
+            canvas?.takeIf { !disableProviderCanvas || it.source != CanvasSource.PROVIDER }?.let {
                 CanvasArtworkPlayer(canvas = it, isPlaying = isPlaying, modifier = Modifier.fillMaxSize())
             }
         }

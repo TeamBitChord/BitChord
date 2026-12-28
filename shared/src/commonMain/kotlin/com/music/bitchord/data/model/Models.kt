@@ -430,7 +430,7 @@ const val PLAYER_ART_MEMORY_CACHE_KEY_EXTRA = "bitchord_player_art_px"
 
 enum class BrowseType { ALBUM, ARTIST, PLAYLIST, OTHER }
 
-/** A queue-level origin shown above Now Playing, in the style of Spotify. */
+/** A queue-level origin shown above Now Playing, in the style of provider. */
 enum class PlaybackSourceType {
     HOME,
     SEARCH,

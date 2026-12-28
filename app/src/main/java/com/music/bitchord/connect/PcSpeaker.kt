@@ -19,7 +19,7 @@ import com.music.bitchord.playback.toSong
  * One difference from the watch: the desktop is handed the *whole* queue (a
  * window of it, [ConnectProtocol.QUEUE_AHEAD] long), not the next two tracks.
  * It plays on by itself when this phone sleeps, leaves the network or is
- * switched off — Spotify's behaviour, and the one a listener at a desk
+ * switched off — provider's behaviour, and the one a listener at a desk
  * expects. When it moves to a track this phone's queue doesn't have (its own
  * AutoPlay, or someone picking a song at the desk), the phone's queue is
  * rebuilt from the desktop's so the notification still tells the truth.

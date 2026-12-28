@@ -8,14 +8,14 @@ import java.util.Locale
  * [CanvasArtworkPlayer][com.music.bitchord.ui.player.CanvasArtworkPlayer]'s
  * caller, to decide whether the backdrop should keep re-tinting itself off
  * the clip as it loops rather than settling on its first frame. See that
- * call site for why Spotify's Canvas gets the periodic re-tint and the other
+ * call site for why provider's Canvas gets the periodic re-tint and the other
  * three don't.
  */
-enum class CanvasSource { SPOTIFY, APPLE, OTHER }
+enum class CanvasSource { PROVIDER, APPLE, OTHER }
 
 /**
- * A looping video that stands in for a track's cover art — what Spotify calls
- * a Canvas and Apple calls motion artwork.
+ * A looping video that stands in for a track's cover art — what providers
+ * call a canvas and Apple calls motion artwork.
  *
  * [url] is what the player mounts; [fallbackUrl] is tried once if that errors,
  * which is how the Apple provider hands over a second rendition of the same

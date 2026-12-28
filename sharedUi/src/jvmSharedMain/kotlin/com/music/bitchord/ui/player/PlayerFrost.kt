@@ -70,7 +70,7 @@ val LocalPlayerFrost = staticCompositionLocalOf<PlayerFrost?> { null }
  * inside it, so the still is of the player alone. Taken when [overlayOpen]
  * turns true, and let go when it turns false.
  *
- * None while [live]: the player is then a full-screen Spotify Canvas that
+ * None while [live]: the player is then a full-screen provider Canvas that
  * keeps playing under the panels, and a still of it would sit frozen under a
  * panel over a moving picture. The panels blur it live instead, off the haze
  * the clip is a source of — see [liveMenuFrost].

@@ -96,12 +96,12 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 // The "Show all" page for the Library's Playlists and Albums shelves, laid out
-// the way Spotify's "Your Library" is: a search field, a sort / view row, and
+// the way provider's "Your Library" is: a search field, a sort / view row, and
 // a dense list of rows (square art, bold title, "Playlist • owner" beneath)
 // that can be flipped back to the card grid.
 
-/** The Library shelves that open onto [SpotifyStyleLibraryPage] instead of the plain grid. */
-fun usesSpotifyStylePage(shelf: HomeShelf): Boolean {
+/** The Library shelves that open onto [LibraryStylePage] instead of the plain grid. */
+fun usesLibraryStylePage(shelf: HomeShelf): Boolean {
     val t = shelf.title.trim()
     return t.equals("Playlists", ignoreCase = true) || t.equals("Albums", ignoreCase = true)
 }
@@ -115,7 +115,7 @@ internal fun ShelfItem.matchesLibraryQuery(query: String): Boolean {
 }
 
 @Composable
-internal fun SpotifyStyleLibraryPage(
+internal fun LibraryStylePage(
     shelf: HomeShelf,
     gridState: LazyGridState,
     pinnedPlaylists: List<String>,
@@ -180,7 +180,7 @@ internal fun SpotifyStyleLibraryPage(
                             )
                         }
                     } else {
-                        SpotifyNewPlaylistRow(onClick = onNewPlaylist)
+                        LibraryNewPlaylistRow(onClick = onNewPlaylist)
                     }
                 }
             }
@@ -202,7 +202,7 @@ internal fun SpotifyStyleLibraryPage(
                         )
                     }
                 } else {
-                    SpotifyLibraryRow(
+                    LibraryListRow(
                         item = item,
                         kindLabel = stringResource(if (isAlbums) Res.string.library_kind_album else Res.string.library_kind_playlist),
                         isPinned = pinned,
@@ -215,7 +215,7 @@ internal fun SpotifyStyleLibraryPage(
     }
 }
 
-/** A pill-shaped search field, as at the top of Spotify's library. */
+/** A pill-shaped search field, as at the top of provider's library. */
 @Composable
 internal fun LibrarySearchField(
     query: String,
@@ -304,7 +304,7 @@ private fun LibrarySortViewRow(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = sort.spotifyLabel(),
+                    text = sort.providerLabel(),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -315,7 +315,7 @@ private fun LibrarySortViewRow(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                option.spotifyLabel(),
+                                option.providerLabel(),
                                 color = if (option == sort) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             )
                         },
@@ -357,7 +357,7 @@ private fun LibrarySortViewRow(
 }
 
 @Composable
-private fun LibrarySort.spotifyLabel(): String = when (this) {
+private fun LibrarySort.providerLabel(): String = when (this) {
     LibrarySort.DEFAULT -> stringResource(Res.string.library_sort_recents)
     LibrarySort.TITLE_ASC -> stringResource(Res.string.library_sort_alphabetical)
     LibrarySort.TITLE_DESC -> stringResource(Res.string.library_sort_alphabetical_desc)
@@ -368,9 +368,9 @@ private val ROW_ART = 64.dp
 /** The gap above each row of grid cards, which the grid itself no longer adds. */
 private val GRID_ROW_GAP = 20.dp
 
-/** One Spotify-style library row: square art, bold title, "Playlist • owner" beneath. */
+/** One provider-style library row: square art, bold title, "Playlist • owner" beneath. */
 @Composable
-private fun SpotifyLibraryRow(
+private fun LibraryListRow(
     item: ShelfItem,
     kindLabel: String,
     isPinned: Boolean,
@@ -445,7 +445,7 @@ private fun SpotifyLibraryRow(
 private const val ROW_ART_PX_LIB = 226
 
 @Composable
-private fun SpotifyNewPlaylistRow(onClick: () -> Unit) {
+private fun LibraryNewPlaylistRow(onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -510,7 +510,7 @@ private fun LibraryNoMatches(query: String) {
 }
 
 /**
- * Spotify's filter chips under the Library title — "Playlists", "Albums",
+ * provider's filter chips under the Library title — "Playlists", "Albums",
  * "Artists" — each opening that shelf's full page. Only the shelves the
  * account actually has get a chip.
  */

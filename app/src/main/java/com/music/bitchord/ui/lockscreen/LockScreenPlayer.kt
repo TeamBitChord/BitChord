@@ -204,7 +204,7 @@ private val CardShape = RoundedCornerShape(30.dp)
  * The sleeve is the main player's: a still cover full-width from the top edge,
  * melting into its own pre-blurred copy below and blurred again under the
  * status bar and clock; a motion cover the same, in the portrait rendition
- * where the provider has one; a Spotify Canvas across the whole screen, the
+ * where the provider has one; a provider Canvas across the whole screen, the
  * blur then at both ends.
  */
 @Composable
@@ -329,7 +329,7 @@ internal fun LockScreenPlayer(
                         largeClock = largeClock,
                         lyricsOpen = lyricsOpen,
                         cardTop = cardTop,
-                    ) { haze, spotify ->
+                    ) { haze, fullCanvas ->
                         LockScreenChrome(
                             song = song,
                             controller = controller,
@@ -341,7 +341,7 @@ internal fun LockScreenPlayer(
                             lyricsOpen = lyricsOpen,
                             onToggleLyrics = toggleLyrics,
                             haze = haze,
-                            spotify = spotify,
+                            fullCanvas = fullCanvas,
                             largeClock = largeClock,
                             quickActions = quickActions,
                             torchAvailable = torchAvailable,
@@ -373,7 +373,7 @@ private fun clockTop(): Dp =
 
 /**
  * The artwork layers, recorded for the blurs drawn over them, with [chrome]
- * laid on top. [chrome] is told whether a full-screen Spotify Canvas is showing.
+ * laid on top. [chrome] is told whether a full-screen provider Canvas is showing.
  */
 @Composable
 private fun LockScreenSleeve(
@@ -385,7 +385,7 @@ private fun LockScreenSleeve(
     /** Lyrics are up: the whole sleeve goes behind a blur for them to sit on. */
     lyricsOpen: Boolean,
     cardTop: Dp,
-    chrome: @Composable (haze: HazeState, spotify: Boolean) -> Unit,
+    chrome: @Composable (haze: HazeState, fullCanvas: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -399,7 +399,7 @@ private fun LockScreenSleeve(
     // The rendition the main player picks at this width, so the clip it has
     // already cached is the one played here rather than a second download.
     val clip = remember(canvas, width) { canvas?.lockScreenRendition(width) }
-    val spotify = clip?.source == CanvasSource.SPOTIFY
+    val fullCanvas = clip?.source == CanvasSource.PROVIDER
     var clipAspect by remember(clip?.url) { mutableFloatStateOf(0f) }
     var clipRendered by remember(clip?.url) { mutableStateOf(false) }
     val clipShowing = clip != null && clipRendered
@@ -408,7 +408,7 @@ private fun LockScreenSleeve(
     val stillHeight = if (tallArtwork) width * 4f / 3f else width
     val clipPortrait = clipAspect > 0f && clipAspect < 1f
     val clipHeight = when {
-        spotify -> height
+        fullCanvas -> height
         clipPortrait -> minOf(width / clipAspect, height * 0.8f)
         else -> width
     }
@@ -417,7 +417,7 @@ private fun LockScreenSleeve(
     // Frames off the playing clip, for a backdrop that follows its colour as
     // the main player's does. Not for a Canvas: it is the backdrop itself.
     var liveFrame by remember(clip?.url) { mutableStateOf<ImageBitmap?>(null) }
-    val followClip = clip != null && !spotify
+    val followClip = clip != null && !fullCanvas
     val backdropFrame = liveFrame.takeIf { followClip && clipShowing }
     val statusTop = stableStatusBarInsets().asPaddingValues().calculateTopPadding()
     // Behind the status bar and the clock, and a little past it.
@@ -445,8 +445,8 @@ private fun LockScreenSleeve(
             }
             if (clip != null) {
                 // Same footprint as the still: full width, centred, the clip's own
-                // height. A Spotify Canvas is the whole screen instead.
-                val clipBox = if (spotify) Modifier.fillMaxSize() else Modifier
+                // height. A provider Canvas is the whole screen instead.
+                val clipBox = if (fullCanvas) Modifier.fillMaxSize() else Modifier
                     .offset(y = clipTop)
                     .fillMaxWidth()
                     .height(clipHeight)
@@ -460,13 +460,13 @@ private fun LockScreenSleeve(
                     frameCapturePx = if (followClip) LIVE_BACKDROP_CAPTURE_PX else 0,
                     refreshFrameEveryMs = LIVE_BACKDROP_REFRESH_MS.takeIf { followClip && isPlaying },
                     onFrameCaptured = { if (followClip) liveFrame = it },
-                    bottomFade = if (spotify) 0f else ART_FADE_FRACTION * (width / clipHeight).coerceAtMost(1f),
+                    bottomFade = if (fullCanvas) 0f else ART_FADE_FRACTION * (width / clipHeight).coerceAtMost(1f),
                     modifier = clipBox,
                 )
                 // The clip's top edge: a video surface won't take a fade from a
                 // layer round it, so the blurred cover is drawn back over it
                 // instead, solid above the clip and dissolving down into it.
-                if (!spotify && clipShowing) {
+                if (!fullCanvas && clipShowing) {
                     val clipTopPx = with(density) { clipTop.toPx() }
                     val fadePx = with(density) { (clipHeight * ART_TOP_FADE_FRACTION).toPx() }
                     SleeveBackdrop(
@@ -508,7 +508,7 @@ private fun LockScreenSleeve(
 
         // A Canvas has no blurred cover under its foot to melt into, so the
         // card and the buttons get a blurred, dimmed band of their own.
-        if (spotify && clipShowing) {
+        if (fullCanvas && clipShowing) {
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -538,7 +538,7 @@ private fun LockScreenSleeve(
             )
         }
 
-        chrome(haze, spotify && clipShowing)
+        chrome(haze, fullCanvas && clipShowing)
     }
 }
 
@@ -668,7 +668,7 @@ private fun LockScreenChrome(
     lyricsOpen: Boolean,
     onToggleLyrics: () -> Unit,
     haze: HazeState,
-    spotify: Boolean,
+    fullCanvas: Boolean,
     largeClock: Boolean,
     quickActions: Boolean,
     torchAvailable: Boolean,

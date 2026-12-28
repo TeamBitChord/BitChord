@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "spotify",
+  "name": "Spotify",
+  "version": "1.0.0",
+  "entry": "spotify.lua",
+  "capabilities": ["library", "import", "canvas"],
+  "settings": [
+    {
+      "key": "bearer",
+      "label": "Access token",
+      "hint": "From an open.spotify.com request header (Authorization: Bearer …). Needed for your library and canvas; playlist-link import works without it.",
+      "secret": true
+    },
+    {
+      "key": "client_token",
+      "label": "Client token",
+      "hint": "From the same devtools session (Client-Token header). Optional; some calls are refused without it.",
+      "secret": true
+    }
+  ],
+  "files": {}
+}

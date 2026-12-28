@@ -52,7 +52,7 @@ import java.util.Locale
 
 /**
  * A real crossfade: two tracks audible at once, the outgoing one falling as the
- * incoming one rises, the way Spotify and Apple Music do it.
+ * incoming one rises, the way provider and Apple Music do it.
  *
  * ## Why there are two players
  *

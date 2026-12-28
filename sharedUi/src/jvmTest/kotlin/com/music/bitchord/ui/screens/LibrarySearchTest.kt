@@ -36,10 +36,10 @@ class LibrarySearchTest {
     }
 
     @Test fun onlyPlaylistsAndAlbumsUseTheNewPage() {
-        assertTrue(usesSpotifyStylePage(HomeShelf("Playlists", emptyList())))
-        assertTrue(usesSpotifyStylePage(HomeShelf("Albums", emptyList())))
-        assertFalse(usesSpotifyStylePage(HomeShelf("Artists", emptyList())))
-        assertFalse(usesSpotifyStylePage(HomeShelf("On device", emptyList())))
+        assertTrue(usesLibraryStylePage(HomeShelf("Playlists", emptyList())))
+        assertTrue(usesLibraryStylePage(HomeShelf("Albums", emptyList())))
+        assertFalse(usesLibraryStylePage(HomeShelf("Artists", emptyList())))
+        assertFalse(usesLibraryStylePage(HomeShelf("On device", emptyList())))
     }
 
     @Test fun filtersAShelf() {

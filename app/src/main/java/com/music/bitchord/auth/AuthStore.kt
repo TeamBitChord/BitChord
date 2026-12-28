@@ -132,7 +132,7 @@ class AuthStore(context: Context) {
 
     /**
      * A credential that belongs to a setting: a scrobbler session key, the
-     * Spotify session cookie, a lyrics API key. Kept here, beside the other
+     * provider session cookie, a lyrics API key. Kept here, beside the other
      * credentials, rather than in the settings file — that file goes into
      * Android's Auto Backup, and this one never does. Prefixed so a settings
      * key can never collide with one of this store's own.

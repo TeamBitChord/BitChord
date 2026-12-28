@@ -85,7 +85,7 @@ redact credentials from `toString()` so an accidental log line cannot leak them.
   server and the audio URL *from* it. Requests the addon server makes to a music
   service happen on that server and are outside this app's control.
 - **TLS to the proxy.** Not supported by Android/OkHttp. See the protocol table.
-- **WebView traffic.** Google sign-in, Spotify authorization and the YouTube
+- **WebView traffic.** Google sign-in, provider authorization and the YouTube
   PoToken WebView use Android's WebView network stack, which follows the
   platform proxy rather than this app setting.
 - **No PAC or bypass list.** Every HTTP/HTTPS host follows the global setting

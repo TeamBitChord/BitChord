@@ -26,7 +26,8 @@ sealed interface AppRoute {
     data object Replay : AppRoute
     data object History : AppRoute
     data object Discord : AppRoute
-    data object Spotify : AppRoute
+    /** An installed provider extension's library page, e.g. providerId="provider". */
+    data class ExtensionLibrary(val providerId: String) : AppRoute
     data object Downloads : AppRoute
 
     /** Settings → Backup and Restore → Google Drive backup. */

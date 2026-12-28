@@ -17,7 +17,7 @@ import com.music.bitchord.data.model.withCorrectedType
  * YouTube Music has an account-level search history, but reading it back needs
  * a separate signed-in call on every keystroke's worth of empty query — and it
  * would be wrong for a signed-out user. A local list is instant, works either
- * way, and is what Spotify and Apple Music show in the same spot.
+ * way, and is what provider and Apple Music show in the same spot.
  *
  * Stored as JSON rather than a delimited string: a query can contain any
  * character, separators included.

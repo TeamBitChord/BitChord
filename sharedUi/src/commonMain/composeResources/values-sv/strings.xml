@@ -230,8 +230,6 @@
     <string name="your_listening_experience">Din lyssningsupplevelse</string>
     <string name="default_replay_holder">BitChord-lyssnare</string>
     <string name="member_since">Medlem sedan</string>
-    <string name="import_spotify">Importera från Spotify</string>
-    <string name="import_spotify_subtitle">Från en spellistlänk</string>
     <string name="sign_in_with_google">Logga in med Google</string>
     <string name="top_picks_for_you">Toppval för dig</string>
     <string name="top_pick_made_for_you">Gjort för dig</string>

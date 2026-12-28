@@ -162,6 +162,8 @@ import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.extensions.ExtensionManifest
+import com.music.bitchord.extensions.InstalledExtensions
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.playback.AudioOutputStatus
@@ -212,7 +214,6 @@ fun SettingsScreen(
     onWearOs: () -> Unit,
     /** Opens [ConnectScreen]: the BitChord desktop app on the same network. */
     onConnect: () -> Unit = {},
-    onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
     onEditSignatureApi: () -> Unit,
     /** Opens the app-wide proxy editor, under Network. */
@@ -280,6 +281,10 @@ fun SettingsScreen(
     val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val disableArtistVideo by AppSettings.disableArtistVideo.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
+    val disableProviderCanvas by AppSettings.disableProviderCanvas.collectAsStateWithLifecycle()
+    val prioritizeProviderCanvas by AppSettings.prioritizeProviderCanvas.collectAsStateWithLifecycle()
+    val preferredCanvasProviderId by AppSettings.preferredCanvasProviderId.collectAsStateWithLifecycle()
+    val extensionManifests by InstalledExtensions.manifests.collectAsStateWithLifecycle()
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
     val signatureApiUrl by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
     val proxyEnabled by AppSettings.proxyEnabled.collectAsStateWithLifecycle()
@@ -537,7 +542,7 @@ fun SettingsScreen(
                     )
                 }
                 // The other way to play with another device: your own PC, on
-                // the same network, as Spotify Connect does it.
+                // the same network, as provider Connect does it.
                 val connectTitle = stringResource(R.string.connect_to_pc)
                 row(connectTitle, "pc", "desktop", "computer", "laptop", "devices", "connect", "transfer") {
                     ConnectSettingsRow(onClick = onConnect)
@@ -1490,9 +1495,9 @@ fun SettingsScreen(
             }
             val animatedCoverArtTitle = stringResource(R.string.animated_cover_art)
             // Carries the keywords of the rows that only appear once it is on,
-            // so searching "spotify" with animated covers switched off turns up
-            // the switch that brings the Spotify row back rather than nothing.
-            row(animatedCoverArtTitle, "canvas", "video", "spotify") {
+            // so searching "provider" with animated covers switched off turns up
+            // the provider row rather than nothing (extension owns provider now).
+            row(animatedCoverArtTitle, "canvas", "video", "provider") {
                 SettingsRow(
                     icon = SfIcons.Animation,
                     title = animatedCoverArtTitle,
@@ -1535,27 +1540,22 @@ fun SettingsScreen(
                         onCheckedChange = AppSettings::setCanvasOverCellular,
                     )
                 }
-            }
-            if (animatedCanvas) {
-                val spotifyCanvasTitle = stringResource(R.string.integrate_spotify_canvas)
-                row(spotifyCanvasTitle, "spotify", "canvas", divided = false) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onSpotifyCanvasAuth)
-                            .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = spotifyCanvasTitle,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Chevron()
-                    }
+                val canvasSourceTitle = stringResource(R.string.canvas_source)
+                // Same value-and-chevron idiom as the quality ceilings above:
+                // the row shows the current pick, the page makes it.
+                row(canvasSourceTitle, "canvas", "provider", "source", "extension") {
+                    SettingsRow(
+                        icon = SfIcons.Extension,
+                        title = canvasSourceTitle,
+                        subtitle = stringResource(R.string.canvas_source_subtitle),
+                        value = canvasSourceLabel(
+                            disabled = disableProviderCanvas,
+                            prioritize = prioritizeProviderCanvas,
+                            preferredId = preferredCanvasProviderId,
+                            manifests = extensionManifests,
+                        ),
+                        onClick = { onOpenChoice(SettingsChoiceKind.CANVAS_SOURCE) },
+                    )
                 }
             }
             val artistSignaturesTitle = stringResource(R.string.artist_signatures)
@@ -2941,7 +2941,7 @@ private class SettingsGroupScope(
     /**
      * One searchable setting. [keywords] is everything somebody might type
      * looking for it: its title at least, plus whatever its subtitle or the
-     * controls under it say that the title doesn't — "Spotify", say, for the
+     * controls under it say that the title doesn't — "provider", say, for the
      * canvas link that lives under Animated cover art.
      *
      * [divided] is false for the rows drawn as part of the row above them
@@ -3443,6 +3443,33 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
 }
 
 /** The settings whose options are a page of their own — see [SettingsChoicePage]. */
+/** One canvas answer per option on the Canvas source page. `Extension`
+carries its manifest's display name so the page survives re-installs. */
+private sealed interface CanvasSourceChoice {
+    data object Automatic : CanvasSourceChoice
+    data object ProvidersFirst : CanvasSourceChoice
+    data class Extension(val providerId: String, val name: String) : CanvasSourceChoice
+    data object BuiltInOnly : CanvasSourceChoice
+}
+
+/** The row's current value: what [SettingsChoicePage] would pre-tick. */
+@Composable
+private fun canvasSourceLabel(
+    disabled: Boolean,
+    prioritize: Boolean,
+    preferredId: String?,
+    manifests: List<ExtensionManifest>,
+): String {
+    if (disabled) return stringResource(R.string.canvas_source_builtin)
+    if (preferredId != null) {
+        // A removed extension falls back to the extensions-first order
+        // rather than stranding the row on a name that is gone.
+        manifests.find { it.id == preferredId }?.let { return it.name }
+    }
+    if (prioritize) return stringResource(R.string.canvas_source_providers_first)
+    return stringResource(R.string.canvas_source_automatic)
+}
+
 enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUDIO_QUALITY_WIFI(R.string.on_wifi),
     AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
@@ -3450,6 +3477,7 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
+    CANVAS_SOURCE(R.string.canvas_source),
 }
 
 /** The main page's list of categories: a glyph and a name each, and a chevron into it. */
@@ -3579,6 +3607,81 @@ fun SettingsChoicePage(
                     footer = stringResource(R.string.font_footer),
                 ) { font ->
                     AppSettings.setAppFont(font)
+                    onChosen()
+                }
+            }
+
+            // The page is dynamic where every other choice page is static:
+            // installed extensions come and go, so the named options are
+            // rebuilt from the manifests on each visit. A stored pick whose
+            // extension is gone pre-ticks Providers first and saves nothing
+            // until the listener picks again.
+            SettingsChoiceKind.CANVAS_SOURCE -> {
+                val manifests by InstalledExtensions.manifests.collectAsStateWithLifecycle()
+                val disabled by AppSettings.disableProviderCanvas.collectAsStateWithLifecycle()
+                val prioritize by AppSettings.prioritizeProviderCanvas.collectAsStateWithLifecycle()
+                val preferred by AppSettings.preferredCanvasProviderId.collectAsStateWithLifecycle()
+                val extensions = manifests
+                    .filter { "canvas" in it.capabilities }
+                    .sortedBy { it.name }
+                val options = buildList {
+                    add(CanvasSourceChoice.Automatic)
+                    add(CanvasSourceChoice.ProvidersFirst)
+                    extensions.forEach { add(CanvasSourceChoice.Extension(it.id, it.name)) }
+                    add(CanvasSourceChoice.BuiltInOnly)
+                }
+                val selected = when {
+                    disabled -> CanvasSourceChoice.BuiltInOnly
+                    preferred != null -> options.filterIsInstance<CanvasSourceChoice.Extension>()
+                        .find { it.providerId == preferred } ?: CanvasSourceChoice.ProvidersFirst
+                    prioritize -> CanvasSourceChoice.ProvidersFirst
+                    else -> CanvasSourceChoice.Automatic
+                }
+                ChoiceGroup(
+                    options = options,
+                    selected = selected,
+                    label = { option ->
+                        when (option) {
+                            CanvasSourceChoice.Automatic -> stringResource(R.string.canvas_source_automatic)
+                            CanvasSourceChoice.ProvidersFirst -> stringResource(R.string.canvas_source_providers_first)
+                            is CanvasSourceChoice.Extension -> option.name
+                            CanvasSourceChoice.BuiltInOnly -> stringResource(R.string.canvas_source_builtin)
+                        }
+                    },
+                    detail = { option ->
+                        when (option) {
+                            CanvasSourceChoice.Automatic -> stringResource(R.string.canvas_source_automatic_detail)
+                            CanvasSourceChoice.ProvidersFirst -> stringResource(R.string.canvas_source_providers_first_detail)
+                            is CanvasSourceChoice.Extension -> stringResource(R.string.canvas_source_extension_detail)
+                            CanvasSourceChoice.BuiltInOnly -> stringResource(R.string.canvas_source_builtin_detail)
+                        }
+                    },
+                    footer = stringResource(R.string.canvas_source_footer),
+                ) { option ->
+                    // One tap writes the whole triple, so the row and the
+                    // repository can never disagree about what was picked.
+                    when (option) {
+                        CanvasSourceChoice.Automatic -> {
+                            AppSettings.setDisableProviderCanvas(false)
+                            AppSettings.setPrioritizeProviderCanvas(false)
+                            AppSettings.setPreferredCanvasProviderId(null)
+                        }
+                        CanvasSourceChoice.ProvidersFirst -> {
+                            AppSettings.setDisableProviderCanvas(false)
+                            AppSettings.setPrioritizeProviderCanvas(true)
+                            AppSettings.setPreferredCanvasProviderId(null)
+                        }
+                        is CanvasSourceChoice.Extension -> {
+                            AppSettings.setDisableProviderCanvas(false)
+                            AppSettings.setPrioritizeProviderCanvas(true)
+                            AppSettings.setPreferredCanvasProviderId(option.providerId)
+                        }
+                        CanvasSourceChoice.BuiltInOnly -> {
+                            AppSettings.setDisableProviderCanvas(true)
+                            AppSettings.setPrioritizeProviderCanvas(false)
+                            AppSettings.setPreferredCanvasProviderId(null)
+                        }
+                    }
                     onChosen()
                 }
             }

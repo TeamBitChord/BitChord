@@ -82,15 +82,15 @@ class AutoMixCanvasTest {
     }
 
     @Test
-    fun outgoingSpotifyCanvasRetiresInsteadOfJoiningTheReveal() {
-        val spotify = CanvasArtwork("outgoing.mp4", source = CanvasSource.SPOTIFY)
+    fun outgoingProviderCanvasRetiresInsteadOfJoiningTheReveal() {
+        val providerClip = CanvasArtwork("outgoing.mp4", source = CanvasSource.PROVIDER)
         val owner = AutoMixCanvasPair()
-        owner.displayed(outgoing, spotify, rendered = true)
+        owner.displayed(outgoing, providerClip, rendered = true)
         val tracks = requireNotNull(owner.start(visual, outgoing))
         assertNull(tracks.pinnedClip)
         owner.beginMix(tracks)
         assertNull(tracks.pinnedClip)
-        assertSame(spotify, tracks.retiringClip)
+        assertSame(providerClip, tracks.retiringClip)
         assertFalse(tracks.liveOutgoing)
     }
 
@@ -105,7 +105,7 @@ class AutoMixCanvasTest {
         assertNull(tracks.retiringClip)
         assertTrue(tracks.liveOutgoing)
         assertFalse(tracks.freezeOutgoing)
-        assertTrue(CanvasArtwork("x", source = CanvasSource.SPOTIFY).retiresBeforeAutoMix)
+        assertTrue(CanvasArtwork("x", source = CanvasSource.PROVIDER).retiresBeforeAutoMix)
         assertFalse(square.retiresBeforeAutoMix)
     }
 
