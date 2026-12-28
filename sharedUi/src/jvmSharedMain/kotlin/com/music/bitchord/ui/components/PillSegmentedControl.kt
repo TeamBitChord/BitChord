@@ -11,6 +11,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -155,7 +156,7 @@ fun PillSegmentedControl(
                                 val width = pillWidth.roundToInt().coerceAtLeast(0)
                                 val placeable = measurable.measure(Constraints.fixed(width, constraints.maxHeight))
                                 layout(constraints.maxWidth, constraints.maxHeight) {
-                                    placeable.place(pillStart.roundToInt(), 0)
+                                    placeable.placeRelative(pillStart.roundToInt(), 0)
                                 }
                             }
                             .clip(PillShape)
@@ -165,7 +166,7 @@ fun PillSegmentedControl(
                 options.forEachIndexed { index, label ->
                     Box(
                         modifier = Modifier
-                            .atX(starts[index])
+                            .offset { IntOffset(starts[index].roundToInt(), 0) }
                             .width(with(density) { widths[index].toDp() })
                             .clickable(
                                 enabled = enabled && index !in disabled,
@@ -194,12 +195,6 @@ fun PillSegmentedControl(
             }
         }
     }
-}
-
-/** Placed [x] pixels along. */
-private fun Modifier.atX(x: Float): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(placeable.width, placeable.height) { placeable.place(IntOffset(x.roundToInt(), 0)) }
 }
 
 private val TrackShape = SquirclePillShape()
