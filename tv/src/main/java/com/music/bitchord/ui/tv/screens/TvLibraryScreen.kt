@@ -28,8 +28,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.session.MediaController
+import com.music.bitchord.R
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.Song
@@ -51,11 +53,11 @@ import com.music.bitchord.ui.tv.theme.TvGlass
 import kotlinx.coroutines.launch
 
 /** One entry in Library's sidebar. [key] survives the library reloading under it. */
-private sealed class LibraryCategory(val key: String, val title: String) {
-    data object RecentlyPlayed : LibraryCategory("recent", "Recently Played")
-    data object Liked : LibraryCategory("liked", "Liked Songs")
-    data object Songs : LibraryCategory("songs", "Songs")
-    class Collection(val shelf: HomeShelf) : LibraryCategory("shelf:${shelf.title}", shelf.title)
+private sealed class LibraryCategory(val key: String, val title: @Composable () -> String) {
+    data object RecentlyPlayed : LibraryCategory("recent", { stringResource(R.string.history) })
+    data object Liked : LibraryCategory("liked", { stringResource(R.string.auto_liked) })
+    data object Songs : LibraryCategory("songs", { stringResource(R.string.songs) })
+    class Collection(val shelf: HomeShelf) : LibraryCategory("shelf:${shelf.title}", { shelf.title })
 }
 
 /**
@@ -112,32 +114,34 @@ fun TvLibraryScreen(
         ) {
             items(categories, key = { it.key }) { category ->
                 TvListRow(
-                    title = category.title,
+                    title = category.title(),
                     resting = if (category.key == selected.key) Color.White.copy(alpha = 0.12f) else Color.Transparent,
                     onFocused = { selectedKey = category.key },
                     onClick = { selectedKey = category.key },
                 )
             }
             item(key = "downloads") {
+                val title = stringResource(R.string.downloaded)
                 TvListRow(
-                    title = "Downloaded",
+                    title = title,
                     resting = Color.Transparent,
                     trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    onClick = { onNavigateToDetail("local:downloads", "Downloaded", "", null, BrowseType.PLAYLIST) },
+                    onClick = { onNavigateToDetail("local:downloads", title, "", null, BrowseType.PLAYLIST) },
                 )
             }
             item(key = "device") {
+                val title = stringResource(R.string.on_device)
                 TvListRow(
-                    title = "On This Device",
+                    title = title,
                     resting = Color.Transparent,
                     trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    onClick = { onNavigateToDetail("local:all", "On This Device", "", null, BrowseType.PLAYLIST) },
+                    onClick = { onNavigateToDetail("local:all", title, "", null, BrowseType.PLAYLIST) },
                 )
             }
             if (!signedIn) {
                 item(key = "signin") {
                     TvListRow(
-                        title = "Sign In…",
+                        title = stringResource(R.string.sign_in),
                         resting = Color.Transparent,
                         onClick = onOpenAccount,
                     )
@@ -213,7 +217,7 @@ private fun TvRecentlyPlayed(
         UiState.Loading -> TvPaneLoading()
         is UiState.Error -> TvErrorState(message = state.message, onRetry = { viewModel.loadHistory() })
         is UiState.Success -> if (state.data.isEmpty()) {
-            TvEmptyState(title = "Nothing Played Yet", message = "Songs you play show up here.")
+            TvEmptyState(title = stringResource(R.string.history_empty), message = stringResource(R.string.auto_empty_recents_subtitle))
         } else {
             TvLibrarySongs(state.data, playingId, isPlaying, onPlay, onSongMenu)
         }
@@ -229,7 +233,7 @@ private fun TvLibrarySongs(
     onSongMenu: (Song) -> Unit,
 ) {
     if (songs.isEmpty()) {
-        TvEmptyState(title = "No Songs", message = "There's nothing here yet.")
+        TvEmptyState(title = stringResource(R.string.tv_no_songs), message = stringResource(R.string.tv_nothing_to_play))
         return
     }
     LazyColumn(
@@ -295,7 +299,7 @@ private fun TvLibraryBanner(message: String, onRetry: () -> Unit) {
                 color = TvGlass.TextSecondary,
                 maxLines = 1,
             )
-            TvButton(text = "Reload Library", onClick = onRetry)
+            TvButton(text = stringResource(R.string.try_again), onClick = onRetry)
         }
     }
 }

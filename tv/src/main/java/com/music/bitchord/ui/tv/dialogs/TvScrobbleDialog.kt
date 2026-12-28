@@ -46,13 +46,13 @@ fun TvScrobbleDialog(onDismiss: () -> Unit) {
         ScrobbleSheet.ListenBrainz -> TvListenBrainzSignIn(onDone = { sheet = ScrobbleSheet.Services })
         ScrobbleSheet.Services -> TvDialog(
             title = stringResource(R.string.scrobbling),
-            message = "Keep a record of what you play on this TV. Select a service to connect or disconnect it.",
+            message = stringResource(R.string.tv_scrobble_blurb),
             onDismissRequest = onDismiss,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 TvListRow(
                     title = "Last.fm",
-                    value = if (lastfmConnected) "$lastfmUser · Disconnect" else "Connect",
+                    value = if (lastfmConnected) "$lastfmUser · ${stringResource(R.string.disconnect)}" else stringResource(R.string.tv_connect),
                     modifier = Modifier.tvInitialFocus(),
                     onClick = {
                         if (lastfmConnected) {
@@ -66,7 +66,7 @@ fun TvScrobbleDialog(onDismiss: () -> Unit) {
                 )
                 TvListRow(
                     title = "ListenBrainz",
-                    value = if (listenBrainzConnected) "Disconnect" else "Connect",
+                    value = if (listenBrainzConnected) stringResource(R.string.disconnect) else stringResource(R.string.tv_connect),
                     onClick = {
                         if (listenBrainzConnected) {
                             AppSettings.setListenBrainzEnabled(false)
@@ -116,15 +116,15 @@ private fun TvLastFmSignIn(onDone: () -> Unit) {
     }
 
     TvDialog(
-        title = "Connect Last.fm",
+        title = stringResource(R.string.tv_connect_service, "Last.fm"),
         message = failure?.ifBlank { stringResource(R.string.login_failed) }
-            ?: "Scan this with your phone, then allow BitChord. This screen finishes on its own.",
+            ?: stringResource(R.string.tv_lastfm_scan),
         onDismissRequest = onDone,
     ) {
         val url = page
         when {
             failure != null -> {
-                TvDialogButton(text = "Try Again", onClick = { attempt++ }, initialFocus = true)
+                TvDialogButton(text = stringResource(R.string.try_again), onClick = { attempt++ }, initialFocus = true)
                 Spacer(modifier = Modifier.height(6.dp))
             }
             url == null -> TvActivityIndicator()
@@ -146,8 +146,8 @@ private fun TvListenBrainzSignIn(onDone: () -> Unit) {
         }
     }
     TvDialog(
-        title = "Connect ListenBrainz",
-        message = "Enter the user token from listenbrainz.org/settings.",
+        title = stringResource(R.string.tv_connect_service, "ListenBrainz"),
+        message = stringResource(R.string.tv_listenbrainz_token),
         onDismissRequest = onDone,
     ) {
         TvTextField(
@@ -159,7 +159,7 @@ private fun TvListenBrainzSignIn(onDone: () -> Unit) {
             modifier = Modifier.tvInitialFocus(),
         )
         Spacer(modifier = Modifier.height(16.dp))
-        TvDialogButton(text = "Connect", enabled = token.isNotBlank(), onClick = save)
+        TvDialogButton(text = stringResource(R.string.tv_connect), enabled = token.isNotBlank(), onClick = save)
         Spacer(modifier = Modifier.height(6.dp))
         TvDialogButton(text = stringResource(R.string.cancel), onClick = onDone)
     }

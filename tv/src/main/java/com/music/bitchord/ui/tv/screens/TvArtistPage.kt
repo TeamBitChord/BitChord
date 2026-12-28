@@ -42,11 +42,13 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.music.bitchord.R
 import com.music.bitchord.data.canvas.AppleArtistArt
 import com.music.bitchord.data.canvas.AppleArtistArtRepository
 import com.music.bitchord.data.canvas.appleCatalogue
@@ -164,7 +166,7 @@ internal fun TvArtistContent(
                 if (topRelease != null) {
                     item(key = "latest", contentType = "latest") {
                         Column {
-                            TvShelfTitle(title = "Latest Release")
+                            TvShelfTitle(title = stringResource(R.string.tv_latest_release))
                             TvLatestRelease(
                                 item = topRelease,
                                 onClick = { openShelfItem(topRelease, { onPlay(listOf(it), 0) }, onNavigateToDetail) },
@@ -183,7 +185,7 @@ internal fun TvArtistContent(
                         val top = remember(songs) { songs.take(MaxTopSongs) }
                         val columns = remember(top) { top.chunked(SongsPerColumn) }
                         Column {
-                            TvShelfTitle(title = "Top Songs")
+                            TvShelfTitle(title = stringResource(R.string.top_songs))
                             TvRow(
                                 items = columns,
                                 key = { it.first().videoId },
@@ -235,7 +237,7 @@ internal fun TvArtistContent(
                 if (about != null || stats.isNotEmpty()) {
                     item(key = "about", contentType = "about") {
                         Column {
-                            TvShelfTitle(title = "About ${page?.title ?: title}")
+                            TvShelfTitle(title = stringResource(R.string.about_artist))
                             TvAbout(
                                 text = about,
                                 stats = stats,

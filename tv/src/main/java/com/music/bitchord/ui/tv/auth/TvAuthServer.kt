@@ -1,7 +1,11 @@
 package com.music.bitchord.ui.tv.auth
 
 import android.content.Context
+import android.content.res.Resources
+import android.text.TextUtils
 import android.util.Log
+import android.view.View
+import com.music.bitchord.R
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
@@ -35,6 +39,9 @@ object TvAuthServer {
 
     private const val TAG = "TvAuthServer"
     private const val DEFAULT_PORT = 8765
+
+    /** Words for the pages served to the phone, in the TV's language. Set by [start]. */
+    private lateinit var resources: Resources
 
     private var serverSocket: ServerSocket? = null
     private val isRunning = AtomicBoolean(false)
@@ -76,9 +83,11 @@ object TvAuthServer {
     }
 
     suspend fun start(
+        context: Context,
         onCookieReceived: ((String) -> Unit)? = null,
     ): Pair<Int, String>? = withContext(Dispatchers.IO) {
         stop()
+        resources = context.resources
 
         val ip = getLocalIpAddress() ?: return@withContext null
         try {
@@ -154,7 +163,7 @@ object TvAuthServer {
                 when {
                     // 1. API: Get Current Status
                     path == "/api/status" -> {
-                        val status = statusProvider?.invoke() ?: TvRemoteStatus(false, "No Song Playing", "BitChord TV", null, 0, 0)
+                        val status = statusProvider?.invoke() ?: TvRemoteStatus(false, "", "", null, 0, 0)
                         val json = JSONObject().apply {
                             put("isPlaying", status.isPlaying)
                             put("title", status.title)
@@ -218,7 +227,7 @@ object TvAuthServer {
                     // 4. API: Play Song from Phone Search
                     path == "/api/play" -> {
                         val videoId = parseFormParam(requestBody, "videoId") ?: parseQueryParam(query, "videoId")
-                        val title = parseFormParam(requestBody, "title") ?: parseQueryParam(query, "title") ?: "Track"
+                        val title = parseFormParam(requestBody, "title") ?: parseQueryParam(query, "title") ?: ""
                         val artist = parseFormParam(requestBody, "artist") ?: parseQueryParam(query, "artist") ?: ""
                         val thumb = parseFormParam(requestBody, "thumbnailUrl") ?: parseQueryParam(query, "thumbnailUrl")
 
@@ -236,7 +245,7 @@ object TvAuthServer {
                             onCookieReceived?.invoke(cookieValue)
                             sendHtmlResponse(writer, getSuccessHtml())
                         } else {
-                            sendHtmlResponse(writer, getAuthHtml(error = "No cookie detected. Please follow the instructions."))
+                            sendHtmlResponse(writer, getAuthHtml(error = html(R.string.tv_web_no_cookie)))
                         }
                     }
 
@@ -322,13 +331,26 @@ object TvAuthServer {
     // HTML Templates: Apple TV Mobile Remote & Google Sign-In Pages
     // ─────────────────────────────────────────────────────────────────────────
 
+    private fun html(id: Int): String = TextUtils.htmlEncode(resources.getString(id))
+
+    /** A quoted JavaScript string, safe inside a script element. */
+    private fun js(id: Int, vararg args: Any): String = JSONObject.quote(resources.getString(id, *args)).replace("<", "\\u003c")
+
+    /** The page's language and reading direction. */
+    private val htmlAttributes: String
+        get() {
+            val locale = resources.configuration.locales[0]
+            val rtl = TextUtils.getLayoutDirectionFromLocale(locale) == View.LAYOUT_DIRECTION_RTL
+            return "lang=\"${locale.toLanguageTag()}\" dir=\"${if (rtl) "rtl" else "ltr"}\""
+        }
+
     private fun getRemoteControlHtml(): String = """
 <!DOCTYPE html>
-<html lang="en">
+<html $htmlAttributes>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>BitChord TV • Mobile Remote</title>
+<title>${html(R.string.tv_web_remote_title)}</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 body { background: #08080B; color: #FFF; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; min-height: 100vh; padding: 18px; display: flex; flex-direction: column; align-items: center; }
@@ -365,15 +387,15 @@ body { background: #08080B; color: #FFF; font-family: -apple-system, BlinkMacSys
 <body>
 <div class="header">
   <div class="logo-badge">♪</div>
-  <h1>BitChord TV Remote</h1>
+  <h1>${html(R.string.tv_web_remote_title)}</h1>
 </div>
 
 <div class="card">
   <div class="now-playing">
     <img id="trackArt" class="art" src="" style="display:none;" />
     <div class="info">
-      <div id="trackTitle" class="title">Loading TV...</div>
-      <div id="trackArtist" class="artist">Connecting to BitChord TV</div>
+      <div id="trackTitle" class="title">${html(R.string.tv_web_connecting)}</div>
+      <div id="trackArtist" class="artist">BitChord TV</div>
     </div>
   </div>
   <div class="progress-bar" id="pBar" onclick="handleSeek(event)">
@@ -383,14 +405,14 @@ body { background: #08080B; color: #FFF; font-family: -apple-system, BlinkMacSys
     <span id="tElapsed">0:00</span>
     <span id="tRemain">-0:00</span>
   </div>
-  <div class="transport-row">
+  <div class="transport-row" dir="ltr">
     <button class="btn" onclick="sendAction('prev')">⏮</button>
     <button class="btn btn-play" id="playBtn" onclick="sendAction('play_pause')">▶</button>
     <button class="btn" onclick="sendAction('next')">⏭</button>
   </div>
 </div>
 
-<div class="card dpad-card">
+<div class="card dpad-card" dir="ltr">
   <div class="dpad-row"><button class="dpad-btn" onclick="sendAction('key_up')">▲</button></div>
   <div class="dpad-row">
     <button class="dpad-btn" onclick="sendAction('key_left')">◀</button>
@@ -399,12 +421,12 @@ body { background: #08080B; color: #FFF; font-family: -apple-system, BlinkMacSys
   </div>
   <div class="dpad-row"><button class="dpad-btn" onclick="sendAction('key_down')">▼</button></div>
   <div class="dpad-row" style="margin-top: 6px;">
-    <button class="dpad-btn" style="width: 110px;" onclick="sendAction('key_back')">Back</button>
+    <button class="dpad-btn" style="width: 110px;" onclick="sendAction('key_back')">${html(R.string.back)}</button>
   </div>
 </div>
 
 <div class="card search-card">
-  <input type="text" class="search-input" id="sQuery" placeholder="Search song to play on TV..." onkeydown="if(event.key==='Enter')searchMusic()" />
+  <input type="text" class="search-input" id="sQuery" placeholder="${html(R.string.tv_web_search_hint)}" onkeydown="if(event.key==='Enter')searchMusic()" />
   <div class="search-results" id="sResults"></div>
 </div>
 
@@ -417,7 +439,7 @@ function fmtTime(ms) {
 }
 function updateStatus() {
   fetch('/api/status').then(r => r.json()).then(data => {
-    document.getElementById('trackTitle').innerText = data.title || "No Song Playing";
+    document.getElementById('trackTitle').innerText = data.title || ${js(R.string.listen_together_nothing_playing)};
     document.getElementById('trackArtist').innerText = data.artist || "BitChord TV";
     let art = document.getElementById('trackArt');
     if (data.artworkUrl) { art.src = data.artworkUrl; art.style.display = 'block'; } else { art.style.display = 'none'; }
@@ -452,7 +474,7 @@ function searchMusic() {
       div.innerHTML = '<img class="result-thumb" src="' + (item.thumbnailUrl || '') + '" /><div class="result-text"><div class="result-title">' + item.title + '</div><div class="result-sub">' + item.subtitle + '</div></div>';
       div.onclick = () => {
         fetch('/api/play?videoId=' + encodeURIComponent(item.videoId) + '&title=' + encodeURIComponent(item.title) + '&artist=' + encodeURIComponent(item.subtitle) + '&thumbnailUrl=' + encodeURIComponent(item.thumbnailUrl), { method: 'POST' });
-        container.innerHTML = '<div style="padding:10px;text-align:center;color:#00E5FF;">Playing ' + item.title + ' on TV!</div>';
+        container.innerHTML = '<div style="padding:10px;text-align:center;color:#00E5FF;">' + ${js(R.string.tv_web_playing, "{0}")}.replace('{0}', () => item.title) + '</div>';
       };
       container.appendChild(div);
     });
@@ -467,11 +489,11 @@ updateStatus();
 
     private fun getAuthHtml(error: String? = null): String = """
 <!DOCTYPE html>
-<html lang="en">
+<html $htmlAttributes>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BitChord TV • 1-Tap Sign In</title>
+<title>${html(R.string.tv_web_sign_in_title)}</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: #08080B; color: #FFF; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; }
@@ -486,31 +508,31 @@ textarea { width: 100%; height: 90px; background: rgba(0,0,0,0.5); border: 1px s
 <body>
 <div class="card" style="text-align: center;">
   <div style="width: 52px; height: 52px; border-radius: 50%; background: #FA2D48; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; font-size: 24px;">♪</div>
-  <h1 style="font-size: 22px; font-weight: 800; margin-bottom: 6px;">Sign In to BitChord TV</h1>
-  <p style="font-size: 14px; color: #A0A0AB;">Fast & easy login from your mobile phone</p>
+  <h1 style="font-size: 22px; font-weight: 800; margin-bottom: 6px;">${html(R.string.tv_web_sign_in_title)}</h1>
+  <p style="font-size: 14px; color: #A0A0AB;">${html(R.string.tv_web_sign_in_subtitle)}</p>
 
-  <div class="step-box" style="text-align: left; margin-top: 18px;">
-    <strong>Option 1 (Fastest):</strong>
-    <ol style="margin-left: 18px; margin-top: 6px;">
-      <li>Tap the button below to open YouTube Music in your browser.</li>
-      <li>Sign in with your Google Account if not already logged in.</li>
-      <li>Return here and paste your cookie, or use the 1-click script to log in automatically!</li>
+  <div class="step-box" style="text-align: start; margin-top: 18px;">
+    <strong>${html(R.string.tv_web_option)}</strong>
+    <ol style="margin-inline-start: 18px; margin-top: 6px;">
+      <li>${html(R.string.tv_web_step_open)}</li>
+      <li>${html(R.string.tv_web_step_sign_in)}</li>
+      <li>${html(R.string.tv_web_step_return)}</li>
     </ol>
   </div>
 
   <a href="https://music.youtube.com" target="_blank" class="btn-google">
     <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/></svg>
-    Open YouTube Music on Phone
+    ${html(R.string.tv_web_open)}
   </a>
 </div>
 
 <div class="card">
-  <h2 style="font-size: 17px; font-weight: bold; margin-bottom: 8px;">Direct Session Submission</h2>
-  <p style="font-size: 13px; color: #AAA; line-height: 1.4;">Paste your YouTube Music session cookie / headers to immediately log in on TV:</p>
+  <h2 style="font-size: 17px; font-weight: bold; margin-bottom: 8px;">${html(R.string.tv_web_paste_title)}</h2>
+  <p style="font-size: 13px; color: #AAA; line-height: 1.4;">${html(R.string.tv_web_paste_message)}</p>
   ${if (error != null) "<div style='color:#FF375F;font-size:13px;margin-top:8px;'>$error</div>" else ""}
   <form action="/submit" method="POST">
-    <textarea name="cookie" placeholder="Paste SAPISID / Session Cookie here..."></textarea>
-    <button type="submit" class="btn-primary">Connect Account to TV</button>
+    <textarea name="cookie" placeholder="${html(R.string.tv_web_paste_hint)}"></textarea>
+    <button type="submit" class="btn-primary">${html(R.string.tv_web_connect)}</button>
   </form>
 </div>
 </body>
@@ -519,11 +541,11 @@ textarea { width: 100%; height: 90px; background: rgba(0,0,0,0.5); border: 1px s
 
     private fun getSuccessHtml(): String = """
 <!DOCTYPE html>
-<html lang="en">
+<html $htmlAttributes>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BitChord TV • Connected</title>
+<title>BitChord TV • ${html(R.string.connected)}</title>
 <style>
 body { background: #08080B; color: #FFF; font-family: -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; text-align: center; }
 .card { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 24px; padding: 32px; max-width: 380px; }
@@ -533,9 +555,9 @@ body { background: #08080B; color: #FFF; font-family: -apple-system, sans-serif;
 <body>
 <div class="card">
   <div style="font-size: 48px; margin-bottom: 12px;">✅</div>
-  <h1 style="font-size: 22px; font-weight: bold; margin-bottom: 8px;">Paired Successfully!</h1>
-  <p style="font-size: 14px; color: #AAA;">Your BitChord TV is now connected. You can now use the mobile remote to control playback.</p>
-  <a href="/remote" class="btn">📱 Open TV Remote</a>
+  <h1 style="font-size: 22px; font-weight: bold; margin-bottom: 8px;">${html(R.string.tv_web_paired)}</h1>
+  <p style="font-size: 14px; color: #AAA;">${html(R.string.tv_web_paired_message)}</p>
+  <a href="/remote" class="btn">📱 ${html(R.string.tv_web_open_remote)}</a>
 </div>
 </body>
 </html>

@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -94,11 +95,19 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.autoplay
+import com.music.bitchord.sharedui.resources.autoplay_empty_description
+import com.music.bitchord.sharedui.resources.hi_res_lossless
 import com.music.bitchord.sharedui.resources.ic_dolby_atmos
 import com.music.bitchord.sharedui.resources.ic_player_next
 import com.music.bitchord.sharedui.resources.ic_player_pause
 import com.music.bitchord.sharedui.resources.ic_player_play
 import com.music.bitchord.sharedui.resources.ic_player_previous
+import com.music.bitchord.sharedui.resources.open_lyrics
+import com.music.bitchord.sharedui.resources.repeat_all
+import com.music.bitchord.sharedui.resources.repeat_off
+import com.music.bitchord.sharedui.resources.repeat_one
+import com.music.bitchord.sharedui.resources.up_next
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.data.settings.TvPlayerStyle
 import com.music.bitchord.ui.player.ArtworkMeshBackdrop
@@ -119,6 +128,7 @@ import com.music.bitchord.ui.tv.theme.TvType
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import java.util.Locale
+import org.jetbrains.compose.resources.stringResource as sharedString
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Backdrop
@@ -387,25 +397,25 @@ internal fun TvTransport(
             Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 TvTransportButton(
                     icon = if (isLiked) BitChordIcons.StarFilled else BitChordIcons.Star,
-                    contentDescription = if (isLiked) "Unfavorite" else "Favorite",
+                    contentDescription = if (isLiked) stringResource(R.string.remove_from_liked) else stringResource(R.string.like),
                     onClick = onToggleLike,
                 )
                 TvTransportButton(
                     icon = BitChordIcons.LyricsQuote,
-                    contentDescription = "Lyrics",
+                    contentDescription = sharedString(Res.string.open_lyrics),
                     active = lyricsOn,
                     enabled = lyricsAvailable,
                     onClick = onToggleLyrics,
                 )
                 TvTransportButton(
                     icon = BitChordIcons.Queue,
-                    contentDescription = "Up Next",
+                    contentDescription = sharedString(Res.string.up_next),
                     active = upNextOpen,
                     onClick = onToggleUpNext,
                 )
                 TvTransportButton(
                     icon = Icons.Rounded.MoreHoriz,
-                    contentDescription = "More",
+                    contentDescription = stringResource(R.string.more),
                     onClick = onMore,
                 )
             }
@@ -503,6 +513,8 @@ private fun TvScrubber(
     LaunchedEffect(isPlaying) {
         if (isPlaying) while (true) withFrameNanos { frame.longValue = it }
     }
+    val context = LocalContext.current
+    val positionLabel = stringResource(R.string.tv_playback_position)
     val thickness by animateDpAsState(if (focused) 6.dp else 4.dp, tween(160), label = "scrubThickness")
 
     Column {
@@ -526,8 +538,8 @@ private fun TvScrubber(
                 }
                 .focusable(interactionSource = interaction)
                 .semantics {
-                    contentDescription = "Playback position"
-                    if (durationMs > 0) stateDescription = "${formatClock(position.positionMs)} of ${formatClock(durationMs)}"
+                    contentDescription = positionLabel
+                    if (durationMs > 0) stateDescription = context.getString(R.string.tv_position_of, formatClock(position.positionMs), formatClock(durationMs))
                 }
                 .drawBehind {
                     val now = frame.longValue
@@ -620,9 +632,9 @@ private fun TvQualityLine(showStats: Boolean, modifier: Modifier = Modifier) {
     val snapshot by NerdStats.current.collectAsState()
     val stats = snapshot ?: return
     val label = when {
-        stats.isDolbyAtmos -> "Dolby Atmos"
-        stats.isHiRes -> "Hi-Res Lossless"
-        stats.isLossless -> "Lossless"
+        stats.isDolbyAtmos -> stringResource(R.string.dolby_atmos)
+        stats.isHiRes -> sharedString(Res.string.hi_res_lossless)
+        stats.isLossless -> stringResource(R.string.lossless)
         else -> null
     }
     val detail = if (showStats) streamDetail(stats) else null
@@ -715,7 +727,7 @@ internal fun TvUpNext(
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Up Next",
+                text = sharedString(Res.string.up_next),
                 style = TvType.Headline,
                 color = TvGlass.TextPrimary,
                 modifier = Modifier.weight(1f),
@@ -723,7 +735,7 @@ internal fun TvUpNext(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvTransportButton(
                     icon = BitChordIcons.Shuffle,
-                    contentDescription = "Shuffle",
+                    contentDescription = stringResource(R.string.shuffle),
                     active = shuffle,
                     size = 32.dp,
                     onClick = onToggleShuffle,
@@ -731,9 +743,9 @@ internal fun TvUpNext(
                 TvTransportButton(
                     icon = if (repeatMode == Player.REPEAT_MODE_ONE) null else BitChordIcons.Repeat,
                     contentDescription = when (repeatMode) {
-                        Player.REPEAT_MODE_ONE -> "Repeat One"
-                        Player.REPEAT_MODE_ALL -> "Repeat All"
-                        else -> "Repeat Off"
+                        Player.REPEAT_MODE_ONE -> sharedString(Res.string.repeat_one)
+                        Player.REPEAT_MODE_ALL -> sharedString(Res.string.repeat_all)
+                        else -> sharedString(Res.string.repeat_off)
                     },
                     active = repeatMode != Player.REPEAT_MODE_OFF,
                     badge = if (repeatMode == Player.REPEAT_MODE_ONE) "1" else null,
@@ -742,7 +754,7 @@ internal fun TvUpNext(
                 )
                 TvTransportButton(
                     icon = BitChordIcons.Infinity,
-                    contentDescription = "Autoplay",
+                    contentDescription = sharedString(Res.string.autoplay),
                     active = autoplay,
                     size = 32.dp,
                     onClick = onToggleAutoplay,
@@ -751,7 +763,7 @@ internal fun TvUpNext(
         }
         if (upcoming.isEmpty()) {
             Text(
-                text = if (autoplay) "Similar music will play when this song ends." else "Nothing is queued after this song.",
+                text = if (autoplay) sharedString(Res.string.autoplay_empty_description) else stringResource(R.string.tv_queue_empty),
                 style = TvType.Callout,
                 color = TvGlass.TextSecondary,
                 modifier = Modifier
@@ -852,16 +864,21 @@ internal fun TvNothingPlaying(onBrowse: () -> Unit, modifier: Modifier = Modifie
             modifier = Modifier.size(58.dp),
         )
         Spacer(modifier = Modifier.height(19.dp))
-        Text(text = "Not Playing", style = TvType.Title, color = TvGlass.TextPrimary)
+        Text(text = stringResource(R.string.listen_together_nothing_playing), style = TvType.Title, color = TvGlass.TextPrimary)
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Choose something from Home, Explore or your Library.",
+            text = stringResource(
+                R.string.tv_not_playing_message,
+                stringResource(R.string.home),
+                stringResource(R.string.explore),
+                stringResource(R.string.library),
+            ),
             style = TvType.Callout,
             color = TvGlass.TextSecondary,
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 384.dp),
         )
         Spacer(modifier = Modifier.height(21.dp))
-        TvButton(text = "Browse Music", onClick = onBrowse, modifier = Modifier.width(208.dp).tvInitialFocus())
+        TvButton(text = stringResource(R.string.tv_browse_music), onClick = onBrowse, modifier = Modifier.width(208.dp).tvInitialFocus())
     }
 }

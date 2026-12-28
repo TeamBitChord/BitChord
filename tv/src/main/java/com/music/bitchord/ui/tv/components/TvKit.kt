@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -87,6 +88,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
+import com.music.bitchord.R
 import com.music.bitchord.data.model.MoodGenre
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
@@ -610,6 +612,7 @@ fun TvTabPill(
     modifier: Modifier = Modifier,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     leading: (@Composable () -> Unit)? = null,
+    horizontalPadding: Dp = 16.dp,
 ) {
     val focused by interactionSource.collectIsFocusedAsState()
     Row(
@@ -621,7 +624,7 @@ fun TvTabPill(
             .tvPlatter(interactionSource, resting = if (selected) TvGlass.FillSelected else Color.Transparent)
             .tvClick(interactionSource, onClick = onClick)
             .semantics { this.selected = selected }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -786,6 +789,10 @@ fun TvListRow(
         }
     }
 }
+
+/** A switch row's value. */
+@Composable
+fun tvOnOff(on: Boolean): String = stringResource(if (on) R.string.proxy_on else R.string.off)
 
 /** Uppercase-free tvOS group header above a run of [TvListRow]s. */
 @Composable

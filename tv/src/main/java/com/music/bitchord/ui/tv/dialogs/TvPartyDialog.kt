@@ -37,6 +37,7 @@ import com.music.bitchord.ui.tv.components.TvDialogButton
 import com.music.bitchord.ui.tv.components.TvListRow
 import com.music.bitchord.ui.tv.components.TvTextField
 import com.music.bitchord.ui.tv.components.tvInitialFocus
+import com.music.bitchord.ui.tv.components.tvOnOff
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
 import kotlinx.coroutines.launch
@@ -115,7 +116,7 @@ fun TvPartyDialog(
             message = stringResource(R.string.listen_together_sign_in_footer),
             onDismissRequest = onDismiss,
         ) {
-            TvDialogButton(text = "OK", onClick = onDismiss, initialFocus = true)
+            TvDialogButton(text = stringResource(android.R.string.ok), onClick = onDismiss, initialFocus = true)
         }
         return
     }
@@ -284,7 +285,7 @@ private fun TvPartyRoom(code: String, state: ListenTogether.State, failure: Stri
         if (state.you?.isHost == true) {
             TvListRow(
                 title = stringResource(R.string.listen_together_host_only),
-                value = if (state.hostOnlyControl) "On" else "Off",
+                value = tvOnOff(state.hostOnlyControl),
                 onClick = { ListenTogether.setHostOnlyControl(!state.hostOnlyControl) },
             )
             Spacer(modifier = Modifier.height(6.dp))

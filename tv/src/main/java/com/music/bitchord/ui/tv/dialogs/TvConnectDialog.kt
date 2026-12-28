@@ -19,6 +19,7 @@ import com.music.bitchord.ui.tv.components.TvDialogButton
 import com.music.bitchord.ui.tv.components.TvListHeader
 import com.music.bitchord.ui.tv.components.TvListRow
 import com.music.bitchord.ui.tv.components.tvInitialFocus
+import com.music.bitchord.ui.tv.components.tvOnOff
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
 
@@ -58,16 +59,16 @@ fun TvConnectDialog(onDismiss: () -> Unit) {
     TvDialog(
         title = stringResource(R.string.connect_to_pc),
         message = if (paired.isEmpty()) {
-            "On your computer, open BitChord → Devices → Pair a phone and choose “$name”. Then accept the code here."
+            stringResource(R.string.tv_connect_how, name)
         } else {
-            "Computers you pair can play music on this TV and control it."
+            stringResource(R.string.tv_connect_blurb)
         },
         onDismissRequest = onDismiss,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             TvListRow(
-                title = "Visible to Computers",
-                value = if (enabled) "On" else "Off",
+                title = stringResource(R.string.connect_visible),
+                value = tvOnOff(enabled),
                 modifier = Modifier.tvInitialFocus(),
                 onClick = { LanConnect.setEnabled(!enabled) },
             )
