@@ -184,8 +184,8 @@ class LocalFolderState {
 
     var selectedIds by mutableStateOf<Set<String>>(emptySet())
         private set
-    var selectedGroups by mutableStateOf<Set<String>>(emptySet())
-        private set
+    private var selectedGroupTracks by mutableStateOf<Map<String, Set<String>>>(emptyMap())
+    val selectedGroups: Set<String> get() = selectedGroupTracks.keys
     val selecting: Boolean get() = selectedIds.isNotEmpty()
 
     fun select(song: Song) {
@@ -197,17 +197,20 @@ class LocalFolderState {
     }
 
     fun select(group: LocalGroup) {
-        selectedGroups = selectedGroups + group.browseId
-        selectedIds = selectedIds + group.songs.map { it.videoId }
+        val trackIds = group.songs.mapTo(linkedSetOf()) { it.videoId }
+        selectedGroupTracks = selectedGroupTracks + (group.browseId to trackIds)
+        selectedIds = selectedIds + trackIds
     }
 
     fun toggle(group: LocalGroup) {
-        if (group.browseId in selectedGroups) {
-            selectedGroups = selectedGroups - group.browseId
-            selectedIds = selectedIds - group.songs.mapTo(HashSet()) { it.videoId }
-        } else {
+        val trackIds = selectedGroupTracks[group.browseId]
+        if (trackIds == null) {
             select(group)
+            return
         }
+        selectedGroupTracks = selectedGroupTracks - group.browseId
+        val tracksInOtherGroups = selectedGroupTracks.values.flatMapTo(HashSet()) { it }
+        selectedIds = selectedIds - (trackIds - tracksInOtherGroups)
     }
 
     fun selectAll(songs: List<Song>) {
@@ -216,7 +219,7 @@ class LocalFolderState {
 
     fun clear() {
         selectedIds = emptySet()
-        selectedGroups = emptySet()
+        selectedGroupTracks = emptyMap()
     }
 }
 
