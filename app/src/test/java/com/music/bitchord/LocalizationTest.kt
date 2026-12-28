@@ -59,7 +59,7 @@ class LocalizationTest {
     }
 
     @Test
-    fun downloadAndPlaylistLabelsHaveMatchingKoreanResources() {
+    fun downloadAndPlaylistLabelsHaveMatchingLocaleResources() {
         val resourceDir = resourceDirectory()
         val builder = DocumentBuilderFactory.newInstance().newDocumentBuilder()
         val english = builder.parse(File(resourceDir, "values/strings.xml"))
@@ -80,8 +80,19 @@ class LocalizationTest {
             "playlist_privacy_public",
             "sign_in_discord",
         )
-        for (name in strings) {
-            assertMatchingTranslation(name, english.resource("string", name), korean.resource("string", name))
+        val localeFiles = resourceDir.listFiles().orEmpty()
+            .filter { it.isDirectory && it.name.startsWith("values-") }
+            .map { File(it, "strings.xml") }
+            .filter { it.isFile }
+        for (file in localeFiles) {
+            val translated = builder.parse(file)
+            for (name in strings) {
+                assertMatchingTranslation(
+                    "${file.parentFile.name}/$name",
+                    english.resource("string", name),
+                    translated.resource("string", name),
+                )
+            }
         }
         for (name in listOf("downloading_song_count", "song_count_plural")) {
             val source = english.resource("plurals", name).getElementsByTagName("item")
@@ -98,7 +109,7 @@ class LocalizationTest {
 
     private fun assertMatchingTranslation(name: String, source: Element, translation: Element) {
         val placeholders = Regex("""%\d+\$[ds]""")
-        assertTrue("$name must have a Korean translation", translation.textContent.isNotBlank())
+        assertTrue("$name must have a translation", translation.textContent.isNotBlank())
         assertEquals(
             "$name placeholders",
             placeholders.findAll(source.textContent).map { it.value }.sorted().toList(),

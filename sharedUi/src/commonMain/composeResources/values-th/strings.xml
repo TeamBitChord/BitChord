@@ -168,6 +168,17 @@
     <string name="retry">ลองใหม่</string>
     <string name="saved_to_youtube_music">บันทึกลง YouTube Music แล้ว</string>
     <string name="search">ค้นหา</string>
+    <string name="search_top_result">ผลการค้นหาอันดับต้น</string>
+    <string name="search_filter_all">ทั้งหมด</string>
+    <string name="search_filter_songs">เพลง</string>
+    <string name="search_filter_videos">วิดีโอ</string>
+    <string name="search_more_results">เพิ่มเติม</string>
+    <string name="search_type_album">อัลบั้ม</string>
+    <string name="search_type_artist">ศิลปิน</string>
+    <string name="search_type_other">อื่นๆ</string>
+    <string name="search_type_query">คำค้นหา</string>
+    <string name="search_type_track">เพลง</string>
+    <string name="unknown_artist">ศิลปินที่ไม่ทราบชื่อ</string>
     <string name="search_empty">ค้นหาเพลงหลายล้านเพลงบน YouTube Music</string>
     <string name="search_hint">ศิลปิน เพลง เนื้อเพลง และอื่น ๆ</string>
     <string name="selected">เลือกแล้ว</string>

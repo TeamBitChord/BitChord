@@ -6,6 +6,11 @@
     <string name="download_notification_title">กำลังดาวน์โหลด</string>
     <string name="download_notification_starting">กำลังเริ่ม</string>
     <string name="download_notification_queued">%1$s · อีก %2$d รายการในคิว</string>
+    <string name="download_notification_waiting">รอในคิวอีก %1$d รายการ</string>
+    <string name="download_recovery_channel_name">กู้คืนการดาวน์โหลด</string>
+    <string name="download_recovery_channel_description">ดาวน์โหลดต่อจากที่หยุดไปเนื่องจากการรีสตาร์ท</string>
+    <string name="download_recovery_title">กำลังดาวน์โหลดต่อ</string>
+    <string name="download_recovery_progress">กำลังตรวจสอบคิวที่หยุดไป</string>
     <string name="upload_channel_name">การอัปโหลด</string>
     <string name="upload_channel_description">เพลงที่กำลังส่งไปยังเซิร์ฟเวอร์ WebDAV ของคุณ</string>
     <string name="upload_notification_title">กำลังอัปโหลด</string>
@@ -419,6 +424,9 @@
     </plurals>
     <string name="your_playlists">เพลย์ลิสต์ของคุณ</string>
     <string name="who_can_see_it">ใครสามารถดูได้บ้าง</string>
+    <string name="playlist_privacy_private">ส่วนตัว</string>
+    <string name="playlist_privacy_unlisted">ไม่เป็นสาธารณะ</string>
+    <string name="playlist_privacy_public">สาธารณะ</string>
     <string name="about_artist">เกี่ยวกับศิลปิน</string>
     <string name="about_album">เกี่ยวกับอัลบั้ม</string>
     <string name="nothing_matches">ไม่มีอะไรตรงกับ “%1$s”</string>

@@ -6,6 +6,11 @@
     <string name="download_notification_title">İndiriliyor</string>
     <string name="download_notification_starting">Başlatılıyor</string>
     <string name="download_notification_queued">%1$s · %2$d tane daha sırada</string>
+    <string name="download_notification_waiting">Kuyrukta %1$d tane daha</string>
+    <string name="download_recovery_channel_name">İndirmeleri kurtarma</string>
+    <string name="download_recovery_channel_description">Yeniden başlatma nedeniyle kesilen indirmeleri sürdürür</string>
+    <string name="download_recovery_title">İndirmeler sürdürülüyor</string>
+    <string name="download_recovery_progress">Kesilen kuyruk kontrol ediliyor</string>
     <string name="upload_channel_name">Yüklemeler</string>
     <string name="upload_channel_description">WebDAV sunucuna gönderilen şarkılar</string>
     <string name="upload_notification_title">Yükleniyor</string>
@@ -430,6 +435,9 @@
     </plurals>
     <string name="your_playlists">Çalma listeleriniz</string>
     <string name="who_can_see_it">Kimler görebilir</string>
+    <string name="playlist_privacy_private">Gizli</string>
+    <string name="playlist_privacy_unlisted">Liste dışı</string>
+    <string name="playlist_privacy_public">Herkese açık</string>
     <string name="about_artist">Sanatçı hakkında</string>
     <string name="about_album">Albüm hakkında</string>
     <string name="nothing_matches">“%1$s” ile eşleşen bir şey yok</string>

@@ -6,6 +6,11 @@
     <string name="download_notification_title">正在下載</string>
     <string name="download_notification_starting">正在開始</string>
     <string name="download_notification_queued">%1$s · 還有%2$d首排隊中</string>
+    <string name="download_notification_waiting">另有%1$d項排隊中</string>
+    <string name="download_recovery_channel_name">下載復原</string>
+    <string name="download_recovery_channel_description">繼續因重新啟動而中斷的下載</string>
+    <string name="download_recovery_title">正在繼續下載</string>
+    <string name="download_recovery_progress">正在檢查中斷的下載佇列</string>
     <string name="upload_channel_name">上傳</string>
     <string name="upload_channel_description">正在傳送到你的 WebDAV 伺服器的歌曲</string>
     <string name="upload_notification_title">正在上傳</string>
@@ -391,6 +396,9 @@
     </plurals>
     <string name="your_playlists">你的播放列表</string>
     <string name="who_can_see_it">誰可以看到</string>
+    <string name="playlist_privacy_private">私人</string>
+    <string name="playlist_privacy_unlisted">不公開</string>
+    <string name="playlist_privacy_public">公開</string>
     <string name="about_artist">關於這位藝人</string>
     <string name="about_album">關於這張專輯</string>
     <string name="nothing_matches">這裡沒有與“%1$s”匹配的內容</string>
