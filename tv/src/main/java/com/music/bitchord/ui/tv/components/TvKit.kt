@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -69,6 +70,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -356,7 +358,8 @@ fun <T> TvRow(
 ) {
     // YouTube can repeat an item within a shelf, and a repeated key crashes the row.
     val unique = remember(items) { items.distinctBy(key) }
-    val state = rememberLazyListState()
+    // A feed readies the next row ahead of time, but only two of its cards unless told how many show.
+    val state = rememberLazyListState(prefetchStrategy = remember { LazyListPrefetchStrategy(nestedPrefetchItemCount = 8) })
     var first by remember { mutableIntStateOf(state.firstVisibleItemIndex) }
     var focused by remember { mutableIntStateOf(-1) }
     // Entering the row from above or below lands on its first card in view —
@@ -520,7 +523,8 @@ fun TvLockup(
         ) {
             TvArtwork(
                 url = artworkUrl,
-                shape = shape,
+                // The lift clips it already; a second rounded clip costs a pass per card.
+                shape = RectangleShape,
                 modifier = Modifier.fillMaxSize(),
             )
             overlay?.invoke(this)
@@ -1049,6 +1053,11 @@ fun TvTextField(
                     android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
                         focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down); true
                     }
+                    // With nothing typed there is no cursor to move either.
+                    android.view.KeyEvent.KEYCODE_DPAD_LEFT ->
+                        value.isEmpty() && focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Left)
+                    android.view.KeyEvent.KEYCODE_DPAD_RIGHT ->
+                        value.isEmpty() && focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)
                     else -> false
                 }
             }

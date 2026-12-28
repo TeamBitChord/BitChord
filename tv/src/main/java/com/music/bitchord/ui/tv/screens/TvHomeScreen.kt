@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.tv.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -120,6 +122,7 @@ internal fun TvShelvesLoading(modifier: Modifier = Modifier) {
  * artist's releases. With [picksFirst] the first shelf gets the large Top Picks
  * cards; every other shelf is lockups.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TvShelfFeed(
     shelves: List<HomeShelf>,
@@ -132,7 +135,8 @@ internal fun TvShelfFeed(
     onNearEnd: (() -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
 ) {
-    val listState = rememberLazyListState()
+    // A row above and below stays built, so moving a row never waits for one.
+    val listState = rememberLazyListState(cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 240.dp))
     TvChromeScrollEffect(listState)
 
     if (onNearEnd != null) {
