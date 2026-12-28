@@ -170,7 +170,7 @@ fun TvEqualizerDialog(
                 Text(
                     text = stringResource(R.string.tv_equalizer_help),
                     style = TvType.Caption,
-                    color = TvGlass.TextTertiary,
+                    color = TvGlass.TextSecondary,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 TvButton(

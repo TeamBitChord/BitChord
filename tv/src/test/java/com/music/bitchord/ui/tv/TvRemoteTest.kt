@@ -4,8 +4,10 @@ import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.tv.components.TvFreshPress
 import com.music.bitchord.ui.tv.dialogs.changesPartyServer
+import com.music.bitchord.ui.tv.player.tvPlayerScrim
 import com.music.bitchord.ui.tv.player.tvRestShift
 import com.music.bitchord.ui.tv.screens.nextCacheLimit
+import kotlin.math.pow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,6 +53,17 @@ class TvRemoteTest {
         (0..16).forEach { step ->
             assertFalse(tvRestShift(step) == tvRestShift(step + 1))
             assertTrue(tvRestShift(step).toList().all { it in -16f..16f })
+        }
+    }
+
+    /** White text has to read over any cover, and a dark cover must not be darkened for nothing. */
+    @Test
+    fun `a pale cover is darkened until white text reads, a dark one is left alone`() {
+        assertEquals(0.22f, tvPlayerScrim(0f), 0f)
+        assertEquals(0.22f, tvPlayerScrim(0.1f), 0f)
+        for (step in 0..20) {
+            val shown = step / 20f * (1 - tvPlayerScrim(step / 20f)).toDouble().pow(2.2)
+            assertTrue(1.05 / (shown + 0.05) >= 4.5)
         }
     }
 

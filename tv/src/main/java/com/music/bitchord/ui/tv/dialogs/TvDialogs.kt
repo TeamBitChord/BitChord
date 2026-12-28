@@ -1275,7 +1275,7 @@ fun TvAboutDialog(onDismiss: () -> Unit) {
         Text(
             text = stringResource(R.string.tv_licence),
             style = TvType.Caption,
-            color = TvGlass.TextTertiary,
+            color = TvGlass.TextSecondary,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(18.dp))

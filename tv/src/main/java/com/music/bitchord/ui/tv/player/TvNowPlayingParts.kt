@@ -129,6 +129,7 @@ import com.music.bitchord.ui.tv.components.tvLift
 import com.music.bitchord.ui.tv.components.tvPlatter
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
+import kotlin.math.pow
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import java.util.Locale
@@ -139,8 +140,8 @@ import org.jetbrains.compose.resources.stringResource as sharedString
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * The artwork's colours, smeared into the phone's moving mesh, darkened a touch
- * so white type always reads over it — or plain black under [TvPlayerStyle.AMOLED].
+ * The artwork's colours, smeared into the phone's moving mesh, darkened as much
+ * as white type needs to read over it — or plain black under [TvPlayerStyle.AMOLED].
  */
 @Composable
 fun TvPlayerBackground(
@@ -153,6 +154,7 @@ fun TvPlayerBackground(
         return
     }
     val mesh = rememberArtworkMesh(imageUrl = artworkUrl)
+    val scrim = animateFloatAsState(tvPlayerScrim(mesh?.peakLuminance ?: 0f), tween(900), label = "playerScrim")
     Box(modifier = modifier.fillMaxSize()) {
         ArtworkMeshBackdrop(
             mesh = mesh,
@@ -161,9 +163,15 @@ fun TvPlayerBackground(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.22f)),
+                .drawBehind { drawRect(Color.Black, alpha = scrim.value) },
         )
     }
+}
+
+/** How dark to make a backdrop this bright: a pale cover comes down to a mid grey, a dark one keeps its own colours. */
+internal fun tvPlayerScrim(peakLuminance: Float): Float {
+    val brightness = peakLuminance.pow(1 / 2.2f)
+    return (1f - 0.38f / brightness.coerceAtLeast(0.01f)).coerceAtLeast(0.22f)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

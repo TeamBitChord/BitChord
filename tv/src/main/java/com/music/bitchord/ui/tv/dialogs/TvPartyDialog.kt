@@ -67,6 +67,7 @@ internal fun changesPartyServer(inviteServer: String?, activeServer: String, cus
 @Composable
 fun TvPartyDialog(
     signedIn: Boolean,
+    onSignIn: () -> Unit,
     onDismiss: () -> Unit,
     invite: ParsedJamInvite? = null,
 ) {
@@ -116,7 +117,9 @@ fun TvPartyDialog(
             message = stringResource(R.string.listen_together_sign_in_footer),
             onDismissRequest = onDismiss,
         ) {
-            TvDialogButton(text = stringResource(android.R.string.ok), onClick = onDismiss, initialFocus = true)
+            TvDialogButton(text = stringResource(R.string.sign_in), onClick = onSignIn, initialFocus = true)
+            Spacer(modifier = Modifier.height(6.dp))
+            TvDialogButton(text = stringResource(R.string.cancel), onClick = onDismiss)
         }
         return
     }

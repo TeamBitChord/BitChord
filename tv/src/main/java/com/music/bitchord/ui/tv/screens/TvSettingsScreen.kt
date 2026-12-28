@@ -450,7 +450,14 @@ fun TvSettingsScreen(
             Spacer(modifier = Modifier.height(6.dp))
             TvDialogButton(text = stringResource(R.string.cancel), onClick = { sheet = null }, initialFocus = true)
         }
-        SettingsSheet.Party -> TvPartyDialog(signedIn = signedIn, onDismiss = { sheet = null })
+        SettingsSheet.Party -> TvPartyDialog(
+            signedIn = signedIn,
+            onSignIn = {
+                sheet = null
+                onOpenAccount()
+            },
+            onDismiss = { sheet = null },
+        )
         SettingsSheet.Connect -> TvConnectDialog(onDismiss = { sheet = null })
         SettingsSheet.Scrobbling -> TvScrobbleDialog(onDismiss = { sheet = null })
         SettingsSheet.LyricsSources -> TvLyricsSourcesDialog(onDismiss = { sheet = null })

@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.tv.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -23,9 +25,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,11 +69,20 @@ fun TvExploreScreen(
     LaunchedEffect(Unit) { viewModel.onExploreShown() }
     val selected by viewModel.selectedMoodGenre.collectAsState()
     val mood = selected
+    val gridState = rememberLazyGridState()
+    // The card just opened: focus follows it into its page, and Back returns to it.
+    var opened by remember { mutableStateOf<String?>(null) }
     if (mood == null) {
         val explore by viewModel.explore.collectAsState()
         TvMoodGrid(
             state = explore,
-            onCategory = viewModel::openMoodGenre,
+            onCategory = {
+                opened = it.key
+                viewModel.openMoodGenre(it)
+            },
+            gridState = gridState,
+            returnTo = opened,
+            onReturned = { opened = null },
             onRetry = { viewModel.loadExplore() },
             modifier = modifier,
         )
@@ -77,6 +91,7 @@ fun TvExploreScreen(
         BackHandler(enabled = onTop) { viewModel.closeMoodGenre() }
         TvMoodPage(
             mood = mood,
+            takeFocus = opened != null,
             viewModel = viewModel,
             mediaController = mediaController,
             onNavigateToDetail = onNavigateToDetail,
@@ -90,11 +105,20 @@ fun TvExploreScreen(
 private fun TvMoodGrid(
     state: UiState<List<MoodGenreSection>>,
     onCategory: (MoodGenre) -> Unit,
+    gridState: LazyGridState,
+    returnTo: String?,
+    onReturned: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val gridState = rememberLazyGridState()
+    val returnFocus = remember { FocusRequester() }
     TvChromeScrollEffect(gridState)
+    LaunchedEffect(Unit) {
+        if (returnTo == null) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { returnFocus.requestFocus() }
+        onReturned()
+    }
 
     LazyVerticalGrid(
         state = gridState,
@@ -123,9 +147,13 @@ private fun TvMoodGrid(
                 TvErrorState(message = state.message, onRetry = onRetry, modifier = Modifier.padding(top = 48.dp))
             }
             is UiState.Success -> {
-                val moods = state.data.flatMap(MoodGenreSection::items).distinctBy { it.browseId to it.params }
-                items(moods, key = { "${it.browseId}|${it.params}" }) { item ->
-                    TvMoodCard(item = item, onClick = { onCategory(item) })
+                val moods = state.data.flatMap(MoodGenreSection::items).distinctBy { it.key }
+                items(moods, key = { it.key }) { item ->
+                    TvMoodCard(
+                        item = item,
+                        onClick = { onCategory(item) },
+                        modifier = if (item.key == returnTo) Modifier.focusRequester(returnFocus) else Modifier,
+                    )
                 }
             }
         }
@@ -135,6 +163,7 @@ private fun TvMoodGrid(
 @Composable
 private fun TvMoodPage(
     mood: MoodGenre,
+    takeFocus: Boolean,
     viewModel: MainViewModel,
     mediaController: MediaController?,
     onNavigateToDetail: (browseId: String, title: String, subtitle: String, thumbnailUrl: String?, type: BrowseType) -> Unit,
@@ -144,13 +173,19 @@ private fun TvMoodPage(
     val shelves by viewModel.moodGenreShelves.collectAsState()
     val scope = rememberCoroutineScope()
     var menuSong by remember { mutableStateOf<Song?>(null) }
+    val page = remember { FocusRequester() }
+    LaunchedEffect(shelves is UiState.Loading) {
+        if (!takeFocus || shelves is UiState.Loading) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { page.requestFocus() }
+    }
 
     when (val state = shelves) {
         UiState.Loading -> TvShelvesLoading(modifier)
         is UiState.Error -> TvErrorState(
             message = state.message,
             onRetry = { viewModel.openMoodGenre(mood) },
-            modifier = modifier,
+            modifier = modifier.focusRequester(page).focusGroup(),
         )
         is UiState.Success -> TvShelfFeed(
             shelves = state.data,
@@ -174,7 +209,7 @@ private fun TvMoodPage(
                     ),
                 )
             },
-            modifier = modifier,
+            modifier = modifier.focusRequester(page).focusGroup(),
         )
     }
 
@@ -188,6 +223,8 @@ private fun TvMoodPage(
         )
     }
 }
+
+private val MoodGenre.key get() = "$browseId|$params"
 
 /** The phone's own floor for a mood card's width; the grid fits as many columns as that allows. */
 private val MOOD_MIN_WIDTH = 176.dp

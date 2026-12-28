@@ -728,11 +728,15 @@ fun TvSegmented(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val current = remember { FocusRequester() }
     Row(
         modifier = modifier
             .clip(CircleShape)
             .background(TvGlass.Bar)
-            .padding(3.dp),
+            .padding(3.dp)
+            // Arrives on the choice in force, not on whichever segment is nearest.
+            .focusProperties { onEnter = { runCatching { current.requestFocus() } } }
+            .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -741,6 +745,7 @@ fun TvSegmented(
                 label = label,
                 selected = index == selectedIndex,
                 onClick = { onSelect(index) },
+                modifier = if (index == selectedIndex) Modifier.focusRequester(current) else Modifier,
             )
         }
     }

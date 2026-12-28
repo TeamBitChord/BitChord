@@ -301,6 +301,7 @@ private fun TvArtistHero(
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
+                        drawRect(HeroTop)
                         drawRect(HeroSide)
                         drawRect(HeroFoot, blendMode = BlendMode.DstIn)
                     },
@@ -357,6 +358,12 @@ private fun TvArtistHero(
 private val HeroFoot = Brush.verticalGradient(
     0.45f to Color.Black,
     1f to Color.Transparent,
+)
+
+/** Keeps the tab bar readable over a pale photo. */
+private val HeroTop = Brush.verticalGradient(
+    0f to Color.Black.copy(alpha = 0.6f),
+    0.4f to Color.Transparent,
 )
 
 private val HeroSide = Brush.horizontalGradient(

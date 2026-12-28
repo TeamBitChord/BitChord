@@ -307,7 +307,18 @@ fun TvApp(
         }
 
         if (!unattended) {
-            invite?.let { TvPartyDialog(signedIn = signedIn, invite = it, onDismiss = JamInviteLink::handled) }
+            // Steps aside for sign-in and comes back to the same invite.
+            invite?.takeUnless { showAccountDialog }?.let {
+                TvPartyDialog(
+                    signedIn = signedIn,
+                    onSignIn = {
+                        sessionAuthenticated = false
+                        showAccountDialog = true
+                    },
+                    invite = it,
+                    onDismiss = JamInviteLink::handled,
+                )
+            }
             pairing?.let { TvPairingDialog(it) }
         }
     }
