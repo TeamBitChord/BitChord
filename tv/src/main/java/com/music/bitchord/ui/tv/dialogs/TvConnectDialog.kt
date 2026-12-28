@@ -144,6 +144,7 @@ fun TvConnectDialog(onDismiss: () -> Unit) {
     val name by LanConnect.name.collectAsState()
     val peers by LanConnect.peers.collectAsState()
     val paired by LanConnect.paired.collectAsState()
+    val strangers by LanConnect.strangers.collectAsState()
     val nearby by TvPhones.nearby.collectAsState()
     var asking by remember { mutableStateOf<TvPhone?>(null) }
     var code by remember { mutableStateOf<String?>(null) }
@@ -169,7 +170,7 @@ fun TvConnectDialog(onDismiss: () -> Unit) {
         return
     }
 
-    val unpaired = if (enabled) nearby.filter { phone -> paired.none { it.id == phone.id } } else emptyList()
+    val unpaired = if (enabled) nearby.filter { phone -> phone.id in strangers || paired.none { it.id == phone.id } } else emptyList()
     TvDialog(
         title = stringResource(R.string.tv_devices),
         message = stringResource(if (failed) R.string.tv_phone_failed else R.string.tv_connect_blurb),

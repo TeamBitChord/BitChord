@@ -240,7 +240,6 @@ private fun TvSignInStep(viewModel: MainViewModel, onContinue: () -> Unit) {
     }
 
     if (signingIn && !signedIn) {
-        // Phone (QR) sign-in is held back from setup for now; Settings still offers it.
         TvAccountDialog(viewModel = viewModel, onDismiss = { signingIn = false })
     }
 }

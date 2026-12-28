@@ -7,6 +7,7 @@ import com.music.bitchord.ui.tv.components.tvHasBlackBars
 import com.music.bitchord.ui.tv.dialogs.changesPartyServer
 import com.music.bitchord.ui.tv.player.tvPlayerScrim
 import com.music.bitchord.ui.tv.player.tvRestShift
+import com.music.bitchord.ui.tv.screens.mostlySongs
 import com.music.bitchord.ui.tv.screens.nextCacheLimit
 import com.music.bitchord.ui.tv.theme.tvRecommendedDensity
 import kotlin.math.pow
@@ -37,6 +38,14 @@ class TvRemoteTest {
             listOf(gb / 2, gb, 2 * gb, 5 * gb, 10 * gb, AppSettings.UNLIMITED_CACHE_LIMIT_BYTES, gb / 2),
             steps,
         )
+    }
+
+    @Test
+    fun `a single album found is shown, not an empty song list`() {
+        assertFalse(mostlySongs(songs = 0, results = 1))
+        assertFalse(mostlySongs(songs = 0, results = 20))
+        assertTrue(mostlySongs(songs = 1, results = 1))
+        assertTrue(mostlySongs(songs = 20, results = 20))
     }
 
     /** An invite may name any server at all; only one this TV already uses goes unasked. */

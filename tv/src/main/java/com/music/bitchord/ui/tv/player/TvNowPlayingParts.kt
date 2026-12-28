@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -55,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.focus.FocusRequester
@@ -819,6 +821,9 @@ private fun khz(hz: Int): String {
 /** From the screen's edge to the player's controls; Up next runs past it, to the edge. */
 private val PlayerMargin = 45.dp
 
+/** Stands for the note shown when nothing is up next, among the cards' keys. */
+private const val NothingNext = ""
+
 /** What plays after this song, with the queue's Shuffle, Repeat and Autoplay. */
 @Composable
 internal fun TvUpNext(
@@ -835,6 +840,22 @@ internal fun TvUpNext(
     onToggleAutoplay: () -> Unit,
 ) {
     val upcoming = remember(queue, currentIndex) { queue.drop(currentIndex + 1) }
+    // Each card stays itself as the queue moves on, so only the one now playing leaves the row.
+    val shown = remember(upcoming) {
+        upcoming.mapIndexed { i, song -> song.queueEntryId ?: "${song.videoId}#${currentIndex + 1 + i}" }.ifEmpty { listOf(NothingNext) }
+    }
+    val shownNow by rememberUpdatedState(shown)
+    var focusedKey by remember { mutableStateOf<String?>(null) }
+    val onFocus: (String, Boolean) -> Unit = { key, focused ->
+        if (focused) focusedKey = key else if (focusedKey == key && key in shownNow) focusedKey = null
+    }
+    // A focused card that left would take the remote with it: nothing on screen would hear a press.
+    val rowFocus = remember { FocusRequester() }
+    LaunchedEffect(shown) {
+        if (focusedKey.let { it == null || it in shown }) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { rowFocus.requestFocus() }
+    }
     Column {
         Row(modifier = Modifier.padding(horizontal = PlayerMargin), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -880,13 +901,16 @@ internal fun TvUpNext(
                 modifier = Modifier
                     .padding(horizontal = PlayerMargin, vertical = 21.dp)
                     .focusRequester(firstCardFocus)
+                    .focusRequester(rowFocus)
+                    .onFocusChanged { onFocus(NothingNext, it.isFocused) }
                     .focusable(),
             )
         } else {
             val indexed = remember(upcoming) { upcoming.withIndex().toList() }
             TvRow(
                 items = indexed,
-                key = { "${it.value.videoId}#${it.index}" },
+                key = { shown[it.index] },
+                modifier = Modifier.focusRequester(rowFocus),
                 leading = PlayerMargin,
                 trailing = PlayerMargin,
                 spacing = 16.dp,
@@ -898,9 +922,10 @@ internal fun TvUpNext(
                     subtitle = entry.value.artist,
                     artworkUrl = entry.value.thumbnailUrl,
                     width = 99.dp,
-                    onClick = { onJump(currentIndex + 1 + i) },
-                    onLongClick = { onMenu(currentIndex + 1 + i) },
-                    modifier = if (i == 0) Modifier.focusRequester(firstCardFocus) else Modifier,
+                    onClick = { onJump(currentIndex + 1 + entry.index) },
+                    onLongClick = { onMenu(currentIndex + 1 + entry.index) },
+                    modifier = (if (i == 0) Modifier.focusRequester(firstCardFocus) else Modifier)
+                        .onFocusChanged { onFocus(shown[entry.index], it.hasFocus) },
                 )
             }
         }

@@ -319,6 +319,7 @@ fun TvAddToPlaylistDialog(
     val loading by viewModel.playlistsLoading.collectAsState()
     var creating by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     LaunchedEffect(Unit) { if (playlists.isEmpty()) viewModel.loadPlaylists() }
@@ -334,7 +335,8 @@ fun TvAddToPlaylistDialog(
             onDismissRequest = { creating = false },
         ) {
             val create = {
-                if (name.isNotBlank()) {
+                if (name.isNotBlank() && !sending) {
+                    sending = true
                     viewModel.createPlaylist(name.trim(), PlaylistPrivacy.PRIVATE, listOf(song)) { added, _, _ ->
                         result = context.getString(if (added > 0) R.string.tv_added_to else R.string.tv_add_failed, name.trim())
                     }
@@ -350,7 +352,7 @@ fun TvAddToPlaylistDialog(
                 modifier = Modifier.tvInitialFocus(),
             )
             Spacer(modifier = Modifier.size(16.dp))
-            TvDialogButton(text = stringResource(R.string.create_playlist), enabled = name.isNotBlank(), onClick = create)
+            TvDialogButton(text = stringResource(if (sending) R.string.listen_together_creating else R.string.create_playlist), enabled = name.isNotBlank(), onClick = create)
             Spacer(modifier = Modifier.size(6.dp))
             TvDialogButton(text = stringResource(R.string.cancel), onClick = { creating = false })
         }

@@ -32,6 +32,8 @@ import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UiState
+import com.music.bitchord.data.model.withoutVideos
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.playSongs
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
@@ -57,6 +59,7 @@ fun TvHomeScreen(
 ) {
     val homeState by viewModel.home.collectAsState()
     val loadingMore by viewModel.homeLoadingMore.collectAsState()
+    val hideVideos by AppSettings.hideHomeVideos.collectAsState()
     val scope = rememberCoroutineScope()
     var menuSong by remember { mutableStateOf<Song?>(null) }
 
@@ -68,7 +71,8 @@ fun TvHomeScreen(
             modifier = modifier,
         )
         is UiState.Success -> {
-            if (state.data.isEmpty()) {
+            val shelves = remember(state.data, hideVideos) { if (hideVideos) state.data.withoutVideos() else state.data }
+            if (shelves.isEmpty()) {
                 TvEmptyState(
                     title = stringResource(R.string.tv_home_empty),
                     message = stringResource(R.string.tv_home_empty_message),
@@ -76,7 +80,8 @@ fun TvHomeScreen(
                 )
             } else {
                 TvShelfFeed(
-                    shelves = state.data,
+                    shelves = shelves,
+                    loaded = state.data.size,
                     loadingMore = loadingMore,
                     onNearEnd = { viewModel.loadMoreHome() },
                     onPlaySong = { song ->
@@ -132,6 +137,8 @@ internal fun TvShelfFeed(
     modifier: Modifier = Modifier,
     picksFirst: Boolean = false,
     loadingMore: Boolean = false,
+    /** How many shelves have arrived, shown or not: more of only hidden ones must still ask for the next. */
+    loaded: Int = shelves.size,
     onNearEnd: (() -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
 ) {
@@ -146,7 +153,7 @@ internal fun TvShelfFeed(
                 last >= listState.layoutInfo.totalItemsCount - 3
             }
         }
-        LaunchedEffect(nearEnd, shelves.size) { if (nearEnd) onNearEnd() }
+        LaunchedEffect(nearEnd, loaded) { if (nearEnd) onNearEnd() }
     }
 
     // The first shelf's cards rest just under its title: ContentTop, the title's

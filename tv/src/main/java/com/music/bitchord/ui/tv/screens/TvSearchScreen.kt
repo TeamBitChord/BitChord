@@ -383,6 +383,9 @@ private fun LazyListScope.groupedResults(
     }
 }
 
+/** Whether a filter's results are drawn as a song list; a lone album is not. */
+internal fun mostlySongs(songs: Int, results: Int): Boolean = songs * 2 > results
+
 /** One kind only: songs as a three-column list, everything else as a grid of lockups. */
 private fun LazyListScope.filteredResults(
     results: List<SearchResult>,
@@ -391,7 +394,7 @@ private fun LazyListScope.filteredResults(
     onSongMenu: (Song) -> Unit,
 ) {
     val songs = results.mapNotNull { it.song() }
-    if (songs.size >= results.size / 2) {
+    if (mostlySongs(songs.size, results.size)) {
         songGrid(songs, onPlaySong, onSongMenu, keyPrefix = "fsong")
         return
     }

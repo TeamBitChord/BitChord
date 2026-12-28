@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -56,7 +57,9 @@ object TvPhones {
         private set
 
     fun start(context: Context) {
-        nearby = findPhones(context).stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        nearby = findPhones(context)
+            .retry { delay(RETRY_MS); true }
+            .stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyList())
         scope.launch { LanConnect.enabled.collectLatest { if (it) keepLinked() } }
     }
 
@@ -141,7 +144,9 @@ private fun findPhones(context: Context): Flow<List<TvPhone>> = callbackFlow {
         }
         override fun onDiscoveryStarted(type: String) = Unit
         override fun onDiscoveryStopped(type: String) = Unit
-        override fun onStartDiscoveryFailed(type: String, error: Int) = Unit
+        override fun onStartDiscoveryFailed(type: String, error: Int) {
+            close(IllegalStateException("discovery failed: $error"))
+        }
         override fun onStopDiscoveryFailed(type: String, error: Int) = Unit
     }
     // One at a time: Android refuses a second lookup while one is running.
@@ -151,7 +156,7 @@ private fun findPhones(context: Context): Flow<List<TvPhone>> = callbackFlow {
             send(phones.values.toList())
         }
     }
-    runCatching { nsd.discoverServices(ConnectProtocol.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }
+    runCatching { nsd.discoverServices(ConnectProtocol.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }.onFailure(::close)
     awaitClose { runCatching { nsd.stopServiceDiscovery(listener) } }
 }
 

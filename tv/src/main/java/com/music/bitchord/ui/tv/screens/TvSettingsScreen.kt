@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.media3.session.MediaController
 import coil3.SingletonImageLoader
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.R
@@ -39,6 +40,7 @@ import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.playback.toggleAutoplay
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.autoplay
 import com.music.bitchord.ui.MainViewModel
@@ -80,6 +82,7 @@ private val DefaultBlurb = R.string.tv_settings_blurb
 @Composable
 fun TvSettingsScreen(
     viewModel: MainViewModel,
+    mediaController: MediaController?,
     onOpenAccount: () -> Unit,
     onRunSetupAgain: () -> Unit,
     modifier: Modifier = Modifier,
@@ -92,6 +95,8 @@ fun TvSettingsScreen(
     val automixModels by com.music.bitchord.playback.smart.AutomixModels.state.collectAsState()
     val crossfade by AppSettings.crossfadeSeconds.collectAsState()
     val autoplay by AppSettings.autoplay.collectAsState()
+    val musicOnly by AppSettings.preferMusicOnly.collectAsState()
+    val hideHomeVideos by AppSettings.hideHomeVideos.collectAsState()
     val skipSilence by AppSettings.skipSilence.collectAsState()
     val eqEnabled by AppSettings.equalizerEnabled.collectAsState()
     val spatial by AppSettings.spatialAudio.collectAsState()
@@ -202,7 +207,24 @@ fun TvSettingsScreen(
                     title = sharedString(Res.string.autoplay),
                     value = tvOnOff(autoplay),
                     onFocused = { blurb = R.string.tv_autoplay_blurb },
-                    onClick = { AppSettings.setAutoplay(!autoplay) },
+                    // The player's own switch, which also adds or drops the suggested songs.
+                    onClick = { mediaController?.toggleAutoplay() ?: AppSettings.setAutoplay(!autoplay) },
+                )
+            }
+            item {
+                TvListRow(
+                    title = stringResource(R.string.prefer_music_only),
+                    value = tvOnOff(musicOnly),
+                    onFocused = { blurb = R.string.prefer_music_only_subtitle },
+                    onClick = { AppSettings.setPreferMusicOnly(!musicOnly) },
+                )
+            }
+            item {
+                TvListRow(
+                    title = stringResource(R.string.hide_home_videos),
+                    value = tvOnOff(hideHomeVideos),
+                    onFocused = { blurb = R.string.hide_home_videos_subtitle },
+                    onClick = { AppSettings.setHideHomeVideos(!hideHomeVideos) },
                 )
             }
             item {

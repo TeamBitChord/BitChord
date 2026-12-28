@@ -80,6 +80,8 @@ import com.music.bitchord.connect.LanConnect
 import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.UiState
+import com.music.bitchord.data.model.withoutVideos
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.PlayerState
 import com.music.bitchord.ui.MainViewModel
@@ -215,7 +217,8 @@ fun TvApp(
 
     // Home's first shelf on the TV's own home screen, unless a PIN keeps this profile private.
     val home by viewModel.home.collectAsState()
-    val firstShelf = (home as? UiState.Success)?.data?.firstOrNull { shelf -> shelf.items.any { it.homeRowLink() != null } }
+    val hideVideos by AppSettings.hideHomeVideos.collectAsState()
+    val firstShelf = (home as? UiState.Success)?.data?.let { if (hideVideos) it.withoutVideos() else it }?.firstOrNull { shelf -> shelf.items.any { it.homeRowLink() != null } }
     val context = LocalContext.current
     LaunchedEffect(firstShelf, isCurrentProfileLocked) {
         if (isCurrentProfileLocked) TvHomeRow.publish(context, null)
@@ -444,7 +447,8 @@ private fun TvMainShell(
     // with nowhere to be it lands on the tab bar, which scrolls the page to its top.
     val popDetail: () -> Unit = {
         val popped = pages.removeAt(pages.lastIndex)
-        viewModel.closeDetail()
+        // The same page open twice shares one entry: the one underneath still needs it.
+        if (pages.none { it.route.browseId == popped.route.browseId }) viewModel.closeDetail()
         if (popped.openedFrom == null || !runCatching { popped.openedFrom.requestFocus() }.getOrDefault(false)) {
             runCatching { (pages.lastOrNull()?.focus ?: tabContentFocus).requestFocus() }
         }
@@ -578,6 +582,7 @@ private fun TvMainShell(
                             )
                             TvDestination.SETTINGS -> TvSettingsScreen(
                                 viewModel = viewModel,
+                                mediaController = mediaController,
                                 onOpenAccount = onOpenAccount,
                                 onRunSetupAgain = onRunSetupAgain,
                             )

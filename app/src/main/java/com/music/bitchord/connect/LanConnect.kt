@@ -141,6 +141,10 @@ object LanConnect {
     private val _paired = MutableStateFlow<List<PairedDevice>>(emptyList())
     val paired: StateFlow<List<PairedDevice>> = _paired.asStateFlow()
 
+    /** Paired phones that say they don't know this TV: offered to pair again, by id. */
+    private val _strangers = MutableStateFlow<Set<String>>(emptySet())
+    val strangers: StateFlow<Set<String>> = _strangers.asStateFlow()
+
     private val _enabled = MutableStateFlow(false)
     /** Whether this phone can be found at all: off, or no secure storage to keep keys in. */
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
@@ -680,8 +684,10 @@ object LanConnect {
     /** Pairs with the phone on [ws]; false unless its owner accepted. [onCode] gets the code to show. */
     internal suspend fun pairWithPhone(ws: DefaultWebSocketSession, onCode: (String) -> Unit): Boolean {
         val s = store ?: return false
-        s.remember(PhonePairing.ask(ws, s.deviceId, _name.value, onCode) ?: return false)
+        val phone = PhonePairing.ask(ws, s.deviceId, _name.value, onCode) ?: return false
+        s.remember(phone)
         _paired.value = s.paired()
+        _strangers.update { it - phone.id }
         return true
     }
 
@@ -691,9 +697,10 @@ object LanConnect {
         val nonce = ConnectCrypto.nonce()
         ws.sendText(PhonePairing.hello(s.deviceId, _name.value, nonce))
         val hello = (ws.incoming.receive() as? Frame.Text)?.let { decode(it.readText()) } as? Hello ?: return
-        // Forgotten over there: forgotten here too, or this TV would call for good and never offer to pair again.
-        if (hello.known == false) return forget(hello.id)
         val key = s.keyOf(hello.id) ?: return
+        // Only its word, and anyone on the network can say it: the key stays until the two pair again.
+        if (hello.known == false) return _strangers.update { it + hello.id }
+        _strangers.update { it - hello.id }
         val (c2s, s2c) = ConnectCrypto.sessionKeys(key, nonce, Base64.decode(hello.nonce, Base64.NO_WRAP))
         val session = Session(hello, ws, ConnectCrypto.Channel(sendKey = c2s, receiveKey = s2c))
         session.send(Ready(_name.value))
