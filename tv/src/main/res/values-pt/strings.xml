@@ -53,7 +53,8 @@
     <string name="tv_phone_step_wifi">Conecte o celular à mesma rede Wi-Fi desta TV.</string>
     <string name="tv_phone_step_scan">Escaneie o código ou abra %1$s.</string>
     <string name="tv_phone_step_finish">Siga as etapas no celular. A TV entra na conta sozinha.</string>
-    <string name="tv_press_back">Pressione Voltar para “%1$s” ou “%2$s”</string>
+    <string name="tv_back_options">Pressione Voltar para ver as opções</string>
+    <string name="tv_previous_page">Página anterior</string>
 
     <string name="tv_whos_listening">Quem está ouvindo?</string>
     <string name="tv_signed_out_message">Ninguém entrou. Adicione uma conta do YouTube Music para acessar suas músicas.</string>

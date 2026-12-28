@@ -1139,7 +1139,7 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = if (controls) stringResource(R.string.sign_in_youtube_music) else "Press Back for options",
+                    text = if (controls) stringResource(R.string.sign_in_youtube_music) else stringResource(R.string.tv_back_options),
                     style = if (controls) TvType.Headline else TvType.Caption,
                     color = if (controls) TvGlass.TextPrimary else TvGlass.TextSecondary,
                     modifier = Modifier.weight(1f),
@@ -1147,7 +1147,7 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
                 if (controls) {
                     if (page?.canGoBack() == true) {
                         TvButton(
-                            text = "Previous Page",
+                            text = stringResource(R.string.tv_previous_page),
                             onClick = {
                                 page?.goBack()
                                 returnToPage()

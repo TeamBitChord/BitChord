@@ -53,7 +53,8 @@
     <string name="tv_phone_step_wifi">Kết nối điện thoại với cùng mạng Wi-Fi với TV này.</string>
     <string name="tv_phone_step_scan">Quét mã hoặc mở %1$s.</string>
     <string name="tv_phone_step_finish">Làm theo các bước trên điện thoại. TV sẽ tự đăng nhập.</string>
-    <string name="tv_press_back">Nhấn Quay lại để chọn %1$s hoặc %2$s</string>
+    <string name="tv_back_options">Nhấn Quay lại để xem tùy chọn</string>
+    <string name="tv_previous_page">Trang trước</string>
 
     <string name="tv_whos_listening">Ai đang nghe?</string>
     <string name="tv_signed_out_message">Chưa có ai đăng nhập. Thêm tài khoản YouTube Music để truy cập nhạc của bạn.</string>

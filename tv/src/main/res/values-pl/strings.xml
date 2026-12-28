@@ -53,7 +53,8 @@
     <string name="tv_phone_step_wifi">Połącz telefon z tą samą siecią Wi-Fi co telewizor.</string>
     <string name="tv_phone_step_scan">Zeskanuj kod lub otwórz %1$s.</string>
     <string name="tv_phone_step_finish">Wykonaj kroki na telefonie. Telewizor zaloguje się sam.</string>
-    <string name="tv_press_back">Naciśnij Wstecz, aby przejść do „%1$s” lub „%2$s”</string>
+    <string name="tv_back_options">Naciśnij Wstecz, aby zobaczyć opcje</string>
+    <string name="tv_previous_page">Poprzednia strona</string>
 
     <string name="tv_whos_listening">Kto słucha?</string>
     <string name="tv_signed_out_message">Nikt nie jest zalogowany. Dodaj konto YouTube Music, aby uzyskać dostęp do swojej muzyki.</string>

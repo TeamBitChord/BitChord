@@ -53,7 +53,8 @@
     <string name="tv_phone_step_wifi">अपने फ़ोन को उसी वाई-फ़ाई से कनेक्ट करें जिससे यह टीवी जुड़ा है।</string>
     <string name="tv_phone_step_scan">कोड स्कैन करें या %1$s खोलें।</string>
     <string name="tv_phone_step_finish">अपने फ़ोन पर दिए चरणों का पालन करें। टीवी अपने आप साइन इन हो जाएगा।</string>
-    <string name="tv_press_back">%1$s या %2$s के लिए बैक दबाएँ</string>
+    <string name="tv_back_options">विकल्पों के लिए बैक दबाएँ</string>
+    <string name="tv_previous_page">पिछला पेज</string>
 
     <string name="tv_whos_listening">कौन सुन रहा है?</string>
     <string name="tv_signed_out_message">कोई साइन इन नहीं है। अपना संगीत पाने के लिए YouTube Music खाता जोड़ें।</string>

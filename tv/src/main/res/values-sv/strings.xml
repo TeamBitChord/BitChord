@@ -53,7 +53,8 @@
     <string name="tv_phone_step_wifi">Anslut telefonen till samma wifi som den här tv:n.</string>
     <string name="tv_phone_step_scan">Skanna koden eller öppna %1$s.</string>
     <string name="tv_phone_step_finish">Följ stegen på telefonen. Tv:n loggar in av sig själv.</string>
-    <string name="tv_press_back">Tryck på Tillbaka för %1$s eller %2$s</string>
+    <string name="tv_back_options">Tryck på Tillbaka för alternativ</string>
+    <string name="tv_previous_page">Föregående sida</string>
 
     <string name="tv_whos_listening">Vem lyssnar?</string>
     <string name="tv_signed_out_message">Ingen är inloggad. Lägg till ett YouTube Music-konto för att komma åt din musik.</string>

@@ -53,7 +53,8 @@
     <string name="tv_phone_step_wifi">Подключите телефон к той же сети Wi-Fi, что и телевизор.</string>
     <string name="tv_phone_step_scan">Отсканируйте код или откройте %1$s.</string>
     <string name="tv_phone_step_finish">Следуйте инструкциям на телефоне. Телевизор войдёт сам.</string>
-    <string name="tv_press_back">Нажмите «Назад», чтобы выбрать «%1$s» или «%2$s»</string>
+    <string name="tv_back_options">Нажмите «Назад», чтобы открыть параметры</string>
+    <string name="tv_previous_page">Предыдущая страница</string>
 
     <string name="tv_whos_listening">Кто слушает?</string>
     <string name="tv_signed_out_message">Вход не выполнен. Добавьте аккаунт YouTube Music, чтобы открыть свою музыку.</string>

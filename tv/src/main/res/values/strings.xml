@@ -60,7 +60,8 @@
     <string name="tv_phone_step_wifi">Connect your phone to the same Wi-Fi as this TV.</string>
     <string name="tv_phone_step_scan">Scan the code, or open %1$s.</string>
     <string name="tv_phone_step_finish">Follow the steps on your phone. This TV signs in by itself.</string>
-    <string name="tv_press_back">Press Back for %1$s or %2$s</string>
+    <string name="tv_back_options">Press Back for options</string>
+    <string name="tv_previous_page">Previous page</string>
 
     <string name="tv_whos_listening">Who\'s listening?</string>
     <string name="tv_signed_out_message">Nobody is signed in. Add a YouTube Music account to access your music.</string>

@@ -53,7 +53,8 @@
     <string name="tv_phone_step_wifi">Verbinde dein Smartphone mit demselben WLAN wie diesen Fernseher.</string>
     <string name="tv_phone_step_scan">Scanne den Code oder öffne %1$s.</string>
     <string name="tv_phone_step_finish">Folge den Schritten auf dem Smartphone. Der Fernseher meldet sich von selbst an.</string>
-    <string name="tv_press_back">Für „%1$s“ oder „%2$s“ die Zurück-Taste drücken</string>
+    <string name="tv_back_options">Zurück-Taste für Optionen drücken</string>
+    <string name="tv_previous_page">Vorherige Seite</string>
 
     <string name="tv_whos_listening">Wer hört zu?</string>
     <string name="tv_signed_out_message">Niemand ist angemeldet. Füge ein YouTube-Music-Konto hinzu, um auf deine Musik zuzugreifen.</string>

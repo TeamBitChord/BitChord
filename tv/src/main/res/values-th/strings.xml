@@ -53,7 +53,8 @@
     <string name="tv_phone_step_wifi">เชื่อมต่อโทรศัพท์กับ Wi-Fi เดียวกับทีวีเครื่องนี้</string>
     <string name="tv_phone_step_scan">สแกนรหัส หรือเปิด %1$s</string>
     <string name="tv_phone_step_finish">ทำตามขั้นตอนบนโทรศัพท์ ทีวีจะลงชื่อเข้าใช้เอง</string>
-    <string name="tv_press_back">กดย้อนกลับเพื่อไปที่ %1$s หรือ %2$s</string>
+    <string name="tv_back_options">กดย้อนกลับเพื่อดูตัวเลือก</string>
+    <string name="tv_previous_page">หน้าก่อนหน้า</string>
 
     <string name="tv_whos_listening">ใครกำลังฟังอยู่</string>
     <string name="tv_signed_out_message">ยังไม่มีใครลงชื่อเข้าใช้ เพิ่มบัญชี YouTube Music เพื่อเข้าถึงเพลงของคุณ</string>

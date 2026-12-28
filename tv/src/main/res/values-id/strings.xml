@@ -53,7 +53,8 @@
     <string name="tv_phone_step_wifi">Hubungkan ponsel ke Wi-Fi yang sama dengan TV ini.</string>
     <string name="tv_phone_step_scan">Pindai kodenya, atau buka %1$s.</string>
     <string name="tv_phone_step_finish">Ikuti langkah-langkah di ponsel. TV ini akan masuk sendiri.</string>
-    <string name="tv_press_back">Tekan Kembali untuk %1$s atau %2$s</string>
+    <string name="tv_back_options">Tekan Kembali untuk opsi</string>
+    <string name="tv_previous_page">Halaman sebelumnya</string>
 
     <string name="tv_whos_listening">Siapa yang mendengarkan?</string>
     <string name="tv_signed_out_message">Belum ada yang masuk. Tambahkan akun YouTube Music untuk mengakses musik Anda.</string>

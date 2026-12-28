@@ -53,7 +53,8 @@
     <string name="tv_phone_step_wifi">将手机连接到与此电视相同的 Wi-Fi。</string>
     <string name="tv_phone_step_scan">扫描代码，或打开 %1$s。</string>
     <string name="tv_phone_step_finish">按照手机上的步骤操作。此电视会自动登录。</string>
-    <string name="tv_press_back">按返回键可选择“%1$s”或“%2$s”</string>
+    <string name="tv_back_options">按返回键查看选项</string>
+    <string name="tv_previous_page">上一页</string>
 
     <string name="tv_whos_listening">谁在听？</string>
     <string name="tv_signed_out_message">尚未登录。添加 YouTube Music 账号即可访问你的音乐。</string>

@@ -53,7 +53,8 @@
     <string name="tv_phone_step_wifi">スマートフォンをこのテレビと同じWi-Fiに接続します。</string>
     <string name="tv_phone_step_scan">コードをスキャンするか、%1$s を開きます。</string>
     <string name="tv_phone_step_finish">スマートフォンの手順に従ってください。テレビは自動でログインします。</string>
-    <string name="tv_press_back">戻るボタンで「%1$s」または「%2$s」に移動</string>
+    <string name="tv_back_options">戻るボタンでオプションを表示</string>
+    <string name="tv_previous_page">前のページ</string>
 
     <string name="tv_whos_listening">誰が聴きますか？</string>
     <string name="tv_signed_out_message">ログインしていません。YouTube Musicアカウントを追加すると、自分の音楽を利用できます。</string>
