@@ -29,7 +29,6 @@ import com.music.bitchord.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -410,18 +409,17 @@ internal fun LibraryGridShelf(
 }
 
 /**
- * One key per card in a shelf row, unique however the cards repeat. A lazy row
- * throws on a key it has seen twice, and two cards can share a browse id (a
- * shelf that lists one twice) or, with none, a title. Prefixed so no card's
- * key can be the row's "leading" or "trailing" card's.
+ * One key per card in a lazy shelf or grid. Cards can share a browse id,
+ * video id, or title. Repeated cards use a separate prefix so their keys stay
+ * distinct from literal titles and fixed rows such as "leading".
  */
 internal fun shelfCardKeys(items: List<ShelfItem>): List<String> {
     val seen = HashMap<String, Int>()
     return items.map { item ->
-        val base = "card:" + (item.browseId ?: item.videoId ?: item.title)
-        val count = (seen[base] ?: 0) + 1
-        seen[base] = count
-        if (count == 1) base else "$base#$count"
+        val identity = item.browseId ?: item.videoId ?: item.title
+        val count = (seen[identity] ?: 0) + 1
+        seen[identity] = count
+        if (count == 1) "card:$identity" else "card-repeat:$count:$identity"
     }
 }
 
@@ -466,6 +464,7 @@ fun LibraryGridPage(
         )
         return
     }
+    val cardKeys = remember(sortedShelf.items) { shelfCardKeys(sortedShelf.items) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val grid = libraryGrid(maxWidth - PAGE_GUTTER * 2)
         LazyVerticalGrid(
@@ -487,7 +486,8 @@ fun LibraryGridPage(
                     )
                 }
             }
-            items(sortedShelf.items, key = { it.browseId ?: it.title }) { item ->
+            items(sortedShelf.items.size, key = { cardKeys[it] }) { index ->
+                val item = sortedShelf.items[index]
                 ShelfCard(
                     item = item,
                     onClick = { onItemClick(item) },

@@ -129,7 +129,8 @@ internal fun SpotifyStyleLibraryPage(
 ) {
     var query by rememberSaveable(shelf.title) { mutableStateOf("") }
     var gridView by rememberSaveable { mutableStateOf(false) }
-    val filtered = remember(shelf, query) { shelf.items.filter { it.matchesLibraryQuery(query) } }
+    val cards = remember(shelf.items) { shelfCardKeys(shelf.items).zip(shelf.items) }
+    val filtered = remember(cards, query) { cards.filter { (_, item) -> item.matchesLibraryQuery(query) } }
     val shelfName = localizeShelfTitle(shelf.title)
     val isAlbums = shelf.title.trim().equals("Albums", ignoreCase = true)
 
@@ -187,9 +188,7 @@ internal fun SpotifyStyleLibraryPage(
             if (filtered.isEmpty() && query.isNotBlank()) {
                 item(key = "empty", span = full) { LibraryNoMatches(query) }
             }
-            // Prefixed so no title can collide with the fixed rows above
-            // ("search", "controls", ...): a repeated key crashes the grid.
-            items(filtered, key = { "item:" + (it.browseId ?: it.title) }) { item ->
+            items(filtered, key = { (key, _) -> key }) { (_, item) ->
                 val pinned = item.browseId != null && item.browseId in pinnedPlaylists
                 if (gridView) {
                     Box(Modifier.padding(top = GRID_ROW_GAP)) {

@@ -24,8 +24,16 @@ class ShelfCardKeysTest {
         val keys = shelfCardKeys(
             listOf(item("Mix", browseId = "VL1"), item("Mix", browseId = "VL1"), item("Hits"), item("Hits")),
         )
-        assertEquals(listOf("card:VL1", "card:VL1#2", "card:Hits", "card:Hits#2"), keys)
+        assertEquals(listOf("card:VL1", "card-repeat:2:VL1", "card:Hits", "card-repeat:2:Hits"), keys)
         assertEquals(keys.size, keys.toSet().size)
+    }
+
+    @Test
+    fun `a title ending in a repeat suffix keeps its own key`() {
+        val keys = shelfCardKeys(listOf(item("Folder"), item("Folder"), item("Folder#2")))
+
+        assertEquals(keys.size, keys.toSet().size)
+        assertEquals(shelfCardKeys(listOf(item("Folder#2"))).single(), keys.last())
     }
 
     @Test
