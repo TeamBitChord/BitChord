@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.tv.dialogs
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -49,6 +51,7 @@ import androidx.media3.session.MediaController
 import com.music.bitchord.R
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.PlaylistPrivacy
@@ -62,6 +65,8 @@ import com.music.bitchord.playback.commitRadioQueue
 import com.music.bitchord.playback.playSongs
 import com.music.bitchord.playback.toMediaItem
 import com.music.bitchord.playback.toSong
+import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.remove_from_queue
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.tv.TvOpenDetail
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
@@ -76,6 +81,7 @@ import com.music.bitchord.ui.tv.components.tvOnOff
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource as sharedString
 
 /**
  * The tvOS action sheet for a track: the song itself at the top, then a short
@@ -89,7 +95,21 @@ fun TvSongMenu(
     mediaController: MediaController?,
     onNavigateToDetail: TvOpenDetail,
     onDismiss: () -> Unit,
+    /** Takes the song out of the queue; set for a song already in it. */
+    onRemove: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
+    val signedIn by viewModel.signedIn.collectAsState()
+    val confirmQueued: (Boolean) -> Unit = { next ->
+        mediaController?.let { player ->
+            val message = when {
+                ListenTogether.state.value.controlsLocked -> R.string.listen_together_host_only_notice
+                next -> R.string.song_will_play_next
+                else -> R.string.song_added_to_queue
+            }
+            if (player.mediaItemCount > 0) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
     // Not the dialog's own scope: choosing a row closes the dialog, which would
     // cancel the work the row had just started.
     val scope = viewModel.viewModelScope
@@ -146,6 +166,8 @@ fun TvSongMenu(
                     trailingIcon = Icons.AutoMirrored.Rounded.QueueMusic,
                     modifier = Modifier.tvInitialFocus(),
                     onClick = {
+                        confirmQueued(true)
+                        onRemove?.invoke()
                         scope.launch { mediaController?.queueSong(song, next = true) }
                         onDismiss()
                     },
@@ -153,10 +175,15 @@ fun TvSongMenu(
             }
             item {
                 TvListRow(
-                    title = stringResource(R.string.add_to_queue),
-                    trailingIcon = Icons.Rounded.PlaylistPlay,
+                    title = if (onRemove != null) sharedString(Res.string.remove_from_queue) else stringResource(R.string.add_to_queue),
+                    trailingIcon = if (onRemove != null) Icons.Rounded.Close else Icons.Rounded.PlaylistPlay,
                     onClick = {
-                        scope.launch { mediaController?.queueSong(song, next = false) }
+                        if (onRemove != null) {
+                            onRemove()
+                        } else {
+                            confirmQueued(false)
+                            scope.launch { mediaController?.queueSong(song, next = false) }
+                        }
                         onDismiss()
                     },
                 )
@@ -171,7 +198,8 @@ fun TvSongMenu(
                     },
                 )
             }
-            item {
+            // Both need an account; YouTube has nowhere to keep them for a guest.
+            if (signedIn) item {
                 TvListRow(
                     title = if (isLiked) stringResource(R.string.remove_from_liked) else stringResource(R.string.like),
                     trailingIcon = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -181,7 +209,7 @@ fun TvSongMenu(
                     },
                 )
             }
-            item {
+            if (signedIn) item {
                 TvListRow(
                     title = stringResource(R.string.add_to_playlist),
                     trailingIcon = Icons.AutoMirrored.Rounded.PlaylistAdd,
@@ -307,8 +335,9 @@ fun TvAddToPlaylistDialog(
         ) {
             val create = {
                 if (name.isNotBlank()) {
-                    viewModel.createPlaylist(name.trim(), PlaylistPrivacy.PRIVATE, song)
-                    result = context.getString(R.string.tv_added_to, name.trim())
+                    viewModel.createPlaylist(name.trim(), PlaylistPrivacy.PRIVATE, listOf(song)) { added, _, _ ->
+                        result = context.getString(if (added > 0) R.string.tv_added_to else R.string.tv_add_failed, name.trim())
+                    }
                 }
             }
             TvTextField(

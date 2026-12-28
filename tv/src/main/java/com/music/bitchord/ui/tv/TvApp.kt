@@ -124,6 +124,12 @@ data class TvDetailRoute(
     val type: BrowseType,
 )
 
+/** A pushed page: what opened it, for Back to return to, and its own scroll state and focus. */
+private class TvPage(val route: TvDetailRoute, val openedFrom: FocusRequester?) {
+    val chrome = TvChrome()
+    val focus = FocusRequester()
+}
+
 typealias TvOpenDetail = (browseId: String, title: String, subtitle: String, thumbnailUrl: String?, type: BrowseType) -> Unit
 
 @Composable
@@ -375,7 +381,9 @@ private fun TvMainShell(
     onOpenAccount: () -> Unit,
     onRunSetupAgain: () -> Unit,
 ) {
-    val chrome = remember { TvChrome() }
+    val tabChrome = remember { TvChrome() }
+    val pages = remember { mutableStateListOf<TvPage>() }
+    val chrome = pages.lastOrNull()?.chrome ?: tabChrome
     val scope = rememberCoroutineScope()
     // What had focus when the player opened over this shell; it gets it back on close.
     var focusBeforePlayer by remember { mutableStateOf<FocusRequester?>(null) }
@@ -385,82 +393,59 @@ private fun TvMainShell(
     }
     val stateHolder = rememberSaveableStateHolder()
     var destination by remember { mutableStateOf(TvDestination.HOME) }
-    val detailStack = remember { mutableStateListOf<TvDetailRoute>() }
     val tabFocus = remember { FocusRequester() }
     var barHasFocus by remember { mutableStateOf(false) }
-    // The card each pushed page was opened from, so Back can hand focus back to it.
-    val returnFocus = remember { mutableListOf<FocusRequester?>() }
 
     val signedIn by viewModel.signedIn.collectAsState()
     val activeProfileId by viewModel.activeProfileId.collectAsState()
     LaunchedEffect(signedIn, activeProfileId) {
-        if (!signedIn) {
-            if (detailStack.isNotEmpty()) {
-                detailStack.clear()
-                returnFocus.clear()
-                viewModel.clearDetail()
-            }
-            chrome.contentScrolled = false
-            destination = TvDestination.HOME
-        } else if (detailStack.isNotEmpty()) {
-            detailStack.clear()
-            returnFocus.clear()
+        if (pages.isNotEmpty()) {
+            pages.clear()
             viewModel.clearDetail()
+        }
+        if (!signedIn) {
+            tabChrome.contentScrolled = false
+            destination = TvDestination.HOME
         }
     }
 
     val select: (TvDestination) -> Unit = { next ->
-        if (detailStack.isNotEmpty()) {
-            detailStack.clear()
-            returnFocus.clear()
+        if (pages.isNotEmpty()) {
+            pages.clear()
             viewModel.clearDetail()
         }
         if (next != destination) {
-            chrome.contentScrolled = false
+            tabChrome.contentScrolled = false
             destination = next
         }
     }
     val pushDetail: (TvDetailRoute, FocusRequester?) -> Unit = { route, openedFrom ->
-        if (detailStack.lastOrNull() != route) {
-            returnFocus.add(openedFrom)
-            detailStack.add(route)
+        if (pages.lastOrNull()?.route != route) {
+            pages.add(TvPage(route, openedFrom))
+            barHasFocus = false
         }
     }
     val openDetail: TvOpenDetail = { browseId, title, subtitle, thumb, type ->
         pushDetail(TvDetailRoute(browseId, title, subtitle, thumb, type), chrome.lastFocused)
     }
-    val activeDetail = detailStack.lastOrNull()
-    val contentFocus = remember { FocusRequester() }
-    val detailFocus = remember { FocusRequester() }
-    var pendingReturn by remember { mutableStateOf<FocusRequester?>(null) }
+    val tabContentFocus = remember { FocusRequester() }
+    // Whatever page is on top.
+    val contentFocus = pages.lastOrNull()?.focus ?: tabContentFocus
+    // Focus goes back to the card that opened the page, before the page is gone: left
+    // with nowhere to be it lands on the tab bar, which scrolls the page to its top.
     val popDetail: () -> Unit = {
-        detailStack.removeAt(detailStack.lastIndex)
-        pendingReturn = returnFocus.removeLastOrNull()
-        chrome.epoch++
+        val popped = pages.removeAt(pages.lastIndex)
         viewModel.closeDetail()
-    }
-    // Leaving the last pushed page: put focus back on the card that opened it.
-    var hadDetail by remember { mutableStateOf(false) }
-    LaunchedEffect(activeDetail == null) {
-        if (activeDetail != null) {
-            hadDetail = true
-            barHasFocus = false
-        } else if (hadDetail) {
-            hadDetail = false
-            delay(16)
-            val back = pendingReturn
-            pendingReturn = null
-            if (back == null || !runCatching { back.requestFocus() }.getOrDefault(false)) {
-                runCatching { contentFocus.requestFocus() }
-            }
+        if (popped.openedFrom == null || !runCatching { popped.openedFrom.requestFocus() }.getOrDefault(false)) {
+            runCatching { (pages.lastOrNull()?.focus ?: tabContentFocus).requestFocus() }
         }
     }
 
     // tvOS Back: pop a pushed page; otherwise go back up to the tab bar; from
     // there, back to Home; from Home's tab, leave the app.
-    BackHandler(enabled = !covered && (activeDetail != null || !barHasFocus || destination != TvDestination.HOME)) {
+    BackHandler(enabled = !covered && (pages.isNotEmpty() || !barHasFocus || destination != TvDestination.HOME)) {
         when {
-            activeDetail != null -> popDetail()
+            pages.isNotEmpty() -> popDetail()
             !barHasFocus -> {
                 chrome.scrollToTopRequests++
                 runCatching { tabFocus.requestFocus() }
@@ -516,7 +501,7 @@ private fun TvMainShell(
             val back = focusBeforePlayer
             focusBeforePlayer = null
             if (back == null || !runCatching { back.requestFocus() }.getOrDefault(false)) {
-                runCatching { (if (detailStack.isEmpty()) tabFocus else detailFocus).requestFocus() }
+                runCatching { (pages.lastOrNull()?.focus ?: tabFocus).requestFocus() }
             }
         }
     }
@@ -525,7 +510,7 @@ private fun TvMainShell(
     val barVisible = !chrome.contentScrolled || barHasFocus
     val barProgress by animateFloatAsState(if (barVisible) 1f else 0f, tween(260), label = "barProgress")
 
-    CompositionLocalProvider(LocalTvChrome provides chrome) {
+    CompositionLocalProvider(LocalTvChrome provides tabChrome) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -533,13 +518,13 @@ private fun TvMainShell(
                 .focusProperties { onEnter = { if (covered) cancelFocusChange() } }
                 .focusGroup(),
         ) {
-            // The tab's page stays composed under a pushed page — not drawn, and
+            // Every page stays composed under the one on top — not drawn, and
             // fenced off from focus — so Back lands on the card that pushed it.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = if (activeDetail == null) 1f else 0f }
-                    .focusProperties { onEnter = { if (detailStack.isNotEmpty()) cancelFocusChange() } }
+                    .graphicsLayer { alpha = if (pages.isEmpty()) 1f else 0f }
+                    .focusProperties { onEnter = { if (pages.isNotEmpty()) cancelFocusChange() } }
                     .focusGroup(),
             ) {
                 Box(
@@ -547,7 +532,7 @@ private fun TvMainShell(
                         .fillMaxSize()
                         // Down from the tab bar enters the page at its top, never at
                         // a row remembered from further down.
-                        .focusRequester(contentFocus)
+                        .focusRequester(tabContentFocus)
                         .focusGroup(),
                 ) {
                     stateHolder.SaveableStateProvider(destination.name) {
@@ -560,7 +545,7 @@ private fun TvMainShell(
                             )
                             TvDestination.EXPLORE -> TvExploreScreen(
                                 viewModel = viewModel,
-                                onTop = activeDetail == null,
+                                onTop = pages.isEmpty(),
                                 mediaController = mediaController,
                                 onNavigateToDetail = openDetail,
                                 onNavigateToNowPlaying = openNowPlaying,
@@ -589,38 +574,45 @@ private fun TvMainShell(
                 }
             }
 
-            if (activeDetail != null) {
-                androidx.compose.runtime.key(activeDetail) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .focusRequester(detailFocus)
-                            .focusGroup(),
-                    ) {
-                    TvDetailScreen(
-                        browseId = activeDetail.browseId,
-                        initialTitle = activeDetail.title,
-                        initialSubtitle = activeDetail.subtitle,
-                        initialThumbnailUrl = activeDetail.thumbnailUrl,
-                        type = activeDetail.type,
-                        viewModel = viewModel,
-                        mediaController = mediaController,
-                        playerState = playerState,
-                        onNavigateToDetail = openDetail,
-                        onNavigateToNowPlaying = openNowPlaying,
-                        onBack = popDetail,
-                    )
+            pages.forEach { page ->
+                androidx.compose.runtime.key(page) {
+                    val onTop = page === pages.last()
+                    CompositionLocalProvider(LocalTvChrome provides page.chrome) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = if (onTop) 1f else 0f }
+                                .focusProperties { onEnter = { if (page !== pages.lastOrNull()) cancelFocusChange() } }
+                                .focusRequester(page.focus)
+                                .focusGroup(),
+                        ) {
+                            TvDetailScreen(
+                                browseId = page.route.browseId,
+                                initialTitle = page.route.title,
+                                initialSubtitle = page.route.subtitle,
+                                initialThumbnailUrl = page.route.thumbnailUrl,
+                                type = page.route.type,
+                                viewModel = viewModel,
+                                mediaController = mediaController,
+                                // Nothing moves on a page nobody can see.
+                                playerState = if (onTop && !covered) playerState else playerState.copy(isPlaying = false),
+                                onNavigateToDetail = openDetail,
+                                onNavigateToNowPlaying = openNowPlaying,
+                                onBack = popDetail,
+                            )
+                        }
                     }
                 }
             }
 
+            CompositionLocalProvider(LocalTvChrome provides chrome) {
             TvTopBar(
                 destination = destination,
                 viewModel = viewModel,
                 nowPlayingArt = playerState.song?.thumbnailUrl,
                 tabFocus = tabFocus,
                 // Down from the bar goes into whatever page is on top.
-                contentFocus = if (activeDetail != null) detailFocus else contentFocus,
+                contentFocus = contentFocus,
                 onSelect = select,
                 onOpenNowPlaying = openNowPlaying,
                 onOpenAccount = onOpenAccount,
@@ -633,6 +625,7 @@ private fun TvMainShell(
                     }
                     .onFocusChanged { barHasFocus = it.hasFocus },
             )
+            }
         }
     }
 }

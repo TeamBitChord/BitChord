@@ -66,6 +66,7 @@ import com.music.bitchord.ui.tv.components.TvButton
 import com.music.bitchord.ui.tv.components.TvChromeScrollEffect
 import com.music.bitchord.ui.tv.components.TvErrorState
 import com.music.bitchord.ui.tv.components.TvLockup
+import com.music.bitchord.ui.tv.components.TvReadingDialog
 import com.music.bitchord.ui.tv.components.TvRow
 import com.music.bitchord.ui.tv.components.TvShelf
 import com.music.bitchord.ui.tv.components.TvShelfTitle
@@ -93,6 +94,7 @@ private const val SongsPerColumn = 4
 @Composable
 internal fun TvArtistContent(
     page: DetailPage?,
+    canSubscribe: Boolean,
     title: String,
     artworkUrl: String?,
     playingId: String?,
@@ -147,7 +149,7 @@ internal fun TvArtistContent(
                         height = heroHeight,
                         canPlay = songs.isNotEmpty(),
                         showActions = !failed,
-                        subscribed = page?.subscription?.subscribed,
+                        subscribed = page?.subscription?.subscribed?.takeIf { canSubscribe },
                         onPlay = { onPlay(songs, 0) },
                         onShuffle = { onShuffle(songs) },
                         onToggleSubscription = onToggleSubscription,
@@ -235,6 +237,7 @@ internal fun TvArtistContent(
                                 circle = artists,
                                 width = if (artists) 120.dp else 131.dp,
                                 onClick = { openShelfItem(item, { onPlay(listOf(it), 0) }, onNavigateToDetail) },
+                                onLongClick = item.toSong()?.let { song -> { onSongMenu(song) } },
                             )
                         }
                     }
@@ -247,6 +250,7 @@ internal fun TvArtistContent(
                         Column {
                             TvShelfTitle(title = stringResource(R.string.about_artist))
                             TvAbout(
+                                title = name,
                                 text = about,
                                 stats = stats,
                                 modifier = Modifier.padding(
@@ -408,21 +412,30 @@ private fun TvLatestRelease(item: ShelfItem, onClick: () -> Unit, modifier: Modi
 }
 
 /**
- * The blurb and the counts. Focusable, so the remote can reach the foot of the
- * page at all; select opens the whole text.
+ * The blurb and the counts; select opens the whole text when some of it is cut.
+ * [alwaysFocusable] lets the remote reach it, and so the foot of a page, even when none is.
  */
 @Composable
-private fun TvAbout(text: String?, stats: List<String>, modifier: Modifier = Modifier) {
+internal fun TvAbout(
+    title: String,
+    text: String?,
+    stats: List<String>,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 5,
+    alwaysFocusable: Boolean = true,
+) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    var expanded by remember { mutableStateOf(false) }
+    var cut by remember(text) { mutableStateOf(false) }
+    var reading by remember { mutableStateOf(false) }
+    if (reading && text != null) TvReadingDialog(title = title, text = text, onDismiss = { reading = false })
     Column(
         modifier = modifier
             .widthIn(max = 656.dp)
             .heightIn(min = 42.dp)
             .tvLift(interaction, RoundedCornerShape(13.dp), focusedScale = 1.02f, elevation = 11.dp)
             .tvPlatter(interaction, resting = Color.Transparent)
-            .tvClick(interaction, onClick = { expanded = !expanded })
+            .tvClick(interaction, enabled = cut || alwaysFocusable, onClick = { reading = cut })
             .padding(13.dp),
     ) {
         if (text != null) {
@@ -430,8 +443,9 @@ private fun TvAbout(text: String?, stats: List<String>, modifier: Modifier = Mod
                 text = text,
                 style = TvType.Callout,
                 color = if (focused) TvGlass.OnPlatter else TvGlass.TextSecondary,
-                maxLines = if (expanded) Int.MAX_VALUE else 5,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
+                onTextLayout = { cut = it.hasVisualOverflow },
             )
         }
         if (stats.isNotEmpty()) {

@@ -39,6 +39,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.model.LikeStatus
+import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.PlayerState
@@ -60,7 +61,8 @@ private const val ScrubStepMs = 10_000L
 /** How long the scrubber waits for more presses before it actually seeks. */
 private const val ScrubCommitDelayMs = 650L
 
-private enum class PlayerSheet { Menu }
+/** The song a menu is open for, and its place in the queue when it was opened from there. */
+private class PlayerMenu(val song: Song, val queueIndex: Int? = null)
 
 private const val RestShiftEveryMs = 60_000L
 private const val RestDimAfterMs = 10 * 60_000L
@@ -128,6 +130,7 @@ fun TvNowPlayingScreen(
     val lyrics by viewModel.lyrics.collectAsState()
     val lyricsChecked by viewModel.lyricsChecked.collectAsState()
     val likeOverrides by LikeState.overrides.collectAsState()
+    val signedIn by viewModel.signedIn.collectAsState()
     val isLiked = likeOverrides[song.videoId] == LikeStatus.LIKE
     val shuffle by com.music.bitchord.playback.QueueShuffle.enabled.collectAsState()
     val autoplay by AppSettings.autoplay.collectAsState()
@@ -149,7 +152,7 @@ fun TvNowPlayingScreen(
 
     var controlsVisible by remember { mutableStateOf(true) }
     var upNextOpen by remember { mutableStateOf(false) }
-    var sheet by remember { mutableStateOf<PlayerSheet?>(null) }
+    var sheet by remember { mutableStateOf<PlayerMenu?>(null) }
     var lastInput by remember { mutableLongStateOf(0L) }
     var flash by remember { mutableStateOf<TvFlash?>(null) }
     var flashTick by remember { mutableIntStateOf(0) }
@@ -346,10 +349,10 @@ fun TvNowPlayingScreen(
                     if (scrubTarget != null) commitScrub() else togglePlay()
                 },
                 onOpenUpNext = { upNextOpen = true },
-                onToggleLike = { viewModel.toggleLike(song.videoId) },
+                onToggleLike = if (signedIn) ({ viewModel.toggleLike(song.videoId) }) else null,
                 onToggleLyrics = { lyricsHidden = !lyricsHidden },
                 onToggleUpNext = { upNextOpen = !upNextOpen },
-                onMore = { sheet = PlayerSheet.Menu },
+                onMore = { sheet = PlayerMenu(song) },
                 upNext = {
                     TvUpNext(
                         queue = playerState.queue,
@@ -362,6 +365,7 @@ fun TvNowPlayingScreen(
                             mediaController?.seekToDefaultPosition(index)
                             mediaController?.play()
                         },
+                        onMenu = { index -> sheet = PlayerMenu(playerState.queue[index], index) },
                         onToggleShuffle = { mediaController?.toggleShuffle() },
                         onCycleRepeat = {
                             mediaController?.let {
@@ -390,14 +394,25 @@ fun TvNowPlayingScreen(
         )
     }
 
-    when (sheet) {
-        PlayerSheet.Menu -> TvSongMenu(
-            song = song,
+    sheet?.let { menu ->
+        TvSongMenu(
+            song = menu.song,
             viewModel = viewModel,
             mediaController = mediaController,
             onNavigateToDetail = onNavigateToDetail,
             onDismiss = { sheet = null },
+            onRemove = menu.queueIndex?.let { index ->
+                {
+                    // The queue can have moved on while the menu was open.
+                    mediaController?.takeIf { index < it.mediaItemCount && it.getMediaItemAt(index).mediaId == menu.song.videoId }
+                        ?.removeMediaItem(index)
+                    // The focused card has gone with its song.
+                    scope.launch {
+                        delay(100)
+                        runCatching { upNextFocus.requestFocus() }
+                    }
+                }
+            },
         )
-        null -> Unit
     }
 }

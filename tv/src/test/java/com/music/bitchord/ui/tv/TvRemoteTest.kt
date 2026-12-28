@@ -3,6 +3,7 @@ package com.music.bitchord.ui.tv
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.tv.components.TvFreshPress
+import com.music.bitchord.ui.tv.components.tvHasBlackBars
 import com.music.bitchord.ui.tv.dialogs.changesPartyServer
 import com.music.bitchord.ui.tv.player.tvPlayerScrim
 import com.music.bitchord.ui.tv.player.tvRestShift
@@ -65,6 +66,14 @@ class TvRemoteTest {
             val shown = step / 20f * (1 - tvPlayerScrim(step / 20f)).toDouble().pow(2.2)
             assertTrue(1.05 / (shown + 0.05) >= 4.5)
         }
+    }
+
+    /** Only the 4:3 stills carry bars; enlarging any other cover would cut into it. */
+    @Test
+    fun `only stills with black bars are enlarged`() {
+        listOf("hqdefault", "sddefault", "default").forEach { assertTrue(tvHasBlackBars("https://i.ytimg.com/vi/abc/$it.jpg?sqp=x")) }
+        listOf("mqdefault", "hq720", "maxresdefault").forEach { assertFalse(tvHasBlackBars("https://i.ytimg.com/vi/abc/$it.jpg")) }
+        assertFalse(tvHasBlackBars("https://lh3.googleusercontent.com/default.jpg"))
     }
 
     /** What the home screen's cards open has to be a link the app reads. */

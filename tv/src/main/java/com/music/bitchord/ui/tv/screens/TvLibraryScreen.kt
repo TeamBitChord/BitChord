@@ -181,6 +181,7 @@ fun TvLibraryScreen(
                 is LibraryCategory.Collection -> TvLibraryGrid(
                     shelf = selected.shelf,
                     onPlaySong = { play(listOf(it), 0) },
+                    onSongMenu = { menuSong = it },
                     onNavigateToDetail = onNavigateToDetail,
                 )
             }
@@ -270,6 +271,7 @@ private fun TvLibrarySongs(
 private fun TvLibraryGrid(
     shelf: HomeShelf,
     onPlaySong: (Song) -> Unit,
+    onSongMenu: (Song) -> Unit,
     onNavigateToDetail: (browseId: String, title: String, subtitle: String, thumbnailUrl: String?, type: BrowseType) -> Unit,
 ) {
     LazyVerticalGrid(
@@ -288,6 +290,7 @@ private fun TvLibraryGrid(
                 circle = artist,
                 width = 120.dp,
                 onClick = { openShelfItem(item, onPlaySong, onNavigateToDetail) },
+                onLongClick = item.toSong()?.let { song -> { onSongMenu(song) } },
             )
         }
     }

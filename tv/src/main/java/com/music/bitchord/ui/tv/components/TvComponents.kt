@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +46,11 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -64,6 +70,7 @@ import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -476,6 +483,35 @@ fun TvDialogButton(
             .fillMaxWidth()
             .tvInitialFocus(initialFocus),
     )
+}
+
+/** Text too long for its page, on a screen of its own. Up and Down scroll it. */
+@Composable
+internal fun TvReadingDialog(title: String, text: String, onDismiss: () -> Unit) {
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val step = with(LocalDensity.current) { 115.dp.toPx() }
+    TvDialog(title = title, width = 608.dp, onDismissRequest = onDismiss) {
+        Text(
+            text = text,
+            style = TvType.Body.copy(fontWeight = FontWeight.W400, lineHeight = 23.sp),
+            color = TvGlass.TextPrimary,
+            modifier = Modifier
+                .heightIn(max = 352.dp)
+                .tvInitialFocus()
+                .onKeyEvent { event ->
+                    val by = when (event.nativeKeyEvent.keyCode) {
+                        android.view.KeyEvent.KEYCODE_DPAD_DOWN -> step
+                        android.view.KeyEvent.KEYCODE_DPAD_UP -> -step
+                        else -> return@onKeyEvent false
+                    }
+                    if (event.type == KeyEventType.KeyDown) scope.launch { scroll.animateScrollBy(by) }
+                    true
+                }
+                .focusable()
+                .verticalScroll(scroll),
+        )
+    }
 }
 
 /** A rounded group of list rows inside an alert — menus, pickers, settings sheets. */

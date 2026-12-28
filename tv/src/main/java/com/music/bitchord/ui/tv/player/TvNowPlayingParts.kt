@@ -367,7 +367,8 @@ internal fun TvTransport(
     onScrub: (Long) -> Unit,
     onSelectOnScrubber: () -> Unit,
     onOpenUpNext: () -> Unit,
-    onToggleLike: () -> Unit,
+    /** Null for a guest, who has no Liked Music. */
+    onToggleLike: (() -> Unit)?,
     onToggleLyrics: () -> Unit,
     onToggleUpNext: () -> Unit,
     onMore: () -> Unit,
@@ -379,9 +380,9 @@ internal fun TvTransport(
         modifier = Modifier
             .fillMaxWidth()
             .drawBehind { drawRect(TransportScrim) }
-            .padding(start = 45.dp, end = 45.dp, top = 77.dp, bottom = 24.dp),
+            .padding(top = 77.dp, bottom = 24.dp),
     ) {
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(modifier = Modifier.padding(horizontal = PlayerMargin), verticalAlignment = Alignment.Bottom) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = song.title,
@@ -444,7 +445,7 @@ internal fun TvTransport(
                 horizontalArrangement = Arrangement.spacedBy(11.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TvTransportButton(
+                if (onToggleLike != null) TvTransportButton(
                     icon = if (isLiked) BitChordIcons.StarFilled else BitChordIcons.Star,
                     contentDescription = if (isLiked) stringResource(R.string.remove_from_liked) else stringResource(R.string.like),
                     onClick = onToggleLike,
@@ -470,19 +471,21 @@ internal fun TvTransport(
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
-        TvScrubber(
-            // The bar is as wide as the screen; Up from it goes to play, not to whichever button is nearest.
-            modifier = Modifier.focusProperties { up = playFocus },
-            position = position,
-            durationMs = durationMs,
-            isPlaying = isPlaying,
-            isLoading = isLoading,
-            scrubTarget = scrubTarget,
-            focusRequester = scrubberFocus,
-            onScrub = onScrub,
-            onSelect = onSelectOnScrubber,
-            onDown = onOpenUpNext,
-        )
+        Box(modifier = Modifier.padding(horizontal = PlayerMargin)) {
+            TvScrubber(
+                // The bar is as wide as the screen; Up from it goes to play, not to whichever button is nearest.
+                modifier = Modifier.focusProperties { up = playFocus },
+                position = position,
+                durationMs = durationMs,
+                isPlaying = isPlaying,
+                isLoading = isLoading,
+                scrubTarget = scrubTarget,
+                focusRequester = scrubberFocus,
+                onScrub = onScrub,
+                onSelect = onSelectOnScrubber,
+                onDown = onOpenUpNext,
+            )
+        }
         AnimatedVisibility(
             visible = upNextOpen,
             enter = expandVertically(tween(300)) + fadeIn(tween(240)),
@@ -763,6 +766,9 @@ private fun khz(hz: Int): String {
 // Up Next
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** From the screen's edge to the player's controls; Up next runs past it, to the edge. */
+private val PlayerMargin = 45.dp
+
 /** What plays after this song, with the queue's Shuffle, Repeat and Autoplay. */
 @Composable
 internal fun TvUpNext(
@@ -773,13 +779,14 @@ internal fun TvUpNext(
     autoplay: Boolean,
     firstCardFocus: FocusRequester,
     onJump: (Int) -> Unit,
+    onMenu: (Int) -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onToggleAutoplay: () -> Unit,
 ) {
     val upcoming = remember(queue, currentIndex) { queue.drop(currentIndex + 1) }
     Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(horizontal = PlayerMargin), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = sharedString(Res.string.up_next),
                 style = TvType.Headline,
@@ -821,7 +828,7 @@ internal fun TvUpNext(
                 style = TvType.Callout,
                 color = TvGlass.TextSecondary,
                 modifier = Modifier
-                    .padding(vertical = 21.dp)
+                    .padding(horizontal = PlayerMargin, vertical = 21.dp)
                     .focusRequester(firstCardFocus)
                     .focusable(),
             )
@@ -830,8 +837,8 @@ internal fun TvUpNext(
             TvRow(
                 items = indexed,
                 key = { "${it.value.videoId}#${it.index}" },
-                leading = 0.dp,
-                trailing = 19.dp,
+                leading = PlayerMargin,
+                trailing = PlayerMargin,
                 spacing = 16.dp,
                 top = 13.dp,
                 bottom = 5.dp,
@@ -842,6 +849,7 @@ internal fun TvUpNext(
                     artworkUrl = entry.value.thumbnailUrl,
                     width = 99.dp,
                     onClick = { onJump(currentIndex + 1 + i) },
+                    onLongClick = { onMenu(currentIndex + 1 + i) },
                     modifier = if (i == 0) Modifier.focusRequester(firstCardFocus) else Modifier,
                 )
             }

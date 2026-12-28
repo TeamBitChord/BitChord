@@ -58,12 +58,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -247,12 +250,16 @@ fun Modifier.tvFreshPressOnly(): Modifier {
     }
 }
 
-/** Puts focus here once, when this first enters composition. */
+/** Puts focus here once: not again when a list drops this and scrolls back to it. */
 @Composable
 fun Modifier.tvInitialFocus(enabled: Boolean = true): Modifier {
     if (!enabled) return this
     val requester = remember { FocusRequester() }
-    LaunchedEffect(requester) { runCatching { requester.requestFocus() } }
+    var given by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(requester) {
+        if (!given) runCatching { requester.requestFocus() }
+        given = true
+    }
     return focusRequester(requester)
 }
 
@@ -260,6 +267,7 @@ fun Modifier.tvInitialFocus(enabled: Boolean = true): Modifier {
 // Chrome: the floating tab bar hides once content scrolls under it
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** One per page: the tab's own, and one for each page pushed over it. */
 @Stable
 class TvChrome {
     /** The visible screen has scrolled away from its top; the tab bar steps aside. */
@@ -267,13 +275,6 @@ class TvChrome {
 
     /** Bumped by Back from inside content: the screen scrolls home before the bar takes focus. */
     var scrollToTopRequests by mutableIntStateOf(0)
-
-    /**
-     * Bumped whenever a page comes back into view (a pushed page popped), so
-     * every live page re-reports its scroll state rather than leaving the last
-     * report — the popped page's — standing.
-     */
-    var epoch by mutableIntStateOf(0)
 
     /** Whatever lifted element last had focus — read when a page is pushed, so Back can return to it. */
     var lastFocused: FocusRequester? = null
@@ -287,7 +288,7 @@ fun TvChromeScrollEffect(state: LazyListState) {
     val scrolled by remember(state) {
         derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 32 }
     }
-    LaunchedEffect(scrolled, chrome.epoch) { chrome.contentScrolled = scrolled }
+    LaunchedEffect(scrolled) { chrome.contentScrolled = scrolled }
     val seen = remember { chrome.scrollToTopRequests }
     val requests = chrome.scrollToTopRequests
     LaunchedEffect(requests) { if (requests != seen) state.animateScrollToItem(0) }
@@ -299,7 +300,7 @@ fun TvChromeScrollEffect(state: LazyGridState) {
     val scrolled by remember(state) {
         derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 32 }
     }
-    LaunchedEffect(scrolled, chrome.epoch) { chrome.contentScrolled = scrolled }
+    LaunchedEffect(scrolled) { chrome.contentScrolled = scrolled }
     val seen = remember { chrome.scrollToTopRequests }
     val requests = chrome.scrollToTopRequests
     LaunchedEffect(requests) { if (requests != seen) state.animateScrollToItem(0) }
@@ -309,7 +310,7 @@ fun TvChromeScrollEffect(state: LazyGridState) {
 @Composable
 fun TvChromePinned() {
     val chrome = LocalTvChrome.current
-    LaunchedEffect(chrome.epoch) { chrome.contentScrolled = false }
+    LaunchedEffect(Unit) { chrome.contentScrolled = false }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -395,7 +396,10 @@ fun <T> TvRow(
             horizontalArrangement = Arrangement.spacedBy(spacing),
             modifier = modifier
                 .fillMaxWidth()
-                .focusProperties { onEnter = { runCatching { entry.requestFocus() } } }
+                // Only the arrows arrive at the first card in view: Back asks for the card it left.
+                .focusProperties {
+                    onEnter = { if (requestedFocusDirection != FocusDirection.Enter) runCatching { entry.requestFocus() } }
+                }
                 .focusGroup(),
         ) {
             itemsIndexed(items = unique, key = { _, item -> key(item) }, contentType = { _, item -> contentType(item) }) { index, item ->
@@ -482,11 +486,16 @@ fun TvArtwork(
                 model = model,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().scale(if (tvHasBlackBars(model)) 4f / 3f else 1f),
             )
         }
     }
 }
+
+/** YouTube's 4:3 stills hold a 16:9 picture between black bars; a third larger, a square crop loses them. */
+internal fun tvHasBlackBars(url: String): Boolean = BarredStill.containsMatchIn(url)
+
+private val BarredStill = Regex("""ytimg\.com/.*/(hq|sd)?default\.""")
 
 /**
  * The tvOS lockup: artwork that lifts on focus with its caption below. The

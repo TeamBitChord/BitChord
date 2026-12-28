@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -88,6 +89,7 @@ fun TvDetailScreen(
 ) {
     val detailStack by viewModel.detailStack.collectAsState()
     val page = detailStack.lastOrNull { it.browseId == browseId }
+    val signedIn by viewModel.signedIn.collectAsState()
     val scope = rememberCoroutineScope()
     var menuSong by remember { mutableStateOf<Song?>(null) }
 
@@ -112,6 +114,7 @@ fun TvDetailScreen(
     if ((page?.type ?: type) == BrowseType.ARTIST) {
         TvArtistContent(
             page = page,
+            canSubscribe = signedIn,
             title = page?.title ?: initialTitle,
             artworkUrl = page?.thumbnailUrl ?: initialThumbnailUrl,
             playingId = playerState.song?.videoId,
@@ -304,6 +307,7 @@ private fun TvReleaseContent(
                             circle = item.browseId?.startsWith("UC") == true,
                             width = 131.dp,
                             onClick = { openShelfItem(item, { song -> onPlay(listOf(song), 0) }, onNavigateToDetail) },
+                            onLongClick = item.toSong()?.let { song -> { onSongMenu(song) } },
                         )
                     }
                 }
@@ -366,18 +370,18 @@ private fun TvReleaseHeader(
                 Text(text = summary, style = TvType.Callout, color = TvGlass.TextSecondary, maxLines = 1)
             }
             if (!description.isNullOrBlank()) {
-                Spacer(Modifier.height(10.dp))
-                Text(
+                TvAbout(
+                    title = title,
                     text = description,
-                    style = TvType.Callout,
-                    color = TvGlass.TextSecondary,
+                    stats = emptyList(),
                     maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 512.dp),
+                    alwaysFocusable = false,
+                    // Its own padding is outside the column's edge, so the text lines up.
+                    modifier = Modifier.offset(x = (-13).dp).widthIn(max = 538.dp),
                 )
             }
             if (showActions) {
-                Spacer(Modifier.height(19.dp))
+                Spacer(Modifier.height(if (description.isNullOrBlank()) 19.dp else 6.dp))
                 TvActionRow(
                     canPlay = canPlay,
                     onPlay = onPlay,
