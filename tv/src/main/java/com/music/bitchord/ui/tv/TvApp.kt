@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
@@ -605,6 +606,7 @@ private fun TvMainShell(
             TvTopBar(
                 destination = destination,
                 viewModel = viewModel,
+                nowPlayingArt = playerState.song?.thumbnailUrl,
                 tabFocus = tabFocus,
                 // Down from the bar goes into whatever page is on top.
                 contentFocus = if (activeDetail != null) detailFocus else contentFocus,
@@ -633,6 +635,7 @@ private fun TvMainShell(
 private fun TvTopBar(
     destination: TvDestination,
     viewModel: MainViewModel,
+    nowPlayingArt: String?,
     tabFocus: FocusRequester,
     contentFocus: FocusRequester,
     onSelect: (TvDestination) -> Unit,
@@ -714,6 +717,10 @@ private fun TvTopBar(
                 modifier = downToContent,
                 onClick = onOpenNowPlaying,
                 horizontalPadding = tabPadding,
+                // What's on, in view from every page.
+                leading = nowPlayingArt?.let { art ->
+                    { TvArtwork(url = art, px = 96, shape = RoundedCornerShape(4.dp), modifier = Modifier.size(19.dp)) }
+                },
             )
             TvTabIcon(
                 icon = Icons.Rounded.Search,

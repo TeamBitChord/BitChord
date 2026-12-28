@@ -236,6 +236,7 @@ fun TvCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.tvMarquee(focused),
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
@@ -245,6 +246,7 @@ fun TvCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.tvMarquee(focused),
                     )
                 }
             }

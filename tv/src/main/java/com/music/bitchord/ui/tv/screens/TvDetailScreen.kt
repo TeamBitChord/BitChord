@@ -208,7 +208,8 @@ private fun TvReleaseContent(
                 },
             contentPadding = PaddingValues(top = TvDimensions.ContentTop + 5.dp, bottom = 45.dp),
         ) {
-            item(key = "header") {
+            // A link that failed has no name or cover: only the message is worth showing.
+            if (songsState !is UiState.Error || title.isNotBlank()) item(key = "header") {
                 TvReleaseHeader(
                     title = title,
                     subtitle = subtitle,
@@ -216,6 +217,7 @@ private fun TvReleaseContent(
                     summary = songs.summary(),
                     description = page?.description,
                     canPlay = songs.isNotEmpty(),
+                    showActions = songsState !is UiState.Error,
                     onPlay = { onPlay(songs, 0) },
                     onShuffle = { onShuffle(songs) },
                     onActionsFocused = { scope.launch { listState.animateScrollToItem(0) } },
@@ -237,7 +239,11 @@ private fun TvReleaseContent(
                             action = { TvButton(text = stringResource(R.string.lock_screen_player_permission), onClick = onRequestPermission) },
                         )
                     } else {
-                        TvErrorState(message = songsState.message, onRetry = onRetry, modifier = Modifier.height(224.dp))
+                        TvErrorState(
+                            message = songsState.message,
+                            onRetry = onRetry,
+                            modifier = if (title.isBlank()) Modifier.fillParentMaxHeight(0.8f) else Modifier.height(224.dp),
+                        )
                     }
                 }
                 is UiState.Success -> if (songs.isEmpty()) {
@@ -315,6 +321,7 @@ private fun TvReleaseHeader(
     summary: String?,
     description: String?,
     canPlay: Boolean,
+    showActions: Boolean,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     onActionsFocused: () -> Unit,
@@ -369,13 +376,15 @@ private fun TvReleaseHeader(
                     modifier = Modifier.widthIn(max = 512.dp),
                 )
             }
-            Spacer(Modifier.height(19.dp))
-            TvActionRow(
-                canPlay = canPlay,
-                onPlay = onPlay,
-                onShuffle = onShuffle,
-                onFocused = onActionsFocused,
-            )
+            if (showActions) {
+                Spacer(Modifier.height(19.dp))
+                TvActionRow(
+                    canPlay = canPlay,
+                    onPlay = onPlay,
+                    onShuffle = onShuffle,
+                    onFocused = onActionsFocused,
+                )
+            }
         }
     }
 }

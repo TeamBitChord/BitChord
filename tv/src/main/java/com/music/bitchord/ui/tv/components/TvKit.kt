@@ -12,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -51,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,6 +73,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -102,6 +105,7 @@ import com.music.bitchord.R
 import com.music.bitchord.data.model.MoodGenre
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.screens.MOOD_CARD_ASPECT
 import com.music.bitchord.ui.screens.MoodGenreSleeve
 import com.music.bitchord.ui.tv.theme.TvDimensions
@@ -544,6 +548,7 @@ fun TvLockup(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = if (circle) TextAlign.Center else TextAlign.Start,
+                modifier = Modifier.tvMarquee(focused),
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
@@ -553,11 +558,21 @@ fun TvLockup(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = if (circle) TextAlign.Center else TextAlign.Start,
+                    modifier = Modifier.tvMarquee(focused),
                 )
             }
         }
     }
 }
+
+/** Runs a cut-off line past while its card or row has focus, unless motion is reduced. */
+@Composable
+internal fun Modifier.tvMarquee(focused: Boolean): Modifier =
+    if (focused && !AppSettings.reduceAnimation.collectAsState().value) {
+        basicMarquee(initialDelayMillis = 900, velocity = 36.dp)
+    } else {
+        this
+    }
 
 /** A shelf heading, aligned to the safe margin. */
 @Composable
@@ -867,12 +882,22 @@ fun TvSongRow(
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         if (showArtwork) {
-            TvArtwork(
-                url = song.thumbnailUrl,
-                px = 160,
-                shape = RoundedCornerShape(5.dp),
-                modifier = Modifier.size(34.dp),
-            )
+            Box(contentAlignment = Alignment.Center) {
+                TvArtwork(
+                    url = song.thumbnailUrl,
+                    px = 160,
+                    shape = RoundedCornerShape(5.dp),
+                    modifier = Modifier.size(34.dp),
+                )
+                if (isCurrent) {
+                    Box(
+                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(5.dp)).background(Color.Black.copy(alpha = 0.55f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TvMiniEqualizer(isPlaying = isPlaying)
+                    }
+                }
+            }
         } else {
             Box(modifier = Modifier.width(21.dp), contentAlignment = Alignment.CenterStart) {
                 if (isCurrent) {
@@ -892,6 +917,7 @@ fun TvSongRow(
                 color = if (isCurrent && !focused) TvGlass.AppleRed else primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.tvMarquee(focused),
             )
             if (song.artist.isNotBlank()) {
                 Text(
@@ -923,7 +949,8 @@ fun TvMoodCard(
     val interaction = remember { MutableInteractionSource() }
     MoodGenreSleeve(
         item = item,
-        titleStyle = TvType.Body.copy(fontSize = 14.sp),
+        // White on a pale stripe needs the help from across a room.
+        titleStyle = TvType.Body.copy(shadow = Shadow(Color.Black.copy(alpha = 0.55f), blurRadius = 10f)),
         modifier = modifier
             .aspectRatio(MOOD_CARD_ASPECT)
             .tvLift(interaction, RoundedCornerShape(13.dp), focusedScale = 1.07f)

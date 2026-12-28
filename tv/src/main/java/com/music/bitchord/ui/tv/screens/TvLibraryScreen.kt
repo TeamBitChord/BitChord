@@ -157,6 +157,8 @@ fun TvLibraryScreen(
             when (selected) {
                 LibraryCategory.RecentlyPlayed -> TvRecentlyPlayed(
                     viewModel = viewModel,
+                    signedIn = signedIn,
+                    onSignIn = onOpenAccount,
                     playingId = playerState.song?.videoId,
                     isPlaying = playerState.isPlaying,
                     onPlay = play,
@@ -206,6 +208,8 @@ fun TvLibraryScreen(
 @Composable
 private fun TvRecentlyPlayed(
     viewModel: MainViewModel,
+    signedIn: Boolean,
+    onSignIn: () -> Unit,
     playingId: String?,
     isPlaying: Boolean,
     onPlay: (List<Song>, Int) -> Unit,
@@ -215,7 +219,15 @@ private fun TvRecentlyPlayed(
     val history by viewModel.history.collectAsState()
     when (val state = history) {
         UiState.Loading -> TvPaneLoading()
-        is UiState.Error -> TvErrorState(message = state.message, onRetry = { viewModel.loadHistory() })
+        is UiState.Error -> if (signedIn) {
+            TvErrorState(message = state.message, onRetry = { viewModel.loadHistory() })
+        } else {
+            TvEmptyState(
+                title = stringResource(R.string.history),
+                message = stringResource(R.string.history_sign_in_required),
+                action = { TvButton(text = stringResource(R.string.sign_in), onClick = onSignIn) },
+            )
+        }
         is UiState.Success -> if (state.data.isEmpty()) {
             TvEmptyState(title = stringResource(R.string.history_empty), message = stringResource(R.string.auto_empty_recents_subtitle))
         } else {

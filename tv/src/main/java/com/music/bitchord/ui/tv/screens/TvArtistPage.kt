@@ -135,14 +135,18 @@ internal fun TvArtistContent(
                 contentPadding = PaddingValues(bottom = 45.dp),
                 verticalArrangement = Arrangement.spacedBy(TvDimensions.ShelfSpacing - 11.dp),
             ) {
-                item(key = "hero", contentType = "hero") {
+                // A link that failed has no name or photo: only the message is worth showing.
+                val failed = page?.songs is UiState.Error
+                val name = page?.title ?: title
+                if (!failed || name.isNotBlank()) item(key = "hero", contentType = "hero") {
                     TvArtistHero(
-                        name = page?.title ?: title,
+                        name = name,
                         heroUrl = appleArt?.heroUrl ?: (page?.thumbnailUrl ?: artworkUrl).artworkAt(1280),
                         appleArt = appleArt,
                         stats = listOfNotNull(page?.monthlyListenerCount, page?.subscriberCountText).joinToString(" · "),
                         height = heroHeight,
                         canPlay = songs.isNotEmpty(),
+                        showActions = !failed,
                         subscribed = page?.subscription?.subscribed,
                         onPlay = { onPlay(songs, 0) },
                         onShuffle = { onShuffle(songs) },
@@ -158,7 +162,11 @@ internal fun TvArtistContent(
                         }
                     }
                     is UiState.Error -> item(key = "error") {
-                        TvErrorState(message = state.message, onRetry = onRetry, modifier = Modifier.height(208.dp))
+                        TvErrorState(
+                            message = state.message,
+                            onRetry = onRetry,
+                            modifier = if (name.isBlank()) Modifier.fillParentMaxHeight(0.9f) else Modifier.height(208.dp),
+                        )
                     }
                     is UiState.Success -> Unit
                 }
@@ -267,6 +275,7 @@ private fun TvArtistHero(
     stats: String,
     height: androidx.compose.ui.unit.Dp,
     canPlay: Boolean,
+    showActions: Boolean,
     subscribed: Boolean?,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
@@ -330,6 +339,7 @@ private fun TvArtistHero(
                 Spacer(Modifier.height(5.dp))
                 Text(text = stats, style = TvType.Callout, color = Color.White.copy(alpha = 0.72f), maxLines = 1)
             }
+            if (!showActions) return@Column
             Spacer(Modifier.height(16.dp))
             TvActionRow(
                 canPlay = canPlay,
