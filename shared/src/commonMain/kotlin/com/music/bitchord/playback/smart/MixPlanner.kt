@@ -495,7 +495,6 @@ object MixPlanner {
         }
         val outro = min(detected, audibleEnd)
         return max(0.0, min(g.phraseAtOrBefore(outro - blendIn), g.phraseAtOrBefore(latest)))
-        println("automix-exit audibleEnd=$audibleEnd detected=$detected latest=$latest")
     }
 
     /** The incoming song's natural entry: [inSpan] before the phrase where it reaches full energy, never before its first downbeat. */
