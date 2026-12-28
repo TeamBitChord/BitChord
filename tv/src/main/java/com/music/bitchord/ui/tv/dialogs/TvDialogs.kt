@@ -1050,11 +1050,7 @@ private fun TvPhoneSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigned
     ) {
         val shown = code
         when {
-            shown != null && phone != null -> Text(
-                text = shown.chunked(3).joinToString(" "),
-                style = TvType.LargeTitle.copy(fontSize = 40.sp, lineHeight = 46.sp),
-                color = TvGlass.TextPrimary,
-            )
+            shown != null && phone != null -> TvPairingCode(shown)
             phone != null || phones.isEmpty() -> TvActivityIndicator()
             else -> Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 phones.forEachIndexed { index, found ->

@@ -44,7 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.KeyEventType
@@ -522,18 +521,4 @@ internal fun TvReadingDialog(title: String, text: String, onDismiss: () -> Unit)
                 .verticalScroll(scroll),
         )
     }
-}
-
-/** A rounded group of list rows inside an alert — menus, pickers, settings sheets. */
-@Composable
-fun TvDialogList(
-    modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(13.dp),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-        content = content,
-    )
 }

@@ -29,20 +29,11 @@ object TvSettings {
     private lateinit var prefs: SharedPreferences
 
     val tvRefreshRate = MutableStateFlow("AUTO")
-    val tvNickname = MutableStateFlow("Listener")
     val tvTheme = MutableStateFlow("dynamic_artwork")
-    val tvFontFamily = MutableStateFlow("sf_pro")
-    val soundCheckEnabled = MutableStateFlow(true)
-    val addPlaylistSongsToLibrary = MutableStateFlow(true)
-    val addFavoriteSongsToLibrary = MutableStateFlow(true)
     val tvSetupVersionCompleted = MutableStateFlow(0)
-    val tvLiquidGlassEnabled = MutableStateFlow(true)
-    val tvBlurIntensity = MutableStateFlow(0.85f)
-    val tvVideoAuto1080p = MutableStateFlow(true)
     val tvBurnInProtection = MutableStateFlow(false)
     /** Lyrics over a music video; apart from the lyrics beside a cover, which start on. */
     val tvVideoLyrics = MutableStateFlow(false)
-    val tvNavLayout = MutableStateFlow("left_rail")
     val tvPlayerStyle = MutableStateFlow(TvPlayerStyle.DEFAULT)
 
     /** UI density/scale multiplier for the TV layout: 0.8 (Small) → 1.0 (Normal) → 1.2 (Large) → 1.4 (XL). */
@@ -52,20 +43,11 @@ object TvSettings {
         prefs = preferences
         TvPinThrottle.init(preferences)
         tvRefreshRate.value = prefs.getString(KEY_TV_REFRESH_RATE, "AUTO") ?: "AUTO"
-        tvNickname.value = prefs.getString(KEY_TV_NICKNAME, "Listener") ?: "Listener"
         tvTheme.value = prefs.getString(KEY_TV_THEME, "dynamic_artwork") ?: "dynamic_artwork"
-        tvFontFamily.value = prefs.getString(KEY_TV_FONT, "sf_pro") ?: "sf_pro"
-        soundCheckEnabled.value = prefs.getBoolean(KEY_SOUND_CHECK, true)
-        addPlaylistSongsToLibrary.value = prefs.getBoolean(KEY_ADD_PLAYLIST_SONGS_TO_LIBRARY, true)
-        addFavoriteSongsToLibrary.value = prefs.getBoolean(KEY_ADD_FAVORITE_SONGS_TO_LIBRARY, true)
         tvSetupVersionCompleted.value = prefs.getInt(KEY_TV_SETUP_VERSION, 0)
         tvUiScale.value = prefs.getFloat(KEY_TV_UI_SCALE, 1.0f).coerceIn(0.8f, 1.4f)
-        tvLiquidGlassEnabled.value = prefs.getBoolean(KEY_TV_LIQUID_GLASS, true)
-        tvBlurIntensity.value = prefs.getFloat(KEY_TV_BLUR_INTENSITY, 0.85f).coerceIn(0.0f, 1.0f)
-        tvVideoAuto1080p.value = prefs.getBoolean(KEY_TV_VIDEO_AUTO_1080P, true)
         tvBurnInProtection.value = prefs.getBoolean(KEY_TV_BURN_IN_PROTECTION, false)
         tvVideoLyrics.value = prefs.getBoolean(KEY_TV_VIDEO_LYRICS, false)
-        tvNavLayout.value = prefs.getString(KEY_TV_NAV_LAYOUT, "left_rail") ?: "left_rail"
         tvPlayerStyle.value = runCatching {
             TvPlayerStyle.valueOf(prefs.getString(KEY_TV_PLAYER_STYLE, null) ?: TvPlayerStyle.DEFAULT.name)
         }.getOrDefault(TvPlayerStyle.DEFAULT)
@@ -79,31 +61,10 @@ object TvSettings {
         if (this::prefs.isInitialized) prefs.edit().apply(edit).apply()
     }
 
-    fun setTvFontFamily(fontId: String) {
-        tvFontFamily.value = fontId
-        save { putString(KEY_TV_FONT, fontId) }
-    }
-
     fun setTvUiScale(scale: Float) {
         val clamped = scale.coerceIn(0.8f, 1.4f)
         tvUiScale.value = clamped
         save { putFloat(KEY_TV_UI_SCALE, clamped) }
-    }
-
-    fun setTvLiquidGlassEnabled(enabled: Boolean) {
-        tvLiquidGlassEnabled.value = enabled
-        save { putBoolean(KEY_TV_LIQUID_GLASS, enabled) }
-    }
-
-    fun setTvBlurIntensity(intensity: Float) {
-        val clamped = intensity.coerceIn(0.0f, 1.0f)
-        tvBlurIntensity.value = clamped
-        save { putFloat(KEY_TV_BLUR_INTENSITY, clamped) }
-    }
-
-    fun setTvVideoAuto1080p(enabled: Boolean) {
-        tvVideoAuto1080p.value = enabled
-        save { putBoolean(KEY_TV_VIDEO_AUTO_1080P, enabled) }
     }
 
     fun setTvBurnInProtection(enabled: Boolean) {
@@ -116,50 +77,23 @@ object TvSettings {
         save { putBoolean(KEY_TV_VIDEO_LYRICS, show) }
     }
 
-    fun setSoundCheckEnabled(enabled: Boolean) {
-        soundCheckEnabled.value = enabled
-        save { putBoolean(KEY_SOUND_CHECK, enabled) }
-    }
-
-    fun setAddPlaylistSongsToLibrary(enabled: Boolean) {
-        addPlaylistSongsToLibrary.value = enabled
-        save { putBoolean(KEY_ADD_PLAYLIST_SONGS_TO_LIBRARY, enabled) }
-    }
-
-    fun setAddFavoriteSongsToLibrary(enabled: Boolean) {
-        addFavoriteSongsToLibrary.value = enabled
-        save { putBoolean(KEY_ADD_FAVORITE_SONGS_TO_LIBRARY, enabled) }
-    }
-
     fun setTvRefreshRate(value: String) {
         tvRefreshRate.value = value
         save { putString(KEY_TV_REFRESH_RATE, value) }
     }
 
-    fun setTvPersonalization(nickname: String, themeId: String, version: Int = 1) {
-        tvNickname.value = nickname
+    fun setTvPersonalization(themeId: String, version: Int = 1) {
         tvTheme.value = themeId
         tvSetupVersionCompleted.value = version
         save {
-            putString(KEY_TV_NICKNAME, nickname)
             putString(KEY_TV_THEME, themeId)
             putInt(KEY_TV_SETUP_VERSION, version)
         }
     }
 
-    fun setTvNickname(nickname: String) {
-        tvNickname.value = nickname
-        save { putString(KEY_TV_NICKNAME, nickname) }
-    }
-
     fun setTvTheme(themeId: String) {
         tvTheme.value = themeId
         save { putString(KEY_TV_THEME, themeId) }
-    }
-
-    fun setTvNavLayout(layout: String) {
-        tvNavLayout.value = layout
-        save { putString(KEY_TV_NAV_LAYOUT, layout) }
     }
 
     fun setTvPlayerStyle(style: TvPlayerStyle) {
@@ -238,16 +172,6 @@ object TvSettings {
         TvPinThrottle.resetAll()
     }
 
-    fun getPinThrottleDelayRemainingMs(profileId: String): Long =
-        TvPinThrottle.getDelayRemainingMs(profileId)
-
-    fun recordFailedPinAttempt(profileId: String): Long =
-        TvPinThrottle.recordFailure(profileId)
-
-    fun recordSuccessfulPinAttempt(profileId: String) {
-        TvPinThrottle.recordSuccess(profileId)
-    }
-
     private fun hashPin(pin: String, salt: ByteArray, iterations: Int = PIN_PBKDF2_ITERATIONS): ByteArray {
         val spec = PBEKeySpec(pin.toCharArray(), salt, iterations, PIN_HASH_BYTES * 8)
         return try {
@@ -289,19 +213,10 @@ object TvSettings {
     private const val PIN_ALGORITHM = "PBKDF2WithHmacSHA256"
 
     private const val KEY_TV_REFRESH_RATE = "tv_refresh_rate"
-    private const val KEY_TV_NICKNAME = "tv_nickname"
     private const val KEY_TV_THEME = "tv_theme"
-    private const val KEY_TV_FONT = "tv_font_family"
-    private const val KEY_SOUND_CHECK = "tv_sound_check"
-    private const val KEY_ADD_PLAYLIST_SONGS_TO_LIBRARY = "tv_add_playlist_songs_to_library"
-    private const val KEY_ADD_FAVORITE_SONGS_TO_LIBRARY = "tv_add_favorite_songs_to_library"
     private const val KEY_TV_SETUP_VERSION = "tv_setup_version"
     private const val KEY_TV_UI_SCALE = "tv_ui_scale"
-    private const val KEY_TV_LIQUID_GLASS = "tv_liquid_glass"
-    private const val KEY_TV_BLUR_INTENSITY = "tv_blur_intensity"
-    private const val KEY_TV_VIDEO_AUTO_1080P = "tv_video_auto_1080p"
     private const val KEY_TV_BURN_IN_PROTECTION = "tv_burn_in_protection"
     private const val KEY_TV_VIDEO_LYRICS = "tv_video_lyrics"
-    private const val KEY_TV_NAV_LAYOUT = "tv_nav_layout"
     private const val KEY_TV_PLAYER_STYLE = "tv_player_style"
 }
