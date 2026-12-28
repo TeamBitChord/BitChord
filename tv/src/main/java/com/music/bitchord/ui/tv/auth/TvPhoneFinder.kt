@@ -11,6 +11,7 @@ import com.music.bitchord.connect.LanConnect
 import com.music.bitchord.connect.SignInHandoff
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.cio.endpoint
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.pingInterval
 import io.ktor.client.plugins.websocket.webSocketSession
@@ -88,12 +89,7 @@ object TvPhones {
 
     /** [talk] over a connection to [phone], closed after; null when that failed. */
     private suspend fun <T> call(phone: TvPhone, talk: suspend (DefaultWebSocketSession) -> T): T? {
-        val client = HttpClient(CIO) {
-            install(WebSockets) {
-                pingInterval = 10.seconds
-                maxFrameSize = 2L * 1024 * 1024
-            }
-        }
+        val client = phoneClient()
         var ws: DefaultWebSocketSession? = null
         return try {
             ws = client.webSocketSession(host = phone.host, port = phone.port, path = ConnectProtocol.PATH)
@@ -110,6 +106,19 @@ object TvPhones {
             ws?.cancel()
             client.close()
         }
+    }
+}
+
+/**
+ * Gives up on a phone that has said nothing for [silenceMs], pings included: one that is
+ * asleep takes the call and never answers. A coroutine timeout ends that wait too, but
+ * leaves the socket open.
+ */
+internal fun phoneClient(silenceMs: Long = 20_000) = HttpClient(CIO) {
+    engine { endpoint { socketTimeout = silenceMs } }
+    install(WebSockets) {
+        pingInterval = 10.seconds
+        maxFrameSize = 2L * 1024 * 1024
     }
 }
 

@@ -275,6 +275,11 @@ fun TvNowPlayingScreen(
             }
         }
     }
+    // A scrub belongs to the song it began in.
+    LaunchedEffect(song.videoId, playerState.queueIndex) {
+        scrubJob?.cancel()
+        scrubTarget = null
+    }
     val revealControls: () -> Unit = { controlsVisible = true }
 
     // The screen stays on for as long as the music plays, and hours of one still

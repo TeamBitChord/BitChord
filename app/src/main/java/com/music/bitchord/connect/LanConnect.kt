@@ -691,6 +691,8 @@ object LanConnect {
         val nonce = ConnectCrypto.nonce()
         ws.sendText(PhonePairing.hello(s.deviceId, _name.value, nonce))
         val hello = (ws.incoming.receive() as? Frame.Text)?.let { decode(it.readText()) } as? Hello ?: return
+        // Forgotten over there: forgotten here too, or this TV would call for good and never offer to pair again.
+        if (hello.known == false) return forget(hello.id)
         val key = s.keyOf(hello.id) ?: return
         val (c2s, s2c) = ConnectCrypto.sessionKeys(key, nonce, Base64.decode(hello.nonce, Base64.NO_WRAP))
         val session = Session(hello, ws, ConnectCrypto.Channel(sendKey = c2s, receiveKey = s2c))
@@ -780,6 +782,7 @@ object LanConnect {
     }
 
     private fun dispatch(from: String, message: ConnectMessage) {
+        if (isLettingGo(message, from, speaker?.takeIf { it.active }?.peerId)) return
         when (message) {
             is State -> {
                 val before = _peers.value.firstOrNull { it.id == from }?.state
@@ -796,14 +799,9 @@ object LanConnect {
                 speaker?.takeIf { it.peerId == from }?.onQueue(message)
             }
             is Load -> receiveLoad(from, message)
-            // A device that was following this one lets go with a pause and a
-            // Release when it is handed the music: obeyed, they would come back
-            // to it as the pause of the song it was just given.
-            is Control -> if (message.action != "pause" || !playsOn(from)) receiveControl(message)
-            is Release -> {
-                // The desktop took the music back from this phone.
-                if (!playsOn(from)) withController { it.pause() }
-            }
+            is Control -> receiveControl(message)
+            // The desktop took the music back from this phone.
+            is Release -> withController { it.pause() }
             is DeviceInfo -> {
                 store?.rename(from, message.name)
                 _paired.value = store?.paired().orEmpty()
@@ -821,8 +819,6 @@ object LanConnect {
             else -> Unit
         }
     }
-
-    private fun playsOn(peer: String) = speaker?.active == true && speaker?.peerId == peer
 
     /** A desktop handing its music to this phone. */
     private fun receiveLoad(from: String, load: Load) {
@@ -1074,8 +1070,11 @@ object LanConnect {
 
     private fun isTv(): Boolean = app.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
-    private fun form(): String =
-        if (app.resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"
+    private fun form(): String = when {
+        isTv() -> "tv"
+        app.resources.configuration.smallestScreenWidthDp >= 600 -> "tablet"
+        else -> "phone"
+    }
 
     private fun decode(text: String): ConnectMessage? =
         runCatching { ConnectProtocol.json.decodeFromString(ConnectMessage.serializer(), text) }
@@ -1094,6 +1093,14 @@ object LanConnect {
         main.post { Toast.makeText(app, message, Toast.LENGTH_SHORT).show() }
     }
 }
+
+/**
+ * A device that was following this one lets go with a pause and a Release when it
+ * is handed the music: obeyed, they would come back to it as the pause of the song
+ * it was just given. [playingOn] is the device this one's music plays on.
+ */
+internal fun isLettingGo(message: ConnectMessage, from: String, playingOn: String?): Boolean =
+    from == playingOn && (message is Release || message is Control && message.action == "pause")
 
 /** What a desktop needs to find and show one of this phone's tracks. */
 internal fun Song.toConnect() = ConnectTrack(

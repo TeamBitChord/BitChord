@@ -353,6 +353,8 @@ object MusicVideoEngine {
     }
 
     private fun refresh() {
+        // Known to have none from before: said again, since another may have gone missing meanwhile.
+        controller?.currentMediaItem?.mediaId?.takeIf { it in noPicture }?.let { _missingVideoId.value = it }
         val song = if (surfaces.isEmpty()) null else wanted()
         if (song == null) {
             // The picture is kept through the grace period after its last
