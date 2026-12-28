@@ -10039,13 +10039,26 @@ class PlaybackService : MediaLibraryService() {
         // adjustment commands, even when the player implements the setters.
         private val hasRemoteVolume: Boolean get() = cast.active || dac
 
-        override fun getAvailableCommands(): Player.Commands =
-            if (hasRemoteVolume) super.getAvailableCommands().buildUpon().addAll(*DEVICE_VOLUME_COMMANDS).build()
-            else super.getAvailableCommands()
+        override fun getAvailableCommands(): Player.Commands {
+            val commands = super.getAvailableCommands().buildUpon()
+
+            if (hasRemoteVolume) {
+                commands.addAll(*DEVICE_VOLUME_COMMANDS)
+            }
+            // The local player may not advertise seeking while playback is remote.
+            // Expose the seek command when the remote duration is known.
+            if (cast.active && cast.durationMs > 0L) {
+                commands.add(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+            }
+
+            return commands.build()
+        }
 
         override fun isCommandAvailable(command: Int): Boolean =
-            (hasRemoteVolume && command in DEVICE_VOLUME_COMMANDS) || super.isCommandAvailable(command)
-
+            (hasRemoteVolume && command in DEVICE_VOLUME_COMMANDS) ||
+                    (cast.active && cast.durationMs > 0L &&
+                            command == Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) ||
+                    super.isCommandAvailable(command)
         /**
          * The DAC volume came or went ([routeChanged]), or moved. Told by the
          * service, since this wrapper is replaced at every handoff.
