@@ -47,6 +47,7 @@ import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchHistoryEntity
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.toSong
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.playback.playSongs
 import com.music.bitchord.ui.MainViewModel
@@ -222,20 +223,12 @@ fun TvSearchScreen(
                             EntityType.TRACK -> null
                             else -> BrowseType.OTHER
                         }
+                        val song = entity.tvSong()
                         when {
                             type != null -> onNavigateToDetail(entity.id, entity.title, entity.subtitle, entity.artworkUrl, type)
+                            song != null -> playSong(song)
                             // A typed query with nothing behind it: run it again.
-                            entity.id.startsWith("q:") || entity.id.isBlank() -> viewModel.searchFor(entity.title)
-                            else -> playSong(
-                                Song(
-                                    videoId = entity.id,
-                                    title = entity.title,
-                                    artist = entity.subtitle,
-                                    thumbnailUrl = entity.artworkUrl,
-                                    // The history doesn't say, but only a video has a still for a cover.
-                                    isVideo = "ytimg.com/" in entity.artworkUrl.orEmpty(),
-                                ),
-                            )
+                            else -> viewModel.searchFor(entity.title)
                         }
                     },
                     onClearHistory = viewModel::clearSearchHistory,
@@ -315,7 +308,7 @@ private fun LazyListScope.idleContent(
             TvLockup(
                 title = entity.title,
                 subtitle = entity.subtitle.takeIf { it.isNotBlank() },
-                artworkUrl = entity.artworkUrl,
+                artworkUrl = tvCover(entity.tvSong()) ?: entity.artworkUrl,
                 circle = entity.entityType == EntityType.ARTIST,
                 width = Dp.Unspecified,
                 onClick = { onHistory(entity) },
@@ -324,6 +317,10 @@ private fun LazyListScope.idleContent(
         }
     }
 }
+
+/** The history doesn't say what is a video, but only a video has a still for a cover. */
+private fun SearchHistoryEntity.tvSong(): Song? =
+    toSong()?.takeIf { it.videoId.isNotBlank() }?.copy(isVideo = "ytimg.com/" in artworkUrl.orEmpty())
 
 /** Columns in Search's grids: the recent searches and a single-kind result list. */
 private const val GridColumns = 5

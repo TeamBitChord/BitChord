@@ -1,7 +1,10 @@
 package com.music.bitchord.ui.tv
 
+import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.tv.components.TvCovers
 import com.music.bitchord.ui.tv.components.TvFreshPress
 import com.music.bitchord.ui.tv.components.tvHasBlackBars
 import com.music.bitchord.ui.tv.dialogs.changesPartyServer
@@ -94,6 +97,16 @@ class TvRemoteTest {
     @Test
     fun `a video card plays as a video`() {
         assertTrue(ShelfItem("t", "s", null, "id", null, isVideo = true).toSong()!!.isVideo)
+    }
+
+    /** The cover comes from the song a swap would go to; a video that is its own answer has none. */
+    @Test
+    fun `a video takes the cover of its song`() {
+        val song = Song(videoId = "song", title = "t", artist = "a", thumbnailUrl = "cover")
+        YtMusicRepository.rememberAudioVersion("video", song)
+        YtMusicRepository.rememberAudioVersion("alone", song.copy(videoId = "alone", thumbnailUrl = "still"))
+        assertEquals("cover", TvCovers.known("video"))
+        assertEquals(null, TvCovers.known("alone"))
     }
 
     /** 100% is the same page on every screen, whatever density the box claims. */

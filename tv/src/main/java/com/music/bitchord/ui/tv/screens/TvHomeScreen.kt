@@ -197,7 +197,7 @@ internal fun TvShelfFeed(
                     TvCard(
                         title = item.title,
                         subtitle = item.subtitle,
-                        artworkUrl = tvCover(item.toSong()) ?: item.thumbnailUrl,
+                        artworkUrl = tvCover(item),
                         cardWidth = 163.dp,
                         onClick = { onItem(item) },
                         onLongClick = onItemMenu(item),
@@ -212,7 +212,7 @@ internal fun TvShelfFeed(
                     TvLockup(
                         title = item.title,
                         subtitle = null,
-                        artworkUrl = tvCover(item.toSong()) ?: item.thumbnailUrl,
+                        artworkUrl = tvCover(item),
                         circle = true,
                         width = 120.dp,
                         onClick = { onItem(item) },
@@ -227,7 +227,7 @@ internal fun TvShelfFeed(
                     TvLockup(
                         title = item.title,
                         subtitle = item.subtitle,
-                        artworkUrl = tvCover(item.toSong()) ?: item.thumbnailUrl,
+                        artworkUrl = tvCover(item),
                         width = 131.dp,
                         onClick = { onItem(item) },
                         onLongClick = onItemMenu(item),

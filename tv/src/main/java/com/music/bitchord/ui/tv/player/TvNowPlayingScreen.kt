@@ -51,6 +51,7 @@ import com.music.bitchord.connect.isPortable
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.listentogether.ListenTogether
+import com.music.bitchord.data.lyrics.EmbeddedLyrics
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
@@ -64,7 +65,6 @@ import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.player.AndroidMusicVideo
 import com.music.bitchord.ui.player.MusicVideoEngine
 import com.music.bitchord.ui.tv.TvOpenDetail
-import com.music.bitchord.ui.tv.components.TvCovers
 import com.music.bitchord.ui.tv.dialogs.TvOutputDialog
 import com.music.bitchord.ui.tv.dialogs.TvSongMenu
 import kotlinx.coroutines.CancellationException
@@ -208,8 +208,9 @@ fun TvNowPlayingScreen(
                     else -> {
                         videoAsked = !song.isVideo
                         MusicVideoEngine.retry()
-                        // The video goes by the cover already on screen.
-                        if (other.isVideo) TvCovers.remember(other.videoId, song.thumbnailUrl)
+                        // Swapping back returns to this very track, not to whatever a search finds.
+                        if (song.isVideo) YtMusicRepository.rememberVideoVersion(other.videoId, song)
+                        else YtMusicRepository.rememberAudioVersion(other.videoId, song)
                         mediaController.swapToVersion(
                             other.copy(
                                 isVideoOrigin = true,
@@ -239,7 +240,7 @@ fun TvNowPlayingScreen(
     val hasLyrics = !lyrics.isNullOrEmpty()
     val showLyrics = hasLyrics && !lyricsHidden
     val videoLyrics by TvSettings.tvVideoLyrics.collectAsState()
-    val hasVideoLyrics = lyrics?.hasTimes() == true
+    val hasVideoLyrics = lyrics?.let(EmbeddedLyrics::isSynced) == true
 
     var controlsVisible by remember { mutableStateOf(true) }
     var upNextOpen by remember { mutableStateOf(false) }
@@ -496,7 +497,8 @@ fun TvNowPlayingScreen(
                 onToggleLyrics = {
                     if (videoShown) TvSettings.setTvVideoLyrics(!videoLyrics) else lyricsHidden = !lyricsHidden
                 },
-                onToggleVideo = toggleVideo.takeIf { song.localUri == null && isPortable(song.videoId) },
+                // The player keeps its version while another device has the sound.
+                onToggleVideo = toggleVideo.takeIf { speaker == null && song.localUri == null && isPortable(song.videoId) },
                 onChooseOutput = { choosingOutput = true }.takeIf { connectOn },
                 onToggleUpNext = { upNextOpen = !upNextOpen },
                 onMore = { sheet = PlayerMenu(song) },

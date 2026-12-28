@@ -19,6 +19,9 @@ import com.music.bitchord.data.model.youTubeThumbnailFallback
 import com.music.bitchord.ui.tv.components.TvCovers
 import com.music.bitchord.ui.tv.screens.toSong
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
@@ -29,6 +32,11 @@ object TvHomeRow {
     /** Puts [shelf] there in place of what was; null takes the cards away. */
     suspend fun publish(context: Context, shelf: HomeShelf?) = withContext(Dispatchers.IO) {
         runCatching {
+            // Found before the old cards go: a search takes a while, and leaving the app stops it.
+            val items = shelf?.items.orEmpty().filter { it.homeRowLink() != null }.take(MAX_CARDS)
+            val covers = coroutineScope {
+                items.map { async { (if (it.isVideo) it.toSong()?.let { song -> TvCovers.find(song) } else null) ?: it.thumbnailUrl } }.awaitAll()
+            }
             val resolver = context.contentResolver
             val existing = resolver.query(Channels.CONTENT_URI, arrayOf(Channels._ID), null, null, null)
                 ?.use { if (it.moveToFirst()) it.getLong(0) else null }
@@ -44,16 +52,15 @@ object TvHomeRow {
                     writeLogo(context, it)
                     TvContract.requestChannelBrowsable(context, it)
                 }
-            val cards = shelf.items.mapNotNull { it.card(context, id) }.take(MAX_CARDS)
+            val cards = items.zip(covers).mapNotNull { (item, cover) -> item.card(context, id, cover) }
             resolver.bulkInsert(PreviewPrograms.CONTENT_URI, cards.toTypedArray())
         }.onFailure { Log.d("TvHomeRow", "no home screen rows here: ${it.message}") }
         Unit
     }
 
-    private suspend fun ShelfItem.card(context: Context, channel: Long): ContentValues? {
+    private fun ShelfItem.card(context: Context, channel: Long, cover: String?): ContentValues? {
         val link = homeRowLink() ?: return null
         val open = Intent(Intent.ACTION_VIEW, Uri.parse(link)).setComponent(entry(context))
-        val cover = toSong()?.takeIf { isVideo }?.let { TvCovers.find(it) } ?: thumbnailUrl
         return ContentValues().apply {
             put(PreviewPrograms.COLUMN_CHANNEL_ID, channel)
             put(PreviewPrograms.COLUMN_TYPE, if (videoId != null) PreviewPrograms.TYPE_TRACK else PreviewPrograms.TYPE_PLAYLIST)

@@ -234,7 +234,7 @@ internal fun TvArtistContent(
                             TvLockup(
                                 title = item.title,
                                 subtitle = if (artists) null else item.subtitle,
-                                artworkUrl = tvCover(item.toSong()) ?: item.thumbnailUrl,
+                                artworkUrl = tvCover(item),
                                 circle = artists,
                                 width = if (artists) 120.dp else 131.dp,
                                 onClick = { openShelfItem(item, { onPlay(listOf(it), 0) }, onNavigateToDetail) },

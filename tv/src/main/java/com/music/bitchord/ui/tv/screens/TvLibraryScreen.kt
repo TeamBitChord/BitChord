@@ -47,6 +47,7 @@ import com.music.bitchord.ui.tv.components.TvErrorState
 import com.music.bitchord.ui.tv.components.TvListRow
 import com.music.bitchord.ui.tv.components.TvLockup
 import com.music.bitchord.ui.tv.components.TvSongRow
+import com.music.bitchord.ui.tv.components.tvCover
 import com.music.bitchord.ui.tv.dialogs.TvSongMenu
 import com.music.bitchord.ui.tv.theme.TvDimensions
 import com.music.bitchord.ui.tv.theme.TvGlass
@@ -286,7 +287,7 @@ private fun TvLibraryGrid(
             TvLockup(
                 title = item.title,
                 subtitle = if (artist) null else item.subtitle,
-                artworkUrl = item.thumbnailUrl,
+                artworkUrl = tvCover(item),
                 circle = artist,
                 width = 120.dp,
                 onClick = { openShelfItem(item, onPlaySong, onNavigateToDetail) },

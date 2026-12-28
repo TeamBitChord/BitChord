@@ -186,8 +186,6 @@ internal fun tvPlayerScrim(peakLuminance: Float): Float {
 // Stage: artwork and lyrics
 // ─────────────────────────────────────────────────────────────────────────────
 
-internal fun List<LyricLine>.hasTimes(): Boolean = any { it.timeMs > 0L }
-
 /** Over a music video: the lines around the one being sung, low on the left with the picture still in view. */
 @Composable
 internal fun TvVideoLyrics(

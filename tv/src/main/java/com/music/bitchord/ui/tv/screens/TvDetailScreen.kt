@@ -304,7 +304,7 @@ private fun TvReleaseContent(
                         TvLockup(
                             title = item.title,
                             subtitle = item.subtitle,
-                            artworkUrl = tvCover(item.toSong()) ?: item.thumbnailUrl,
+                            artworkUrl = tvCover(item),
                             circle = item.browseId?.startsWith("UC") == true,
                             width = 131.dp,
                             onClick = { openShelfItem(item, { song -> onPlay(listOf(song), 0) }, onNavigateToDetail) },
