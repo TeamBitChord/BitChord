@@ -2468,6 +2468,10 @@ class PlaybackService : MediaLibraryService() {
             // themselves, and seeks, track changes and pauses still send a fresh one.
             .setPeriodicPositionUpdateEnabled(false)
             .build()
+        // The car check above is asynchronous, so a service that starts
+        // already projecting would otherwise keep the phone activity until
+        // the next connection change. See refreshSessionActivity.
+        refreshSessionActivity()
         refreshCustomLayouts()
 
         // Last, so a receiver that outlived the app is adopted by a service
@@ -2855,6 +2859,7 @@ class PlaybackService : MediaLibraryService() {
                 // The car's buttons, and the plain artist line in place of lyrics; see updateLyricSubtitle.
                 refreshCustomLayouts()
                 updateLyricSubtitle()
+                refreshSessionActivity()
             }
         }
     }
@@ -4862,6 +4867,24 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
+        /**
+     * Keeps the session activity on the phone and out of the car.
+     *
+     * Android Auto reads the platform session, and tapping the track on its
+     * Now Playing screen launches the session activity: a phone activity it
+     * refuses to open, so the driver got a "BitChord can't be opened in
+     * Android Auto" popup instead of staying in Auto's own media UI. There
+     * is no per-controller session activity to withhold there — Auto is a
+     * legacy controller, and Media3's per-controller call has no effect on
+     * those; the platform session it reads is the one slot every surface
+     * shares. So while a car is connected (see inCar) the activity comes
+     * off the session, and goes back on when the car disconnects, which is
+     * when the phone surfaces that need it are in front of the user again.
+     */
+    private fun refreshSessionActivity() {
+        mediaSession?.setSessionActivity(if (inCar) null else sessionActivity())
+    }
+
     /**
      * Where a tap on the session lands. Media3 uses this both as the media
      * notification's contentIntent and as the session activity handed to the
@@ -4870,7 +4893,8 @@ class PlaybackService : MediaLibraryService() {
      * This is not cosmetic on One UI: Samsung's Now Bar / Live Notification
      * chip is a launcher for the session, so a session that advertises nowhere
      * to go is skipped and only the plain shade notification survives. Same
-     * reason the notification itself was previously un-tappable.
+     * reason the notification itself was previously un-tappable. In a car it
+     * is the opposite: see refreshSessionActivity.
      */
     private fun sessionActivity(): PendingIntent = PendingIntent.getActivity(
         this,
