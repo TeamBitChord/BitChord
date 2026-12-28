@@ -6,6 +6,11 @@
     <string name="download_notification_title">다운로드 중</string>
     <string name="download_notification_starting">시작하는 중</string>
     <string name="download_notification_queued">%1$s · %2$d곡 대기 중</string>
+    <string name="download_notification_waiting">%1$d곡 대기 중</string>
+    <string name="download_recovery_channel_name">다운로드 복구</string>
+    <string name="download_recovery_channel_description">재시작으로 중단된 다운로드를 이어서 진행합니다</string>
+    <string name="download_recovery_title">다운로드 재개 중</string>
+    <string name="download_recovery_progress">중단된 다운로드 대기열 확인 중</string>
     <string name="upload_channel_name">업로드</string>
     <string name="upload_channel_description">WebDAV 서버에 전송하는 중인 곡</string>
     <string name="upload_notification_title">업로드 중</string>
@@ -597,6 +602,9 @@
     </plurals>
     <string name="your_playlists">내 재생목록</string>
     <string name="who_can_see_it">볼 수 있는 사람</string>
+    <string name="playlist_privacy_private">비공개</string>
+    <string name="playlist_privacy_unlisted">일부 공개</string>
+    <string name="playlist_privacy_public">공개</string>
     <string name="about_artist">아티스트 정보</string>
     <string name="recent_album">최근 앨범</string>
     <string name="recent_single">최근 싱글</string>

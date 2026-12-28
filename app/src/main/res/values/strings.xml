@@ -6,6 +6,11 @@
     <string name="download_notification_title">Downloading</string>
     <string name="download_notification_starting">Starting</string>
     <string name="download_notification_queued">%1$s · %2$d more queued</string>
+    <string name="download_notification_waiting">%1$d more queued</string>
+    <string name="download_recovery_channel_name">Download recovery</string>
+    <string name="download_recovery_channel_description">Resuming downloads interrupted by a restart</string>
+    <string name="download_recovery_title">Resuming downloads</string>
+    <string name="download_recovery_progress">Checking the interrupted queue</string>
     <string name="upload_channel_name">Uploads</string>
     <string name="upload_channel_description">Songs being sent to your WebDAV server</string>
     <string name="upload_notification_title">Uploading</string>
@@ -650,6 +655,9 @@
     </plurals>
     <string name="your_playlists">Your playlists</string>
     <string name="who_can_see_it">Who can see it</string>
+    <string name="playlist_privacy_private">Private</string>
+    <string name="playlist_privacy_unlisted">Unlisted</string>
+    <string name="playlist_privacy_public">Public</string>
     <string name="about_artist">About the artist</string>
     <string name="recent_album">Recent Album</string>
     <string name="recent_single">Recent Single</string>

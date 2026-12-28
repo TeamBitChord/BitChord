@@ -7,6 +7,7 @@ import com.music.bitchord.ui.components.SwipeToQueueBox
 import com.music.bitchord.ui.components.contextClick
 import androidx.compose.ui.unit.Dp
 import com.music.bitchord.sharedui.resources.*
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -87,7 +88,6 @@ import com.music.bitchord.ui.components.SongRow
 import com.music.bitchord.ui.components.SearchPlayingBars
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.songListSkeleton
-import java.util.Locale
 
 @Composable
 fun SearchScreen(
@@ -250,7 +250,7 @@ fun SearchScreen(
             // the app has one look for "pick one of these".
             if (results != null && !suggesting && !searchingLibrary && !searchingAddons) {
                 PillSegmentedControl(
-                    options = SearchFilter.entries.map { it.label },
+                    options = SearchFilter.entries.map { stringResource(it.labelResource()) },
                     selectedIndex = filter.ordinal,
                     onSelect = { onFilterChange(SearchFilter.entries[it]) },
                     modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 6.dp),
@@ -348,9 +348,9 @@ fun SearchScreen(
                     }
                     searchSections(results.data, filter).forEach { section ->
                         section.title?.let { title ->
-                            item(key = "search-section:$title") {
+                            item(key = "search-section:${title.key}") {
                                 Text(
-                                    text = title,
+                                    text = stringResource(title),
                                     modifier = Modifier.padding(
                                         start = PAGE_GUTTER,
                                         end = PAGE_GUTTER,
@@ -384,6 +384,7 @@ fun SearchScreen(
                                     isCurrent = isCurrentRow(row.song),
                                     isPlaying = isPlaying && isCurrentRow(row.song),
                                     searchPlayingStyle = true,
+                                    artistLabel = searchArtistLabel(row.song.artist),
                                 )
                                 is SearchResult.Browse -> BrowseRow(
                                     item = row.item,
@@ -413,18 +414,60 @@ fun SearchScreen(
     }
 }
 
-private data class SearchSection(val title: String?, val rows: List<SearchResult>)
+private fun SearchFilter.labelResource(): StringResource = when (this) {
+    SearchFilter.ALL -> Res.string.search_filter_all
+    SearchFilter.SONGS -> Res.string.search_filter_songs
+    SearchFilter.VIDEOS -> Res.string.search_filter_videos
+    SearchFilter.ALBUMS -> Res.string.albums
+    SearchFilter.ARTISTS -> Res.string.artists
+    SearchFilter.PLAYLISTS -> Res.string.playlists
+    SearchFilter.LIBRARY -> Res.string.library
+}
+
+private data class SearchSection(val title: StringResource?, val rows: List<SearchResult>)
 
 /** The unfiltered page is useful only when its mixed result types are readable at a glance. */
 private fun searchSections(rows: List<SearchResult>, filter: SearchFilter): List<SearchSection> {
     if (filter != SearchFilter.ALL) return listOf(SearchSection(null, rows))
     return listOf(
-        SearchSection("Songs", rows.filterIsInstance<SearchResult.Track>()),
-        SearchSection("Artists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ARTIST }),
-        SearchSection("Albums", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ALBUM }),
-        SearchSection("Playlists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.PLAYLIST }),
-        SearchSection("More", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.OTHER }),
+        SearchSection(Res.string.search_filter_songs, rows.filterIsInstance<SearchResult.Track>()),
+        SearchSection(Res.string.artists, rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ARTIST }),
+        SearchSection(Res.string.albums, rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ALBUM }),
+        SearchSection(Res.string.playlists, rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.PLAYLIST }),
+        SearchSection(Res.string.search_more_results, rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.OTHER }),
     ).filter { it.rows.isNotEmpty() }
+}
+
+@Composable
+private fun searchArtistLabel(artist: String): String =
+    localizeSearchArtist(artist, stringResource(Res.string.unknown_artist))
+
+@Composable
+private fun searchBrowseSubtitle(subtitle: String, typeName: String, heading: StringResource): String =
+    localizeSearchBrowseSubtitle(subtitle, typeName, stringResource(heading))
+
+internal fun localizeSearchArtist(artist: String, unknownArtist: String): String =
+    if (artist.isBlank() || artist == "Unknown artist") unknownArtist else artist
+
+internal fun localizeSearchBrowseSubtitle(subtitle: String, typeName: String, typeLabel: String): String {
+    if (subtitle.isBlank()) return typeLabel
+    val separator = subtitle.indexOfFirst { it == '•' || it == '·' }
+    val prefix = if (separator < 0) subtitle else subtitle.substring(0, separator)
+    if (!prefix.trim().equals(typeName, ignoreCase = true)) return subtitle
+    return if (separator < 0) typeLabel else "$typeLabel ${subtitle.substring(separator)}"
+}
+
+@Composable
+private fun SearchHistoryEntity.localizedSubtitle(): String = when (entityType) {
+    EntityType.TRACK -> when {
+        id.startsWith("q:") -> stringResource(Res.string.search_type_query)
+        subtitle.isBlank() -> stringResource(Res.string.search_type_track)
+        else -> searchArtistLabel(subtitle)
+    }
+    EntityType.ARTIST -> searchBrowseSubtitle(subtitle, entityType.name, Res.string.search_type_artist)
+    EntityType.ALBUM -> searchBrowseSubtitle(subtitle, entityType.name, Res.string.search_type_album)
+    EntityType.PLAYLIST -> searchBrowseSubtitle(subtitle, entityType.name, Res.string.playlist_action)
+    EntityType.OTHER -> searchBrowseSubtitle(subtitle, entityType.name, Res.string.search_type_other)
 }
 
 /**
@@ -494,6 +537,7 @@ private fun LazyListScope.librarySearchResults(
                     isPlaying = isPlaying && isCurrentRow(song),
                     searchPlayingStyle = true,
                     showSourceQuality = addons,
+                    artistLabel = searchArtistLabel(song.artist),
                 )
                 if (index < tracks.lastIndex) {
                     HorizontalDivider(
@@ -526,7 +570,7 @@ private fun TopResultCard(
             .contextClick(onLongPress),
     ) {
         Text(
-            text = "Top result",
+            text = stringResource(Res.string.search_top_result),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -549,7 +593,7 @@ private fun TopResultCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = song.artist,
+                    text = searchArtistLabel(song.artist),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -790,7 +834,7 @@ private fun TypeaheadSongRow(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = listOfNotNull(song.artist).joinToString(" · "),
+                    text = searchArtistLabel(song.artist),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -987,7 +1031,7 @@ private fun RecentSearchEntityRow(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = entity.subtitle.ifBlank { entity.entityType.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
+                    text = entity.localizedSubtitle(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1015,6 +1059,12 @@ private fun RecentSearchEntityRow(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() -> Unit)? = null) {
+    val heading = when (item.type) {
+        BrowseType.ARTIST -> Res.string.search_type_artist
+        BrowseType.ALBUM -> Res.string.search_type_album
+        BrowseType.PLAYLIST -> Res.string.playlist_action
+        BrowseType.OTHER -> Res.string.search_type_other
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1052,7 +1102,7 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = item.subtitle.ifBlank { item.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
+                text = searchBrowseSubtitle(item.subtitle, item.type.name, heading),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

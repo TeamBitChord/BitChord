@@ -48,21 +48,22 @@ class DownloadRecoveryWorker(
     }
 
     private fun foregroundInfo(): ForegroundInfo {
+        val localizedContext = ContextCompat.getContextForLanguage(applicationContext)
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         manager?.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "Download recovery",
+                localizedContext.getString(R.string.download_recovery_channel_name),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "Resuming downloads interrupted by a restart"
+                description = localizedContext.getString(R.string.download_recovery_channel_description)
                 setShowBadge(false)
             },
         )
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_logo)
-            .setContentTitle("Resuming downloads")
-            .setContentText("Checking the interrupted queue")
+            .setContentTitle(localizedContext.getString(R.string.download_recovery_title))
+            .setContentText(localizedContext.getString(R.string.download_recovery_progress))
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)

@@ -6,6 +6,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.w3c.dom.Document
+import org.w3c.dom.Element
+import org.w3c.dom.NodeList
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -29,13 +32,7 @@ class LocalizationTest {
 
     @Test
     fun localesConfig_matchesSupportedLanguages() {
-        val projectRoot = File(".").canonicalFile
-        val resDir = if (File(projectRoot, "app/src/main/res").exists()) {
-            File(projectRoot, "app/src/main/res")
-        } else {
-            File(projectRoot, "src/main/res")
-        }
-        val localesConfigFile = File(resDir, "xml/locales_config.xml")
+        val localesConfigFile = File(resourceDirectory(), "xml/locales_config.xml")
         assertTrue("locales_config.xml must exist", localesConfigFile.exists())
 
         val factory = DocumentBuilderFactory.newInstance()
@@ -59,5 +56,66 @@ class LocalizationTest {
                 configuredLocales.contains(lang.tag),
             )
         }
+    }
+
+    @Test
+    fun downloadAndPlaylistLabelsHaveMatchingKoreanResources() {
+        val resourceDir = resourceDirectory()
+        val builder = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+        val english = builder.parse(File(resourceDir, "values/strings.xml"))
+        val korean = builder.parse(File(resourceDir, "values-ko/strings.xml"))
+        val strings = listOf(
+            "download_channel_name",
+            "download_channel_description",
+            "download_notification_title",
+            "download_notification_starting",
+            "download_notification_queued",
+            "download_notification_waiting",
+            "download_recovery_channel_name",
+            "download_recovery_channel_description",
+            "download_recovery_title",
+            "download_recovery_progress",
+            "playlist_privacy_private",
+            "playlist_privacy_unlisted",
+            "playlist_privacy_public",
+            "sign_in_discord",
+        )
+        for (name in strings) {
+            assertMatchingTranslation(name, english.resource("string", name), korean.resource("string", name))
+        }
+        for (name in listOf("downloading_song_count", "song_count_plural")) {
+            val source = english.resource("plurals", name).getElementsByTagName("item")
+            val translation = korean.resource("plurals", name).getElementsByTagName("item")
+            for (quantity in listOf("one", "other")) {
+                assertMatchingTranslation(
+                    "$name ($quantity)",
+                    source.withAttribute("quantity", quantity),
+                    translation.withAttribute("quantity", quantity),
+                )
+            }
+        }
+    }
+
+    private fun assertMatchingTranslation(name: String, source: Element, translation: Element) {
+        val placeholders = Regex("""%\d+\$[ds]""")
+        assertTrue("$name must have a Korean translation", translation.textContent.isNotBlank())
+        assertEquals(
+            "$name placeholders",
+            placeholders.findAll(source.textContent).map { it.value }.sorted().toList(),
+            placeholders.findAll(translation.textContent).map { it.value }.sorted().toList(),
+        )
+    }
+
+    private fun Document.resource(tag: String, name: String): Element =
+        getElementsByTagName(tag).withAttribute("name", name)
+
+    private fun NodeList.withAttribute(attribute: String, value: String): Element =
+        (0 until length).asSequence().map { item(it) as Element }
+            .single { it.getAttribute(attribute) == value }
+
+    private fun resourceDirectory(): File {
+        val projectRoot = File(".").canonicalFile
+        val fromRoot = File(projectRoot, "app/src/main/res")
+        return if (fromRoot.isDirectory) fromRoot else File(projectRoot, "src/main/res")
     }
 }
