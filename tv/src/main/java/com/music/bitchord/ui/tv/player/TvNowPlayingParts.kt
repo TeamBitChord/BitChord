@@ -71,6 +71,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,10 +83,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.media3.common.Player
+import com.music.bitchord.R
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.canvas.CanvasSource
+import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
@@ -365,6 +371,18 @@ internal fun TvTransport(
                     overflow = TextOverflow.Ellipsis,
                 )
                 TvQualityLine(showStats = showStats, modifier = Modifier.padding(top = 6.dp))
+                val party by ListenTogether.state.collectAsState()
+                party.code?.let { code ->
+                    Text(
+                        // Says why the remote does nothing when the host has kept control.
+                        text = if (party.controlsLocked) stringResource(R.string.listen_together_host_only_notice)
+                        else stringResource(R.string.listen_together_in_party, code),
+                        style = TvType.Caption,
+                        color = TvGlass.TextSecondary,
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 TvTransportButton(
@@ -500,12 +518,17 @@ private fun TvScrubber(
                         KeyEvent.KEYCODE_DPAD_RIGHT -> { onScrub(10_000L); true }
                         KeyEvent.KEYCODE_DPAD_DOWN -> { onDown(); true }
                         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                            onSelect(); true
+                            if (event.nativeKeyEvent.repeatCount == 0) onSelect()
+                            true
                         }
                         else -> false
                     }
                 }
                 .focusable(interactionSource = interaction)
+                .semantics {
+                    contentDescription = "Playback position"
+                    if (durationMs > 0) stateDescription = "${formatClock(position.positionMs)} of ${formatClock(durationMs)}"
+                }
                 .drawBehind {
                     val now = frame.longValue
                     val shown = scrubTarget ?: livePosition(position, isPlaying, now, durationMs)

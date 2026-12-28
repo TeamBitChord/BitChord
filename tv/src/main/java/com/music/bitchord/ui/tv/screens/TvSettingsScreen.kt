@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.tv.screens
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,21 +25,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import coil3.SingletonImageLoader
 import com.music.bitchord.BuildConfig
+import com.music.bitchord.R
+import com.music.bitchord.connect.LanConnect
 import com.music.bitchord.data.AppUpdateChecker
+import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TvSettings
+import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.tv.TvAppMark
-import com.music.bitchord.ui.tv.audio.TvSpatialAudioEngine
 import com.music.bitchord.ui.tv.components.TvChromePinned
+import com.music.bitchord.ui.tv.components.TvDialog
+import com.music.bitchord.ui.tv.components.TvDialogButton
 import com.music.bitchord.ui.tv.components.TvListHeader
 import com.music.bitchord.ui.tv.components.TvListRow
 import com.music.bitchord.ui.tv.dialogs.TvAboutDialog
+import com.music.bitchord.ui.tv.dialogs.TvConnectDialog
 import com.music.bitchord.ui.tv.dialogs.TvEqualizerDialog
 import com.music.bitchord.ui.tv.dialogs.TvLyricsSourcesDialog
+import com.music.bitchord.ui.tv.dialogs.TvPartyDialog
 import com.music.bitchord.ui.tv.dialogs.TvRefreshRateDialog
 import com.music.bitchord.ui.tv.dialogs.TvScrobbleDialog
 import com.music.bitchord.data.settings.TvPlayerStyle
@@ -51,7 +62,7 @@ import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
 
 // Discord Rich Presence is hidden on TV for now; TvDiscordDialog is kept for when it returns.
-private enum class SettingsSheet { Theme, RefreshRate, Equalizer, Scrobbling, LyricsSources, Update, About }
+private enum class SettingsSheet { Theme, RefreshRate, Equalizer, ClearSongs, Party, Connect, Scrobbling, LyricsSources, Update, About }
 
 private const val DefaultBlurb = "Playback, sound and display preferences for BitChord on this TV."
 
@@ -77,13 +88,16 @@ fun TvSettingsScreen(
     val autoplay by AppSettings.autoplay.collectAsState()
     val skipSilence by AppSettings.skipSilence.collectAsState()
     val eqEnabled by AppSettings.equalizerEnabled.collectAsState()
-    val spatial by TvSettings.spatialAudioEnabled.collectAsState()
+    val spatial by AppSettings.spatialAudio.collectAsState()
     val loudness by AppSettings.loudnessNormalization.collectAsState()
     val usbDac by AppSettings.preferUsbDac.collectAsState()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsState()
     val lyricsSources by AppSettings.lyricsSources.collectAsState()
     val canvas by AppSettings.animatedCanvas.collectAsState()
-    val lyricsCanvas by TvSettings.tvLyricsCanvasEnabled.collectAsState()
+    val cacheLimit by AppSettings.audioCacheLimitBytes.collectAsState()
+    val connectEnabled by LanConnect.enabled.collectAsState()
+    val party by ListenTogether.state.collectAsState()
+    val context = LocalContext.current
     val nerdStats by AppSettings.showNerdStats.collectAsState()
     val themeId by TvSettings.tvTheme.collectAsState()
     val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
@@ -206,11 +220,8 @@ fun TvSettingsScreen(
                 TvListRow(
                     title = "Spatial Audio",
                     value = onOff(spatial),
-                    onFocused = { blurb = "Widens stereo music using the TV's audio virtualizer, where it has one." },
-                    onClick = {
-                        TvSettings.setSpatialAudioEnabled(!spatial)
-                        TvSpatialAudioEngine.setEnabled(!spatial)
-                    },
+                    onFocused = { blurb = "Widens stereo music, so it seems to come from around the TV." },
+                    onClick = { AppSettings.setSpatialAudio(!spatial) },
                 )
             }
             item {
@@ -253,14 +264,6 @@ fun TvSettingsScreen(
                     value = onOff(canvas),
                     onFocused = { blurb = "Plays a song's looping video artwork behind the player, when it has one." },
                     onClick = { AppSettings.setAnimatedCanvas(!canvas) },
-                )
-            }
-            item {
-                TvListRow(
-                    title = "Motion Artwork in Lyrics",
-                    value = onOff(lyricsCanvas),
-                    onFocused = { blurb = "Keeps the video artwork playing behind full-screen lyrics." },
-                    onClick = { TvSettings.setTvLyricsCanvasEnabled(!lyricsCanvas) },
                 )
             }
             item {
@@ -329,7 +332,53 @@ fun TvSettingsScreen(
                 )
             }
 
+            item { TvListHeader("Storage") }
+            item {
+                TvListRow(
+                    title = "Song Cache Limit",
+                    value = if (cacheLimit == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES) "Unlimited"
+                    else cacheLabel(cacheLimit),
+                    onFocused = { blurb = "How much of this TV's storage played songs may use, so they start instantly next time." },
+                    onClick = { AppSettings.setAudioCacheLimitBytes(nextCacheLimit(cacheLimit)) },
+                )
+            }
+            item {
+                TvListRow(
+                    title = "Clear Song Cache",
+                    onFocused = { blurb = "Frees the space used by songs you have played." },
+                    onClick = { sheet = SettingsSheet.ClearSongs },
+                )
+            }
+            item {
+                TvListRow(
+                    title = "Clear Image Cache",
+                    onFocused = { blurb = "Frees the space used by artwork. It loads again as you browse." },
+                    onClick = {
+                        val loader = SingletonImageLoader.get(context)
+                        loader.memoryCache?.clear()
+                        loader.diskCache?.clear()
+                        Toast.makeText(context, R.string.image_cache_cleared, Toast.LENGTH_SHORT).show()
+                    },
+                )
+            }
+
             item { TvListHeader("Connections") }
+            item {
+                TvListRow(
+                    title = "Listen Together",
+                    value = party.code ?: "Off",
+                    onFocused = { blurb = "Start a party and let friends join from their phones by scanning a code." },
+                    onClick = { sheet = SettingsSheet.Party },
+                )
+            }
+            item {
+                TvListRow(
+                    title = "Connect to PC",
+                    value = onOff(connectEnabled),
+                    onFocused = { blurb = "Lets BitChord on a computer on this network play music on this TV." },
+                    onClick = { sheet = SettingsSheet.Connect },
+                )
+            }
             item {
                 TvListRow(
                     title = "Scrobbling",
@@ -371,6 +420,24 @@ fun TvSettingsScreen(
         SettingsSheet.Theme -> TvThemeDialog(onDismiss = { sheet = null })
         SettingsSheet.RefreshRate -> TvRefreshRateDialog(onDismiss = { sheet = null })
         SettingsSheet.Equalizer -> TvEqualizerDialog(onDismiss = { sheet = null })
+        SettingsSheet.ClearSongs -> TvDialog(
+            title = stringResource(R.string.clear_song_cache_title),
+            message = stringResource(R.string.clear_song_cache_warning),
+            onDismissRequest = { sheet = null },
+        ) {
+            TvDialogButton(
+                text = stringResource(R.string.clear_song_cache),
+                destructive = true,
+                onClick = {
+                    sheet = null
+                    AudioCache.clear { Toast.makeText(context, R.string.song_cache_cleared, Toast.LENGTH_SHORT).show() }
+                },
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            TvDialogButton(text = stringResource(R.string.cancel), onClick = { sheet = null }, initialFocus = true)
+        }
+        SettingsSheet.Party -> TvPartyDialog(signedIn = signedIn, onDismiss = { sheet = null })
+        SettingsSheet.Connect -> TvConnectDialog(onDismiss = { sheet = null })
         SettingsSheet.Scrobbling -> TvScrobbleDialog(onDismiss = { sheet = null })
         SettingsSheet.LyricsSources -> TvLyricsSourcesDialog(onDismiss = { sheet = null })
         SettingsSheet.Update -> update?.let { TvUpdateDialog(update = it, onDismiss = { sheet = null }) }
@@ -380,3 +447,14 @@ fun TvSettingsScreen(
 }
 
 private fun onOff(value: Boolean) = if (value) "On" else "Off"
+
+private const val Gigabyte = 1024L * 1024 * 1024
+
+private fun cacheLabel(bytes: Long) = if (bytes < Gigabyte) "${bytes / (1024 * 1024)} MB" else "${bytes / Gigabyte} GB"
+
+/** 512 MB, 1, 2, 5 and 10 GB, unlimited, then round again. */
+internal fun nextCacheLimit(current: Long): Long {
+    if (current == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES) return AppSettings.DEFAULT_CACHE_LIMIT_BYTES
+    return listOf(1L, 2L, 5L, 10L).map { it * Gigabyte }.firstOrNull { it > current }
+        ?: AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
+}

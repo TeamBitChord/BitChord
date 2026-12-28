@@ -363,7 +363,7 @@ private fun TvProfileSwitcher(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 Text(
-                    text = if (allProfiles.isEmpty()) "Sign In" else "Who's watching?",
+                    text = if (allProfiles.isEmpty()) "Sign In" else "Who's Listening?",
                     style = TvType.Title.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold),
                     color = TvGlass.TextPrimary,
                     textAlign = TextAlign.Center,
@@ -1174,37 +1174,6 @@ fun TvDiscordDialog(onDismiss: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(6.dp))
         TvDialogButton(text = "Cancel", onClick = onDismiss)
-    }
-}
-
-@Composable
-fun TvScrobbleDialog(onDismiss: () -> Unit) {
-    val lastfmEnabled by AppSettings.lastfmEnabled.collectAsState()
-    val lastfmUser by AppSettings.lastfmUsername.collectAsState()
-    val listenBrainzEnabled by AppSettings.listenBrainzEnabled.collectAsState()
-    val listenBrainzToken by AppSettings.listenBrainzToken.collectAsState()
-
-    TvDialog(
-        title = "Scrobbling",
-        message = "Connect these on the BitChord phone app; the TV uses the same accounts.",
-        onDismissRequest = onDismiss,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            TvListRow(
-                title = "Last.fm",
-                value = if (lastfmEnabled && lastfmUser.isNotBlank()) lastfmUser else "Not Connected",
-                enabled = false,
-                onClick = {},
-            )
-            TvListRow(
-                title = "ListenBrainz",
-                value = if (listenBrainzEnabled && listenBrainzToken.isNotBlank()) "Connected" else "Not Connected",
-                enabled = false,
-                onClick = {},
-            )
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        TvDialogButton(text = "OK", onClick = onDismiss, initialFocus = true)
     }
 }
 

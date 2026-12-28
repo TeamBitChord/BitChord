@@ -42,7 +42,8 @@ import com.music.bitchord.playback.PlayerState
 import com.music.bitchord.playback.toggleAutoplay
 import com.music.bitchord.playback.toggleShuffle
 import com.music.bitchord.ui.MainViewModel
-import com.music.bitchord.ui.tv.dialogs.TvSongActionMenuDialog
+import com.music.bitchord.ui.tv.TvOpenDetail
+import com.music.bitchord.ui.tv.dialogs.TvSongMenu
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -57,6 +58,18 @@ private const val ScrubStepMs = 10_000L
 private const val ScrubCommitDelayMs = 650L
 
 private enum class PlayerSheet { Menu }
+
+/** Buttons that act once however long they are held; fast-forward and rewind repeat. */
+private val PressOnceKeys = setOf(
+    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+    KeyEvent.KEYCODE_HEADSETHOOK,
+    KeyEvent.KEYCODE_MEDIA_PLAY,
+    KeyEvent.KEYCODE_MEDIA_PAUSE,
+    KeyEvent.KEYCODE_MEDIA_NEXT,
+    KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+    KeyEvent.KEYCODE_CHANNEL_UP,
+    KeyEvent.KEYCODE_CHANNEL_DOWN,
+)
 
 /**
  * Now Playing, as Apple Music has it on Apple TV.
@@ -75,6 +88,7 @@ fun TvNowPlayingScreen(
     viewModel: MainViewModel,
     mediaController: MediaController?,
     playerState: PlayerState,
+    onNavigateToDetail: TvOpenDetail,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -154,12 +168,16 @@ fun TvNowPlayingScreen(
         scrubTarget = null
     }
     val scrubBy: (Long) -> Unit = { delta ->
-        val from = scrubTarget ?: position.positionMs
-        scrubTarget = (from + delta).coerceIn(0L, durationMs.coerceAtLeast(0L))
-        scrubJob?.cancel()
-        scrubJob = scope.launch {
-            delay(ScrubCommitDelayMs)
-            commitScrub()
+        // Until the length is known there is nowhere to clamp to but zero, which
+        // would send the song back to its start.
+        if (durationMs > 0L) {
+            val from = scrubTarget ?: position.positionMs
+            scrubTarget = (from + delta).coerceIn(0L, durationMs)
+            scrubJob?.cancel()
+            scrubJob = scope.launch {
+                delay(ScrubCommitDelayMs)
+                commitScrub()
+            }
         }
     }
     val revealControls: () -> Unit = { controlsVisible = true }
@@ -205,7 +223,10 @@ fun TvNowPlayingScreen(
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 lastInput = System.nanoTime()
-                when (event.nativeKeyEvent.keyCode) {
+                val keyCode = event.nativeKeyEvent.keyCode
+                // A held button repeats: one press is one pause or one skip.
+                if (event.nativeKeyEvent.repeatCount > 0 && keyCode in PressOnceKeys) return@onPreviewKeyEvent true
+                when (keyCode) {
                     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> {
                         togglePlay()
                         if (!controlsVisible) showFlash(if (isPlaying) TvFlash.Pause else TvFlash.Play)
@@ -213,8 +234,8 @@ fun TvNowPlayingScreen(
                     }
                     KeyEvent.KEYCODE_MEDIA_PLAY -> { mediaController?.play(); true }
                     KeyEvent.KEYCODE_MEDIA_PAUSE -> { mediaController?.pause(); true }
-                    KeyEvent.KEYCODE_MEDIA_NEXT -> { skipNext(); true }
-                    KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { skipPrevious(); true }
+                    KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_CHANNEL_UP -> { skipNext(); true }
+                    KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_CHANNEL_DOWN -> { skipPrevious(); true }
                     KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { revealControls(); scrubBy(ScrubStepMs); true }
                     KeyEvent.KEYCODE_MEDIA_REWIND -> { revealControls(); scrubBy(-ScrubStepMs); true }
                     else -> false
@@ -231,6 +252,7 @@ fun TvNowPlayingScreen(
                 .focusRequester(stageFocus)
                 .onKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown || controlsVisible) return@onKeyEvent false
+                    if (event.nativeKeyEvent.repeatCount > 0) return@onKeyEvent true
                     when (event.nativeKeyEvent.keyCode) {
                         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
                         KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> { revealControls(); true }
@@ -320,12 +342,11 @@ fun TvNowPlayingScreen(
     }
 
     when (sheet) {
-        PlayerSheet.Menu -> TvSongActionMenuDialog(
+        PlayerSheet.Menu -> TvSongMenu(
             song = song,
-            isLiked = isLiked,
             viewModel = viewModel,
             mediaController = mediaController,
-            onToggleLike = { viewModel.toggleLike(song.videoId) },
+            onNavigateToDetail = onNavigateToDetail,
             onDismiss = { sheet = null },
         )
         null -> Unit

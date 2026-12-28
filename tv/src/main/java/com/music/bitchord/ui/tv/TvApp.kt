@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.tv
 
+import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -38,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,11 +55,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.media3.session.MediaController
 import com.music.bitchord.R
+import com.music.bitchord.connect.LanConnect
+import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.PlayerState
@@ -71,6 +78,8 @@ import com.music.bitchord.ui.tv.components.rememberDominantCardColor
 import com.music.bitchord.ui.tv.components.tvClick
 import com.music.bitchord.ui.tv.components.tvLift
 import com.music.bitchord.ui.tv.dialogs.TvAccountDialog
+import com.music.bitchord.ui.tv.dialogs.TvPairingDialog
+import com.music.bitchord.ui.tv.dialogs.TvPartyDialog
 import com.music.bitchord.ui.tv.dialogs.TvUpdateDialog
 import com.music.bitchord.ui.tv.player.TvNowPlayingScreen
 import com.music.bitchord.ui.tv.screens.TvDetailScreen
@@ -82,6 +91,7 @@ import com.music.bitchord.ui.tv.screens.TvSettingsScreen
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvThemeColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The tabs of the top bar. Now Playing is a tab too, but it opens the player rather than a page. */
 enum class TvDestination(val label: String) {
@@ -173,11 +183,6 @@ fun TvApp(
     val update by viewModel.updateAvailable.collectAsState()
     var updateDismissed by remember { mutableStateOf(false) }
 
-    val spatialAudio by TvSettings.spatialAudioEnabled.collectAsState()
-    LaunchedEffect(spatialAudio) {
-        com.music.bitchord.ui.tv.audio.TvSpatialAudioEngine.setEnabled(spatialAudio)
-    }
-
     val signedIn by viewModel.signedIn.collectAsState()
     LaunchedEffect(signedIn) {
         if (!signedIn) {
@@ -186,9 +191,28 @@ fun TvApp(
     }
 
 
+    // An album or artist chosen in the player's menu, for the pages underneath to open.
+    var playerRoute by remember { mutableStateOf<TvDetailRoute?>(null) }
+    // Nothing from outside is acted on over first-time setup or a PIN prompt.
+    val unattended = isRunningSetup || showAccountDialog
+    val pairing by LanConnect.pairing.collectAsState()
+    val invite by JamInviteLink.pending.collectAsState()
+
     Box(
         modifier = modifier
             .fillMaxSize()
+            // CH+ and CH- change track on every page; the player handles its own.
+            .onPreviewKeyEvent { event ->
+                val player = mediaController ?: return@onPreviewKeyEvent false
+                if (isNowPlayingOpen || player.mediaItemCount == 0) return@onPreviewKeyEvent false
+                val skip: () -> Unit = when (event.nativeKeyEvent.keyCode) {
+                    KeyEvent.KEYCODE_CHANNEL_UP -> player::seekToNextMediaItem
+                    KeyEvent.KEYCODE_CHANNEL_DOWN -> player::seekToPrevious
+                    else -> return@onPreviewKeyEvent false
+                }
+                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) skip()
+                true
+            }
             .tvCanvas(playerState.song?.thumbnailUrl),
     ) {
         AnimatedContent(
@@ -211,7 +235,11 @@ fun TvApp(
                         mediaController = mediaController,
                         playerState = playerState,
                         covered = isNowPlayingOpen,
+                        linksReady = !unattended,
+                        playerRoute = playerRoute,
+                        onPlayerRouteOpened = { playerRoute = null },
                         onOpenNowPlaying = { isNowPlayingOpen = true },
+                        onCloseNowPlaying = { isNowPlayingOpen = false },
                         onOpenAccount = {
                             sessionAuthenticated = false
                             showAccountDialog = true
@@ -229,6 +257,10 @@ fun TvApp(
                                 viewModel = viewModel,
                                 mediaController = mediaController,
                                 playerState = playerState,
+                                onNavigateToDetail = { browseId, title, subtitle, thumb, type ->
+                                    playerRoute = TvDetailRoute(browseId, title, subtitle, thumb, type)
+                                    isNowPlayingOpen = false
+                                },
                                 onBack = { isNowPlayingOpen = false },
                             )
                         }
@@ -251,6 +283,11 @@ fun TvApp(
         val pendingUpdate = update
         if (pendingUpdate != null && !updateDismissed && !isRunningSetup && !showAccountDialog) {
             TvUpdateDialog(update = pendingUpdate, onDismiss = { updateDismissed = true })
+        }
+
+        if (!unattended) {
+            invite?.let { TvPartyDialog(signedIn = signedIn, invite = it, onDismiss = JamInviteLink::handled) }
+            pairing?.let { TvPairingDialog(it) }
         }
     }
 }
@@ -290,11 +327,16 @@ private fun TvMainShell(
     mediaController: MediaController?,
     playerState: PlayerState,
     covered: Boolean,
+    linksReady: Boolean,
+    playerRoute: TvDetailRoute?,
+    onPlayerRouteOpened: () -> Unit,
     onOpenNowPlaying: () -> Unit,
+    onCloseNowPlaying: () -> Unit,
     onOpenAccount: () -> Unit,
     onRunSetupAgain: () -> Unit,
 ) {
     val chrome = remember { TvChrome() }
+    val scope = rememberCoroutineScope()
     // What had focus when the player opened over this shell; it gets it back on close.
     var focusBeforePlayer by remember { mutableStateOf<FocusRequester?>(null) }
     val openNowPlaying: () -> Unit = {
@@ -338,9 +380,14 @@ private fun TvMainShell(
             destination = next
         }
     }
+    val pushDetail: (TvDetailRoute, FocusRequester?) -> Unit = { route, openedFrom ->
+        if (detailStack.lastOrNull() != route) {
+            returnFocus.add(openedFrom)
+            detailStack.add(route)
+        }
+    }
     val openDetail: TvOpenDetail = { browseId, title, subtitle, thumb, type ->
-        returnFocus.add(chrome.lastFocused)
-        detailStack.add(TvDetailRoute(browseId, title, subtitle, thumb, type))
+        pushDetail(TvDetailRoute(browseId, title, subtitle, thumb, type), chrome.lastFocused)
     }
     val activeDetail = detailStack.lastOrNull()
     val contentFocus = remember { FocusRequester() }
@@ -378,7 +425,14 @@ private fun TvMainShell(
                 chrome.scrollToTopRequests++
                 runCatching { tabFocus.requestFocus() }
             }
-            else -> select(TvDestination.HOME)
+            else -> {
+                select(TvDestination.HOME)
+                // The highlight goes too, once Home's tab holds the requester.
+                scope.launch {
+                    delay(16)
+                    runCatching { tabFocus.requestFocus() }
+                }
+            }
         }
     }
 
@@ -391,6 +445,27 @@ private fun TvMainShell(
     LaunchedEffect(barHasFocus) {
         if (barHasFocus) chrome.scrollToTopRequests++
     }
+    // From the player's menu: Back goes to what had focus before the player, not to a player button.
+    LaunchedEffect(playerRoute) {
+        val route = playerRoute ?: return@LaunchedEffect
+        pushDetail(route, focusBeforePlayer)
+        focusBeforePlayer = null
+        onPlayerRouteOpened()
+    }
+    TvLinkHandler(
+        mediaController = mediaController,
+        ready = linksReady,
+        onOpenDetail = { browseId, title, subtitle, thumb, type ->
+            onCloseNowPlaying()
+            openDetail(browseId, title, subtitle, thumb, type)
+        },
+        onOpenNowPlaying = { if (!covered) openNowPlaying() },
+        onSearch = { query ->
+            onCloseNowPlaying()
+            select(TvDestination.SEARCH)
+            viewModel.searchFor(query)
+        },
+    )
     var wasCovered by remember { mutableStateOf(false) }
     LaunchedEffect(covered) {
         if (covered) {
@@ -401,7 +476,7 @@ private fun TvMainShell(
             val back = focusBeforePlayer
             focusBeforePlayer = null
             if (back == null || !runCatching { back.requestFocus() }.getOrDefault(false)) {
-                runCatching { tabFocus.requestFocus() }
+                runCatching { (if (detailStack.isEmpty()) tabFocus else detailFocus).requestFocus() }
             }
         }
     }
@@ -445,6 +520,7 @@ private fun TvMainShell(
                             )
                             TvDestination.EXPLORE -> TvExploreScreen(
                                 viewModel = viewModel,
+                                onTop = activeDetail == null,
                                 mediaController = mediaController,
                                 onNavigateToDetail = openDetail,
                                 onNavigateToNowPlaying = openNowPlaying,

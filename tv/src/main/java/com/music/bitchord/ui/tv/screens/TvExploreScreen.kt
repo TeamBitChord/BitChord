@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun TvExploreScreen(
     viewModel: MainViewModel,
+    onTop: Boolean,
     mediaController: MediaController?,
     onNavigateToDetail: (browseId: String, title: String, subtitle: String, thumbnailUrl: String?, type: BrowseType) -> Unit,
     onNavigateToNowPlaying: () -> Unit,
@@ -72,7 +73,8 @@ fun TvExploreScreen(
             modifier = modifier,
         )
     } else {
-        BackHandler { viewModel.closeMoodGenre() }
+        // Under a pushed playlist, Back belongs to the playlist.
+        BackHandler(enabled = onTop) { viewModel.closeMoodGenre() }
         TvMoodPage(
             mood = mood,
             viewModel = viewModel,

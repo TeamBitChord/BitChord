@@ -263,7 +263,7 @@ private fun TvLibraryGrid(
         horizontalArrangement = Arrangement.spacedBy(TvDimensions.CardSpacing),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        items(shelf.items, key = { it.browseId ?: it.videoId ?: it.title }) { item ->
+        items(shelf.items.distinctBy { it.browseId ?: it.videoId ?: it.title }, key = { it.browseId ?: it.videoId ?: it.title }) { item ->
             val artist = item.browseId?.startsWith("UC") == true
             TvLockup(
                 title = item.title,

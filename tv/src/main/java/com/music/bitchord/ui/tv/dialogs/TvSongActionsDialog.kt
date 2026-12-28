@@ -33,7 +33,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,20 +41,25 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewModelScope
 import androidx.media3.session.MediaController
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.PlaylistPrivacy
+import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.playback.QueueCoordinator
 import com.music.bitchord.playback.SleepTimer
 import com.music.bitchord.playback.beginRadioQueue
 import com.music.bitchord.playback.commitRadioQueue
 import com.music.bitchord.playback.playSongs
 import com.music.bitchord.playback.toMediaItem
+import com.music.bitchord.playback.toSong
 import com.music.bitchord.ui.MainViewModel
+import com.music.bitchord.ui.tv.TvOpenDetail
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
 import com.music.bitchord.ui.tv.components.TvArtwork
 import com.music.bitchord.ui.tv.components.TvDialog
@@ -69,52 +73,32 @@ import com.music.bitchord.ui.tv.theme.TvType
 import kotlinx.coroutines.launch
 
 /**
- * A song's actions from anywhere outside the player: works out whether it's
- * liked and where its album and artist pages are, then shows the menu.
+ * The tvOS action sheet for a track: the song itself at the top, then a short
+ * list of plain actions — one line each, a glyph on the right, the white
+ * platter on whichever has focus.
  */
 @Composable
 fun TvSongMenu(
     song: Song,
     viewModel: MainViewModel,
     mediaController: MediaController?,
-    onNavigateToDetail: (browseId: String, title: String, subtitle: String, thumbnailUrl: String?, type: BrowseType) -> Unit,
+    onNavigateToDetail: TvOpenDetail,
     onDismiss: () -> Unit,
 ) {
+    // Not the dialog's own scope: choosing a row closes the dialog, which would
+    // cancel the work the row had just started.
+    val scope = viewModel.viewModelScope
     val overrides by LikeState.overrides.collectAsState()
     val isLiked = overrides[song.videoId] == LikeStatus.LIKE
-    TvSongActionMenuDialog(
-        song = song,
-        isLiked = isLiked,
-        viewModel = viewModel,
-        mediaController = mediaController,
-        onToggleLike = { viewModel.toggleLike(song.videoId) },
-        onOpenAlbum = song.albumId?.let { id ->
-            { _: String -> onNavigateToDetail(id, song.albumName.orEmpty(), song.artist, song.thumbnailUrl, BrowseType.ALBUM) }
-        },
-        onOpenArtist = song.artistId?.let { id ->
-            { _: String -> onNavigateToDetail(id, song.artist, "", null, BrowseType.ARTIST) }
-        },
-        onDismiss = onDismiss,
-    )
-}
-
-/**
- * The tvOS action sheet for a track: the song itself at the top, then a short
- * list of plain actions — one line each, a glyph on the right, the white
- * platter on whichever has focus.
- */
-@Composable
-fun TvSongActionMenuDialog(
-    song: Song,
-    isLiked: Boolean,
-    viewModel: MainViewModel,
-    mediaController: MediaController?,
-    onToggleLike: () -> Unit,
-    onOpenAlbum: ((String) -> Unit)? = null,
-    onOpenArtist: ((String) -> Unit)? = null,
-    onDismiss: () -> Unit,
-) {
-    val scope = rememberCoroutineScope()
+    // Songs from shelves often arrive without their album or artist page; ask, as the phone does.
+    var links by remember(song.videoId) { mutableStateOf<Song?>(null) }
+    LaunchedEffect(song.videoId) {
+        if (song.localUri == null && (song.albumId == null || song.artistId == null)) {
+            links = YtMusicRepository.trackLinks(song.videoId).getOrNull()
+        }
+    }
+    val albumId = song.albumId ?: links?.albumId
+    val artistId = song.artistId ?: links?.artistId
     var sheet by remember { mutableStateOf(SongSheet.Actions) }
     val sleepDeadline by SleepTimer.deadline.collectAsState()
     val sleepAfterTrack by SleepTimer.afterTrack.collectAsState()
@@ -157,7 +141,7 @@ fun TvSongActionMenuDialog(
                     trailingIcon = Icons.AutoMirrored.Rounded.QueueMusic,
                     modifier = Modifier.tvInitialFocus(),
                     onClick = {
-                        mediaController?.let { it.addMediaItem(it.currentMediaItemIndex + 1, song.toMediaItem()) }
+                        scope.launch { mediaController?.queueSong(song, next = true) }
                         onDismiss()
                     },
                 )
@@ -167,7 +151,7 @@ fun TvSongActionMenuDialog(
                     title = "Play Last",
                     trailingIcon = Icons.Rounded.PlaylistPlay,
                     onClick = {
-                        mediaController?.addMediaItem(song.toMediaItem())
+                        scope.launch { mediaController?.queueSong(song, next = false) }
                         onDismiss()
                     },
                 )
@@ -177,8 +161,7 @@ fun TvSongActionMenuDialog(
                     title = "Start Station",
                     trailingIcon = Icons.Rounded.Radio,
                     onClick = {
-                        val controller = mediaController
-                        if (controller != null) scope.launch { controller.startStation(song) }
+                        scope.launch { mediaController?.startStation(song) }
                         onDismiss()
                     },
                 )
@@ -188,7 +171,7 @@ fun TvSongActionMenuDialog(
                     title = if (isLiked) "Unlove" else "Love",
                     trailingIcon = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     onClick = {
-                        onToggleLike()
+                        viewModel.toggleLike(song.videoId)
                         onDismiss()
                     },
                 )
@@ -200,38 +183,41 @@ fun TvSongActionMenuDialog(
                     onClick = { sheet = SongSheet.Playlist },
                 )
             }
-            if (onOpenAlbum != null) {
-                item {
+            // Keyed from here down: these two can arrive late, and focus has to stay on its row.
+            if (albumId != null) {
+                item(key = "album") {
                     TvListRow(
                         title = "Go to Album",
                         trailingIcon = Icons.Rounded.Album,
                         onClick = {
                             onDismiss()
-                            onOpenAlbum(song.albumId.orEmpty())
+                            onNavigateToDetail(
+                                albumId, song.albumName ?: links?.albumName.orEmpty(), song.artist, song.thumbnailUrl, BrowseType.ALBUM,
+                            )
                         },
                     )
                 }
             }
-            if (onOpenArtist != null) {
-                item {
+            if (artistId != null) {
+                item(key = "artist") {
                     TvListRow(
                         title = "Go to Artist",
                         trailingIcon = Icons.Rounded.Person,
                         onClick = {
                             onDismiss()
-                            onOpenArtist(song.artistId.orEmpty())
+                            onNavigateToDetail(artistId, song.artist, "", null, BrowseType.ARTIST)
                         },
                     )
                 }
             }
-            item {
+            item(key = "equalizer") {
                 TvListRow(
                     title = "Equalizer",
                     trailingIcon = Icons.Rounded.Equalizer,
                     onClick = { sheet = SongSheet.Equalizer },
                 )
             }
-            item {
+            item(key = "sleep") {
                 TvListRow(
                     title = "Sleep Timer",
                     value = if (sleepDeadline != null || sleepAfterTrack) "On" else "Off",
@@ -239,7 +225,7 @@ fun TvSongActionMenuDialog(
                     onClick = { sheet = SongSheet.Sleep },
                 )
             }
-            item {
+            item(key = "stats") {
                 TvListRow(
                     title = "Stats for Nerds",
                     value = if (nerdStats) "On" else "Off",
@@ -252,6 +238,21 @@ fun TvSongActionMenuDialog(
 }
 
 private enum class SongSheet { Actions, Playlist, Sleep, Equalizer }
+
+/** Queues [song] where the phone would: next, or after everything queued by hand. Starts it if nothing is queued. */
+private suspend fun MediaController.queueSong(song: Song, next: Boolean) {
+    if (mediaItemCount == 0) {
+        playSongs(listOf(song), 0)
+        return
+    }
+    val at = QueueCoordinator.findUserQueueInsertionIndex(
+        timeline = (0 until mediaItemCount).map { getMediaItemAt(it).toSong() },
+        currentIndex = currentMediaItemIndex,
+        isNext = next,
+    )
+    val queued = with(QueueCoordinator) { song.asQueueEntry(QueueTier.USER_QUEUE) }
+    addMediaItem(at, queued.toMediaItem())
+}
 
 /**
  * A station seeded from [song], as the phone builds one: YouTube's radio for

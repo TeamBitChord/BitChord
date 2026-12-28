@@ -23,8 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -404,6 +406,7 @@ fun TvDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .tvFreshPressOnly()
                 .graphicsLayer { alpha = progress }
                 .background(Color(0xF2111113)),
             contentAlignment = Alignment.Center,
@@ -416,6 +419,8 @@ fun TvDialog(
                         scaleX = s
                         scaleY = s
                     }
+                    // A tall dialog at a large Interface Size is taller than the screen.
+                    .verticalScroll(rememberScrollState())
                     .padding(vertical = 26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

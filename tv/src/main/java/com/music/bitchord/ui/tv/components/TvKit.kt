@@ -75,6 +75,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -178,6 +182,37 @@ fun Modifier.tvPlatter(
         label = "tvPlatter",
     )
     return drawBehind { drawRect(color.value) }
+}
+
+/**
+ * Ignores the rest of the press that opened a dialog. Holding select opens a menu
+ * while the button is still down, so its repeats and its release land on the
+ * menu's first row and choose it. Nothing counts until select is pressed afresh.
+ */
+internal class TvFreshPress {
+    private var armed = false
+
+    /** Whether a select key event belongs to the old press and must be dropped. */
+    fun swallows(isDown: Boolean, repeatCount: Int): Boolean {
+        if (isDown && repeatCount == 0) armed = true
+        return !armed
+    }
+}
+
+/** Whether this key is the remote's select button, in any of its spellings. */
+internal fun isSelectKey(keyCode: Int): Boolean =
+    keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+        keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+        keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+
+/** Goes on a dialog's root; see [TvFreshPress]. */
+@Composable
+fun Modifier.tvFreshPressOnly(): Modifier {
+    val press = remember { TvFreshPress() }
+    return onPreviewKeyEvent { event ->
+        isSelectKey(event.nativeKeyEvent.keyCode) &&
+            press.swallows(event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown, event.nativeKeyEvent.repeatCount)
+    }
 }
 
 /** Puts focus here once, when this first enters composition. */
@@ -293,6 +328,8 @@ fun <T> TvRow(
     contentType: (T) -> Any? = { null },
     itemContent: @Composable (index: Int, item: T) -> Unit,
 ) {
+    // YouTube can repeat an item within a shelf, and a repeated key crashes the row.
+    val unique = remember(items) { items.distinctBy(key) }
     val state = rememberLazyListState()
     var first by remember { mutableIntStateOf(state.firstVisibleItemIndex) }
     var focused by remember { mutableIntStateOf(-1) }
@@ -328,7 +365,7 @@ fun <T> TvRow(
                 .focusProperties { onEnter = { runCatching { entry.requestFocus() } } }
                 .focusGroup(),
         ) {
-            itemsIndexed(items = items, key = { _, item -> key(item) }, contentType = { _, item -> contentType(item) }) { index, item ->
+            itemsIndexed(items = unique, key = { _, item -> key(item) }, contentType = { _, item -> contentType(item) }) { index, item ->
                 Box(
                     modifier = Modifier
                         .then(if (index == first) Modifier.focusRequester(entry) else Modifier)
@@ -449,7 +486,9 @@ fun TvLockup(
                 .fillMaxWidth()
                 .aspectRatio(aspectRatio)
                 .tvLift(interaction, shape)
-                .tvClick(interaction, onLongClick = onLongClick, onClick = onClick),
+                .tvClick(interaction, onLongClick = onLongClick, onClick = onClick)
+                // The caption sits outside the focus target, so TalkBack needs it here.
+                .semantics { contentDescription = listOfNotNull(title, subtitle?.takeIf { it.isNotBlank() }).joinToString() },
         ) {
             TvArtwork(
                 url = artworkUrl,
@@ -462,6 +501,7 @@ fun TvLockup(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer { translationY = captionDrop.value.toPx() }
+                .clearAndSetSemantics {}
                 .padding(top = 8.dp),
             horizontalAlignment = if (circle) Alignment.CenterHorizontally else Alignment.Start,
         ) {
@@ -580,6 +620,7 @@ fun TvTabPill(
             .tvLift(interactionSource, CircleShape, focusedScale = 1f, elevation = 0.dp)
             .tvPlatter(interactionSource, resting = if (selected) TvGlass.FillSelected else Color.Transparent)
             .tvClick(interactionSource, onClick = onClick)
+            .semantics { this.selected = selected }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -614,7 +655,8 @@ fun TvTabIcon(
             .size(29.dp)
             .tvLift(interactionSource, CircleShape, focusedScale = 1f, elevation = 0.dp)
             .tvPlatter(interactionSource, resting = if (selected) TvGlass.FillSelected else Color.Transparent)
-            .tvClick(interactionSource, onClick = onClick),
+            .tvClick(interactionSource, onClick = onClick)
+            .semantics { this.selected = selected },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
