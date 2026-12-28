@@ -66,6 +66,7 @@ import com.music.bitchord.ui.tv.components.TvButton
 import com.music.bitchord.ui.tv.components.TvChromeScrollEffect
 import com.music.bitchord.ui.tv.components.TvErrorState
 import com.music.bitchord.ui.tv.components.TvLockup
+import com.music.bitchord.ui.tv.components.tvCover
 import com.music.bitchord.ui.tv.components.TvReadingDialog
 import com.music.bitchord.ui.tv.components.TvRow
 import com.music.bitchord.ui.tv.components.TvShelf
@@ -233,7 +234,7 @@ internal fun TvArtistContent(
                             TvLockup(
                                 title = item.title,
                                 subtitle = if (artists) null else item.subtitle,
-                                artworkUrl = item.thumbnailUrl,
+                                artworkUrl = tvCover(item.toSong()) ?: item.thumbnailUrl,
                                 circle = artists,
                                 width = if (artists) 120.dp else 131.dp,
                                 onClick = { openShelfItem(item, { onPlay(listOf(it), 0) }, onNavigateToDetail) },

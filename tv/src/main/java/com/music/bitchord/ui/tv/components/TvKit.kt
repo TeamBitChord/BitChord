@@ -469,6 +469,7 @@ fun TvArtwork(
     glyph: ImageVector = Icons.Rounded.MusicNote,
 ) {
     val model = remember(url, px) { url.artworkAt(px) ?: url }
+    var barred by remember(model) { mutableStateOf(false) }
     Box(
         modifier = modifier
             .clip(shape)
@@ -486,16 +487,20 @@ fun TvArtwork(
                 model = model,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().scale(if (tvHasBlackBars(model)) 4f / 3f else 1f),
+                modifier = Modifier.fillMaxSize().scale(if (barred) 4f / 3f else 1f),
+                onSuccess = { barred = tvHasBlackBars(model, it.result.image.width, it.result.image.height) },
             )
         }
     }
 }
 
-/** YouTube's 4:3 stills hold a 16:9 picture between black bars; a third larger, a square crop loses them. */
-internal fun tvHasBlackBars(url: String): Boolean = BarredStill.containsMatchIn(url)
-
-private val BarredStill = Regex("""ytimg\.com/.*/(hq|sd)?default\.""")
+/**
+ * YouTube's 4:3 stills hold a 16:9 picture between black bars; a third larger, a
+ * square crop loses them. Asked of the picture that arrived, not its address:
+ * a video without a large still answers with a 4:3 one.
+ */
+internal fun tvHasBlackBars(url: String, width: Int, height: Int): Boolean =
+    "ytimg.com/" in url && width * 2 < height * 3 && width > height
 
 /**
  * The tvOS lockup: artwork that lifts on focus with its caption below. The
@@ -898,7 +903,7 @@ fun TvSongRow(
         if (showArtwork) {
             Box(contentAlignment = Alignment.Center) {
                 TvArtwork(
-                    url = song.thumbnailUrl,
+                    url = tvCover(song),
                     px = 160,
                     shape = RoundedCornerShape(5.dp),
                     modifier = Modifier.size(34.dp),

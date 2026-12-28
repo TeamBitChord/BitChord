@@ -9,6 +9,7 @@ import com.music.bitchord.ui.tv.player.tvPlayerScrim
 import com.music.bitchord.ui.tv.player.tvRestShift
 import com.music.bitchord.ui.tv.screens.mostlySongs
 import com.music.bitchord.ui.tv.screens.nextCacheLimit
+import com.music.bitchord.ui.tv.screens.toSong
 import com.music.bitchord.ui.tv.theme.tvRecommendedDensity
 import kotlin.math.pow
 import org.junit.Assert.assertEquals
@@ -81,9 +82,18 @@ class TvRemoteTest {
     /** Only the 4:3 stills carry bars; enlarging any other cover would cut into it. */
     @Test
     fun `only stills with black bars are enlarged`() {
-        listOf("hqdefault", "sddefault", "default").forEach { assertTrue(tvHasBlackBars("https://i.ytimg.com/vi/abc/$it.jpg?sqp=x")) }
-        listOf("mqdefault", "hq720", "maxresdefault").forEach { assertFalse(tvHasBlackBars("https://i.ytimg.com/vi/abc/$it.jpg")) }
-        assertFalse(tvHasBlackBars("https://lh3.googleusercontent.com/default.jpg"))
+        // The large still an old video doesn't have comes back as its 480x360 one.
+        val still = "https://i.ytimg.com/vi/abc/maxresdefault.jpg"
+        assertTrue(tvHasBlackBars(still, 480, 360))
+        assertFalse(tvHasBlackBars(still, 1280, 720))
+        assertFalse(tvHasBlackBars(still, 544, 544))
+        assertFalse(tvHasBlackBars("https://lh3.googleusercontent.com/default.jpg", 480, 360))
+    }
+
+    /** A card that forgets it is a video plays as a song with a still for its cover. */
+    @Test
+    fun `a video card plays as a video`() {
+        assertTrue(ShelfItem("t", "s", null, "id", null, isVideo = true).toSong()!!.isVideo)
     }
 
     /** 100% is the same page on every screen, whatever density the box claims. */

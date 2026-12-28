@@ -30,6 +30,7 @@ import com.music.bitchord.R
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.withoutVideos
@@ -43,6 +44,7 @@ import com.music.bitchord.ui.tv.components.TvEmptyState
 import com.music.bitchord.ui.tv.components.TvErrorState
 import com.music.bitchord.ui.tv.components.ProvideTvFeedScrolling
 import com.music.bitchord.ui.tv.components.TvLockup
+import com.music.bitchord.ui.tv.components.tvCover
 import com.music.bitchord.ui.tv.components.TvShelf
 import com.music.bitchord.ui.tv.components.TvShelfPlaceholder
 import com.music.bitchord.ui.tv.dialogs.TvSongMenu
@@ -195,7 +197,7 @@ internal fun TvShelfFeed(
                     TvCard(
                         title = item.title,
                         subtitle = item.subtitle,
-                        artworkUrl = item.thumbnailUrl,
+                        artworkUrl = tvCover(item.toSong()) ?: item.thumbnailUrl,
                         cardWidth = 163.dp,
                         onClick = { onItem(item) },
                         onLongClick = onItemMenu(item),
@@ -210,7 +212,7 @@ internal fun TvShelfFeed(
                     TvLockup(
                         title = item.title,
                         subtitle = null,
-                        artworkUrl = item.thumbnailUrl,
+                        artworkUrl = tvCover(item.toSong()) ?: item.thumbnailUrl,
                         circle = true,
                         width = 120.dp,
                         onClick = { onItem(item) },
@@ -225,7 +227,7 @@ internal fun TvShelfFeed(
                     TvLockup(
                         title = item.title,
                         subtitle = item.subtitle,
-                        artworkUrl = item.thumbnailUrl,
+                        artworkUrl = tvCover(item.toSong()) ?: item.thumbnailUrl,
                         width = 131.dp,
                         onClick = { onItem(item) },
                         onLongClick = onItemMenu(item),
@@ -250,7 +252,13 @@ private fun HomeShelf.isArtistShelf(): Boolean =
     items.isNotEmpty() && items.count { it.browseId?.startsWith("UC") == true } * 2 > items.size
 
 internal fun ShelfItem.toSong(): Song? = videoId?.let {
-    Song(videoId = it, title = title, artist = subtitle, thumbnailUrl = thumbnailUrl)
+    Song(
+        videoId = it,
+        title = title,
+        artist = InnertubeParser.artistFromSubtitle(subtitle),
+        thumbnailUrl = thumbnailUrl,
+        isVideo = isVideo,
+    )
 }
 
 internal fun browseTypeOf(browseId: String): BrowseType = when {

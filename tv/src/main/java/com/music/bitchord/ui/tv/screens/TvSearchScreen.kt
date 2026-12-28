@@ -57,6 +57,7 @@ import com.music.bitchord.ui.tv.components.TvEmptyState
 import com.music.bitchord.ui.tv.components.TvErrorState
 import com.music.bitchord.ui.tv.components.TvListRow
 import com.music.bitchord.ui.tv.components.TvLockup
+import com.music.bitchord.ui.tv.components.tvCover
 import com.music.bitchord.ui.tv.components.TvSegmented
 import com.music.bitchord.ui.tv.components.TvShelf
 import com.music.bitchord.ui.tv.components.TvShelfTitle
@@ -231,6 +232,8 @@ fun TvSearchScreen(
                                     title = entity.title,
                                     artist = entity.subtitle,
                                     thumbnailUrl = entity.artworkUrl,
+                                    // The history doesn't say, but only a video has a still for a cover.
+                                    isVideo = "ytimg.com/" in entity.artworkUrl.orEmpty(),
                                 ),
                             )
                         }
@@ -452,7 +455,7 @@ private fun ResultLockup(
         TvLockup(
             title = song.title,
             subtitle = song.artist,
-            artworkUrl = song.thumbnailUrl,
+            artworkUrl = tvCover(song),
             width = 131.dp,
             onClick = { onPlaySong(song) },
             onLongClick = { onSongMenu(song) },

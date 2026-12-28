@@ -40,8 +40,8 @@ object TvSettings {
     val tvBlurIntensity = MutableStateFlow(0.85f)
     val tvVideoAuto1080p = MutableStateFlow(true)
     val tvBurnInProtection = MutableStateFlow(false)
-    /** Music videos show their picture in the player; turned off and on by the player's own button. */
-    val tvShowVideos = MutableStateFlow(true)
+    /** Lyrics over a music video; apart from the lyrics beside a cover, which start on. */
+    val tvVideoLyrics = MutableStateFlow(false)
     val tvNavLayout = MutableStateFlow("left_rail")
     val tvPlayerStyle = MutableStateFlow(TvPlayerStyle.DEFAULT)
 
@@ -64,7 +64,7 @@ object TvSettings {
         tvBlurIntensity.value = prefs.getFloat(KEY_TV_BLUR_INTENSITY, 0.85f).coerceIn(0.0f, 1.0f)
         tvVideoAuto1080p.value = prefs.getBoolean(KEY_TV_VIDEO_AUTO_1080P, true)
         tvBurnInProtection.value = prefs.getBoolean(KEY_TV_BURN_IN_PROTECTION, false)
-        tvShowVideos.value = prefs.getBoolean(KEY_TV_SHOW_VIDEOS, true)
+        tvVideoLyrics.value = prefs.getBoolean(KEY_TV_VIDEO_LYRICS, false)
         tvNavLayout.value = prefs.getString(KEY_TV_NAV_LAYOUT, "left_rail") ?: "left_rail"
         tvPlayerStyle.value = runCatching {
             TvPlayerStyle.valueOf(prefs.getString(KEY_TV_PLAYER_STYLE, null) ?: TvPlayerStyle.DEFAULT.name)
@@ -111,9 +111,9 @@ object TvSettings {
         save { putBoolean(KEY_TV_BURN_IN_PROTECTION, enabled) }
     }
 
-    fun setTvShowVideos(show: Boolean) {
-        tvShowVideos.value = show
-        save { putBoolean(KEY_TV_SHOW_VIDEOS, show) }
+    fun setTvVideoLyrics(show: Boolean) {
+        tvVideoLyrics.value = show
+        save { putBoolean(KEY_TV_VIDEO_LYRICS, show) }
     }
 
     fun setSoundCheckEnabled(enabled: Boolean) {
@@ -301,7 +301,7 @@ object TvSettings {
     private const val KEY_TV_BLUR_INTENSITY = "tv_blur_intensity"
     private const val KEY_TV_VIDEO_AUTO_1080P = "tv_video_auto_1080p"
     private const val KEY_TV_BURN_IN_PROTECTION = "tv_burn_in_protection"
-    private const val KEY_TV_SHOW_VIDEOS = "tv_show_videos"
+    private const val KEY_TV_VIDEO_LYRICS = "tv_video_lyrics"
     private const val KEY_TV_NAV_LAYOUT = "tv_nav_layout"
     private const val KEY_TV_PLAYER_STYLE = "tv_player_style"
 }

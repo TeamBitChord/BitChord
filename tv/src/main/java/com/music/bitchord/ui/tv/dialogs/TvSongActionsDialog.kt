@@ -71,6 +71,7 @@ import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.tv.TvOpenDetail
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
 import com.music.bitchord.ui.tv.components.TvArtwork
+import com.music.bitchord.ui.tv.components.tvCover
 import com.music.bitchord.ui.tv.components.TvDialog
 import com.music.bitchord.ui.tv.components.TvDialogButton
 import com.music.bitchord.ui.tv.components.TvListRow
@@ -147,7 +148,7 @@ fun TvSongMenu(
 
     TvDialog(title = song.title, message = song.artist.ifBlank { null }, onDismissRequest = onDismiss) {
         TvArtwork(
-            url = song.thumbnailUrl,
+            url = tvCover(song),
             px = 320,
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier

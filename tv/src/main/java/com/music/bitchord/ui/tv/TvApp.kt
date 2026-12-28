@@ -99,6 +99,8 @@ import com.music.bitchord.ui.tv.dialogs.TvPairingDialog
 import com.music.bitchord.ui.tv.dialogs.TvPartyDialog
 import com.music.bitchord.ui.tv.dialogs.TvUpdateDialog
 import com.music.bitchord.ui.tv.player.TvNowPlayingScreen
+import com.music.bitchord.ui.tv.components.TvCovers
+import com.music.bitchord.ui.tv.components.tvCover
 import com.music.bitchord.ui.tv.screens.TvDetailScreen
 import com.music.bitchord.ui.tv.screens.TvExploreScreen
 import com.music.bitchord.ui.tv.screens.TvHomeScreen
@@ -238,6 +240,10 @@ fun TvApp(
     val pairing by LanConnect.pairing.collectAsState()
     val invite by JamInviteLink.pending.collectAsState()
 
+    val cover = tvCover(playerState.song)
+    // Found ahead of time, so a skip lands on the cover and not on the video's still.
+    val upNext = playerState.queue.getOrNull(playerState.queueIndex + 1)?.takeIf { it.isVideo }
+    LaunchedEffect(upNext?.videoId) { upNext?.let { TvCovers.find(it) } }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -253,7 +259,7 @@ fun TvApp(
                 if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) skip()
                 true
             }
-            .tvCanvas(playerState.song?.thumbnailUrl),
+            .tvCanvas(cover),
     ) {
         AnimatedContent(
             targetState = isRunningSetup,
@@ -274,6 +280,7 @@ fun TvApp(
                         viewModel = viewModel,
                         mediaController = mediaController,
                         playerState = playerState,
+                        cover = cover,
                         covered = isNowPlayingOpen,
                         linksReady = !unattended,
                         playerRoute = playerRoute,
@@ -297,6 +304,7 @@ fun TvApp(
                                 viewModel = viewModel,
                                 mediaController = mediaController,
                                 playerState = playerState,
+                                cover = cover,
                                 onNavigateToDetail = { browseId, title, subtitle, thumb, type ->
                                     playerRoute = TvDetailRoute(browseId, title, subtitle, thumb, type)
                                     isNowPlayingOpen = false
@@ -384,6 +392,7 @@ private fun TvMainShell(
     viewModel: MainViewModel,
     mediaController: MediaController?,
     playerState: PlayerState,
+    cover: String?,
     covered: Boolean,
     linksReady: Boolean,
     playerRoute: TvDetailRoute?,
@@ -626,7 +635,7 @@ private fun TvMainShell(
             TvTopBar(
                 destination = destination,
                 viewModel = viewModel,
-                nowPlayingArt = playerState.song?.thumbnailUrl,
+                nowPlayingArt = cover,
                 tabFocus = tabFocus,
                 // Down from the bar goes into whatever page is on top.
                 contentFocus = contentFocus,

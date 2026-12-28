@@ -15,6 +15,9 @@ import android.util.Log
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.youTubeThumbnailFallback
+import com.music.bitchord.ui.tv.components.TvCovers
+import com.music.bitchord.ui.tv.screens.toSong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -47,15 +50,16 @@ object TvHomeRow {
         Unit
     }
 
-    private fun ShelfItem.card(context: Context, channel: Long): ContentValues? {
+    private suspend fun ShelfItem.card(context: Context, channel: Long): ContentValues? {
         val link = homeRowLink() ?: return null
         val open = Intent(Intent.ACTION_VIEW, Uri.parse(link)).setComponent(entry(context))
+        val cover = toSong()?.takeIf { isVideo }?.let { TvCovers.find(it) } ?: thumbnailUrl
         return ContentValues().apply {
             put(PreviewPrograms.COLUMN_CHANNEL_ID, channel)
             put(PreviewPrograms.COLUMN_TYPE, if (videoId != null) PreviewPrograms.TYPE_TRACK else PreviewPrograms.TYPE_PLAYLIST)
             put(PreviewPrograms.COLUMN_TITLE, title)
             put(PreviewPrograms.COLUMN_SHORT_DESCRIPTION, subtitle)
-            put(PreviewPrograms.COLUMN_POSTER_ART_URI, thumbnailUrl.artworkAt(544))
+            put(PreviewPrograms.COLUMN_POSTER_ART_URI, cover.artworkAt(544)?.let { youTubeThumbnailFallback(it) ?: it })
             put(PreviewPrograms.COLUMN_POSTER_ART_ASPECT_RATIO, PreviewPrograms.ASPECT_RATIO_1_1)
             put(PreviewPrograms.COLUMN_INTENT_URI, open.toUri(Intent.URI_INTENT_SCHEME))
         }
