@@ -27,7 +27,13 @@
     <string name="tv_interface_size_blurb">Gör allt större eller mindre. Välj för att stega mellan storlekarna.</string>
     <string name="tv_refresh_rate_blurb">Hur ofta skärmen ritas om medan du bläddrar.</string>
     <string name="tv_reduce_motion_blurb">Lugnar den rörliga bakgrunden och andra dekorativa animationer.</string>
-    <string name="tv_connect_blurb">Datorer du parkopplar kan spela musik på den här tv:n och styra den.</string>
+    <string name="tv_devices">Telefoner och datorer</string>
+    <string name="tv_connect_visible">Synlig för telefoner och datorer</string>
+    <string name="tv_connect_blurb">Telefoner och datorer du parkopplar kan spela musik på den här tv:n och styra den.</string>
+    <string name="tv_connect_phone_how">Lägg till en telefon genom att öppna senaste BitChord på den, på samma wifi som den här tv:n. Den visas här.</string>
+    <string name="tv_this_tv">Den här tv:n</string>
+    <string name="tv_volume">Volym</string>
+    <string name="tv_recommended">Rekommenderas</string>
     <string name="tv_scrobble_blurb">Spara det du spelar på Last.fm eller ListenBrainz.</string>
     <string name="tv_update_value">%1$s tillgänglig</string>
     <string name="tv_update_blurb">Ladda ner och installera den nya versionen av BitChord för tv.</string>

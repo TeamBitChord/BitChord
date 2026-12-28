@@ -27,7 +27,13 @@
     <string name="tv_interface_size_blurb">放大或缩小所有内容。选择即可切换大小。</string>
     <string name="tv_refresh_rate_blurb">浏览时屏幕刷新的频率。</string>
     <string name="tv_reduce_motion_blurb">减弱动态背景和其他装饰性动画。</string>
-    <string name="tv_connect_blurb">已配对的电脑可以在此电视上播放音乐并进行控制。</string>
+    <string name="tv_devices">手机和电脑</string>
+    <string name="tv_connect_visible">对手机和电脑可见</string>
+    <string name="tv_connect_blurb">已配对的手机和电脑可以在此电视上播放音乐并进行控制。</string>
+    <string name="tv_connect_phone_how">要添加手机，请在手机上打开最新版 BitChord，并连接与此电视相同的 Wi-Fi。手机会显示在这里。</string>
+    <string name="tv_this_tv">此电视</string>
+    <string name="tv_volume">音量</string>
+    <string name="tv_recommended">推荐</string>
     <string name="tv_scrobble_blurb">在 Last.fm 或 ListenBrainz 上记录你播放的内容。</string>
     <string name="tv_update_value">%1$s 可用</string>
     <string name="tv_update_blurb">下载并安装 BitChord 电视版的新版本。</string>

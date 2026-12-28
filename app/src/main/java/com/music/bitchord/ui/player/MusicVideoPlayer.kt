@@ -165,6 +165,11 @@ object MusicVideoEngine {
     /** The video whose frames are on screen now, once its first one has landed. */
     val shownVideoId: StateFlow<String?> = _shownVideoId.asStateFlow()
 
+    private val _missingVideoId = MutableStateFlow<String?>(null)
+
+    /** The video whose picture was last asked for and not found, until [retry]. */
+    internal val missingVideoId: StateFlow<String?> = _missingVideoId.asStateFlow()
+
     private val _frameOn = MutableStateFlow<TextureView?>(null)
 
     /** The surface the last frame was drawn to. */
@@ -256,6 +261,7 @@ object MusicVideoEngine {
                 return
             }
             noPicture += id
+            _missingVideoId.value = id
             unload()
         }
     }
@@ -322,6 +328,13 @@ object MusicVideoEngine {
             addListener(playerListener)
         }
         .also { player = it }
+
+    /** Asks again for a picture that wasn't found: somebody pressed the button for it. */
+    internal fun retry() {
+        _missingVideoId.value?.let { noPicture -= it }
+        _missingVideoId.value = null
+        refresh()
+    }
 
     /** A paused decoder handed a new surface draws nothing until asked to. */
     private fun repaint() {
@@ -530,6 +543,7 @@ object MusicVideoEngine {
                 }
                 if (loadedId != videoId) return@launch
                 loadedId = null
+                _missingVideoId.value = videoId
                 // Settled until something changes it: the age gate by a sign-in
                 // (which clears [noPicture]), the rest not at all. A network
                 // failure is asked again on the next surface or track change.
@@ -539,7 +553,10 @@ object MusicVideoEngine {
                 // Not remembered as pictureless: the next surface or track
                 // change asks again.
                 TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
-                if (loadedId == videoId) loadedId = null
+                if (loadedId == videoId) {
+                    loadedId = null
+                    _missingVideoId.value = videoId
+                }
                 return@launch
             }
             if (loadedId != videoId) return@launch
@@ -547,6 +564,7 @@ object MusicVideoEngine {
             if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
                 noPicture += videoId
                 loadedId = null
+                _missingVideoId.value = videoId
                 return@launch
             }
             val exo = player ?: return@launch

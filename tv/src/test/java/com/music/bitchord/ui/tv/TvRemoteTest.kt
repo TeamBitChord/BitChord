@@ -8,6 +8,7 @@ import com.music.bitchord.ui.tv.dialogs.changesPartyServer
 import com.music.bitchord.ui.tv.player.tvPlayerScrim
 import com.music.bitchord.ui.tv.player.tvRestShift
 import com.music.bitchord.ui.tv.screens.nextCacheLimit
+import com.music.bitchord.ui.tv.theme.tvRecommendedDensity
 import kotlin.math.pow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -74,6 +75,16 @@ class TvRemoteTest {
         listOf("hqdefault", "sddefault", "default").forEach { assertTrue(tvHasBlackBars("https://i.ytimg.com/vi/abc/$it.jpg?sqp=x")) }
         listOf("mqdefault", "hq720", "maxresdefault").forEach { assertFalse(tvHasBlackBars("https://i.ytimg.com/vi/abc/$it.jpg")) }
         assertFalse(tvHasBlackBars("https://lh3.googleusercontent.com/default.jpg"))
+    }
+
+    /** 100% is the same page on every screen, whatever density the box claims. */
+    @Test
+    fun `the recommended size fits the page to the screen`() {
+        assertEquals(2f, tvRecommendedDensity(1920, 1080), 0f)
+        assertEquals(4f, tvRecommendedDensity(3840, 2160), 0f)
+        assertEquals(1280 / 960f, tvRecommendedDensity(1280, 720), 0f)
+        // An ultrawide projector is held to its height, or the page would not fit.
+        assertEquals(2f, tvRecommendedDensity(2560, 1080), 0f)
     }
 
     /** What the home screen's cards open has to be a link the app reads. */

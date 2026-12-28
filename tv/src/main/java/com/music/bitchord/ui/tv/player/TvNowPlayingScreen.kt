@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.tv.player
 
 import android.view.KeyEvent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -26,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -34,22 +37,34 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import com.music.bitchord.R
+import com.music.bitchord.connect.LanConnect
+import com.music.bitchord.connect.isPortable
 import com.music.bitchord.data.LikeState
+import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TvSettings
+import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.playback.PlayerState
+import com.music.bitchord.playback.swapToVersion
 import com.music.bitchord.playback.toggleAutoplay
 import com.music.bitchord.playback.toggleShuffle
 import com.music.bitchord.ui.MainViewModel
+import com.music.bitchord.ui.player.AndroidMusicVideo
+import com.music.bitchord.ui.player.MusicVideoEngine
 import com.music.bitchord.ui.tv.TvOpenDetail
+import com.music.bitchord.ui.tv.dialogs.TvOutputDialog
 import com.music.bitchord.ui.tv.dialogs.TvSongMenu
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** How long the transport stays up after the last key press. */
@@ -146,6 +161,65 @@ fun TvNowPlayingScreen(
         )
     }
 
+    // A music video's picture takes the whole screen once its first frame is
+    // there; until then, and for a video without one, the cover stays up.
+    val showVideos by TvSettings.tvShowVideos.collectAsState()
+    val hasPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
+    var videoShown by remember { mutableStateOf(false) }
+    val videoCover = animateFloatAsState(if (videoShown) 1f else 0f, tween(420), label = "videoCover")
+    val stageCovered by remember { derivedStateOf { videoCover.value == 1f } }
+    var findingVideo by remember { mutableStateOf(false) }
+    var videoAsked by remember(song.videoId) { mutableStateOf(false) }
+    val missingVideo by MusicVideoEngine.missingVideoId.collectAsState()
+    val videoLoading = showVideos && hasPicture && !videoShown && missingVideo != song.videoId
+    val aligningVideo by AppSettings.versionAlignmentInProgress.collectAsState()
+    val videoPending = findingVideo || aligningVideo || videoLoading
+    val context = LocalContext.current
+    val toggleVideo: () -> Unit = {
+        when {
+            videoShown || videoLoading -> TvSettings.setTvShowVideos(false)
+            song.isVideo -> {
+                if (!hasPicture) MusicOnlyPlayback.keep(song.videoId)
+                TvSettings.setTvShowVideos(true)
+                MusicVideoEngine.retry()
+                videoAsked = true
+            }
+            // A party plays one cut for everyone in it.
+            ListenTogether.state.value.inParty ->
+                Toast.makeText(context, R.string.version_switch_in_party, Toast.LENGTH_SHORT).show()
+            !findingVideo -> scope.launch {
+                findingVideo = true
+                val video = runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()
+                ensureActive()
+                findingVideo = false
+                when {
+                    mediaController?.currentMediaItem?.mediaId != song.videoId -> Unit
+                    video == null -> Toast.makeText(context, R.string.no_video_version, Toast.LENGTH_SHORT).show()
+                    else -> {
+                        TvSettings.setTvShowVideos(true)
+                        mediaController.swapToVersion(
+                            video.copy(
+                                queueTier = song.queueTier,
+                                queueEntryId = song.queueEntryId,
+                                radioName = song.radioName,
+                                playbackSource = song.playbackSource,
+                                playbackSourceType = song.playbackSourceType,
+                                playbackSourceId = song.playbackSourceId,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(videoAsked, missingVideo, song.videoId) {
+        if (videoAsked && missingVideo == song.videoId) {
+            videoAsked = false
+            Toast.makeText(context, R.string.no_video_version, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     var lyricsHidden by rememberSaveable { mutableStateOf(false) }
     val hasLyrics = !lyrics.isNullOrEmpty()
     val showLyrics = hasLyrics && !lyricsHidden
@@ -153,6 +227,10 @@ fun TvNowPlayingScreen(
     var controlsVisible by remember { mutableStateOf(true) }
     var upNextOpen by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<PlayerMenu?>(null) }
+    var choosingOutput by remember { mutableStateOf(false) }
+    val outputs by LanConnect.peers.collectAsState()
+    val speaker by LanConnect.speakerPeer.collectAsState()
+    val connectOn by LanConnect.enabled.collectAsState()
     var lastInput by remember { mutableLongStateOf(0L) }
     var flash by remember { mutableStateOf<TvFlash?>(null) }
     var flashTick by remember { mutableIntStateOf(0) }
@@ -202,7 +280,9 @@ fun TvNowPlayingScreen(
     // The screen stays on for as long as the music plays, and hours of one still
     // picture mark an OLED. So the stage never rests in one place, and dims once
     // the remote has been left alone for a while.
-    val burnInProtection by TvSettings.tvBurnInProtection.collectAsState()
+    val burnInSetting by TvSettings.tvBurnInProtection.collectAsState()
+    // A moving picture looks after itself.
+    val burnInProtection = burnInSetting && !videoShown
     var restStep by remember { mutableIntStateOf(0) }
     var resting by remember { mutableStateOf(false) }
     LaunchedEffect(isPlaying, burnInProtection) {
@@ -229,8 +309,9 @@ fun TvNowPlayingScreen(
 
     // The transport steps away after a few idle seconds — never while Up Next
     // or a sheet is open, a scrub is pending, or the music is paused.
-    LaunchedEffect(controlsVisible, lastInput, upNextOpen, sheet, isPlaying, scrubTarget) {
-        if (controlsVisible && !upNextOpen && sheet == null && isPlaying && scrubTarget == null) {
+    // The controls stay for as long as they have a spinner to show.
+    LaunchedEffect(controlsVisible, lastInput, upNextOpen, sheet, choosingOutput, isPlaying, scrubTarget, videoPending) {
+        if (controlsVisible && !videoPending && !upNextOpen && sheet == null && !choosingOutput && isPlaying && scrubTarget == null) {
             delay(ControlsTimeoutMs)
             hideControls()
         }
@@ -250,7 +331,7 @@ fun TvNowPlayingScreen(
         }
     }
 
-    BackHandler(enabled = sheet == null) {
+    BackHandler(enabled = sheet == null && !choosingOutput) {
         when {
             upNextOpen -> upNextOpen = false
             controlsVisible -> hideControls()
@@ -283,7 +364,8 @@ fun TvNowPlayingScreen(
                 }
             },
     ) {
-        TvPlayerBackground(artworkUrl = song.thumbnailUrl, style = playerStyle)
+        // Neither the backdrop nor the stage is drawn where nobody can see them.
+        if (!stageCovered) TvPlayerBackground(artworkUrl = song.thumbnailUrl, style = playerStyle)
 
         // The stage: takes the remote while the transport is down. Select or a
         // vertical press brings the transport up; left and right change track.
@@ -306,7 +388,7 @@ fun TvNowPlayingScreen(
         )
 
         val dim by animateFloatAsState(if (upNextOpen) 0.12f else 1f, tween(280), label = "stageDim")
-        TvNowPlayingStage(
+        if (!stageCovered) TvNowPlayingStage(
             song = song,
             isPlaying = isPlaying,
             position = position,
@@ -322,6 +404,19 @@ fun TvNowPlayingScreen(
             },
         )
 
+        Box(modifier = Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = videoCover.value) })
+        if (hasPicture && showVideos) {
+            AndroidMusicVideo(
+                videoId = song.videoId,
+                fit = true,
+                onRenderedChanged = { videoShown = it },
+                modifier = Modifier.fillMaxSize().drawWithContent {
+                    drawContent()
+                    drawRect(Color.Black, alpha = 1f - dim)
+                },
+            )
+        }
+
         AnimatedVisibility(
             visible = controlsVisible,
             enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 6 },
@@ -331,13 +426,15 @@ fun TvNowPlayingScreen(
             TvTransport(
                 song = song,
                 isPlaying = isPlaying,
-                isLoading = playerState.isLoading,
+                isLoading = playerState.isLoading || videoPending,
                 position = position,
                 durationMs = durationMs,
                 scrubTarget = scrubTarget,
                 isLiked = isLiked,
                 lyricsAvailable = hasLyrics,
-                lyricsOn = showLyrics,
+                lyricsOn = showLyrics && !videoShown,
+                videoOn = videoShown || videoLoading,
+                playingOn = outputs.firstOrNull { it.id == speaker },
                 upNextOpen = upNextOpen,
                 scrubberFocus = scrubberFocus,
                 hasNext = playerState.hasNext,
@@ -350,7 +447,13 @@ fun TvNowPlayingScreen(
                 },
                 onOpenUpNext = { upNextOpen = true },
                 onToggleLike = if (signedIn) ({ viewModel.toggleLike(song.videoId) }) else null,
-                onToggleLyrics = { lyricsHidden = !lyricsHidden },
+                onToggleLyrics = {
+                    // Over a video, Lyrics means "show me the lyrics instead".
+                    lyricsHidden = !videoShown && !lyricsHidden
+                    if (videoShown) TvSettings.setTvShowVideos(false)
+                },
+                onToggleVideo = toggleVideo.takeIf { song.localUri == null && isPortable(song.videoId) },
+                onChooseOutput = { choosingOutput = true }.takeIf { connectOn },
                 onToggleUpNext = { upNextOpen = !upNextOpen },
                 onMore = { sheet = PlayerMenu(song) },
                 upNext = {
@@ -393,6 +496,8 @@ fun TvNowPlayingScreen(
             modifier = Modifier.align(Alignment.Center),
         )
     }
+
+    if (choosingOutput) TvOutputDialog(onDismiss = { choosingOutput = false })
 
     sheet?.let { menu ->
         TvSongMenu(

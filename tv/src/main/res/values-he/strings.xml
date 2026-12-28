@@ -27,7 +27,13 @@
     <string name="tv_interface_size_blurb">מגדיל או מקטין הכול. בחרו כדי לעבור בין הגדלים.</string>
     <string name="tv_refresh_rate_blurb">באיזו תדירות המסך מתרענן בזמן הגלישה.</string>
     <string name="tv_reduce_motion_blurb">מרגיע את הרקע הנע ואנימציות עיטוריות אחרות.</string>
-    <string name="tv_connect_blurb">מחשבים משויכים יכולים להשמיע מוזיקה בטלוויזיה הזו ולשלוט בה.</string>
+    <string name="tv_devices">טלפונים ומחשבים</string>
+    <string name="tv_connect_visible">גלוי לטלפונים ולמחשבים</string>
+    <string name="tv_connect_blurb">טלפונים ומחשבים משויכים יכולים להשמיע מוזיקה בטלוויזיה הזו ולשלוט בה.</string>
+    <string name="tv_connect_phone_how">כדי להוסיף טלפון, פותחים בו את הגרסה העדכנית של BitChord, באותה רשת Wi-Fi כמו הטלוויזיה הזו. הוא יופיע כאן.</string>
+    <string name="tv_this_tv">הטלוויזיה הזו</string>
+    <string name="tv_volume">עוצמת קול</string>
+    <string name="tv_recommended">מומלץ</string>
     <string name="tv_scrobble_blurb">שמרו תיעוד של מה ששמעתם ב-Last.fm או ב-ListenBrainz.</string>
     <string name="tv_update_value">%1$s זמינה</string>
     <string name="tv_update_blurb">הורידו והתקינו את הגרסה החדשה של BitChord לטלוויזיה.</string>

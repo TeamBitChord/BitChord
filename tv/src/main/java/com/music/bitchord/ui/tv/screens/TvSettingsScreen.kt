@@ -64,6 +64,7 @@ import com.music.bitchord.ui.tv.personalization.AppThemeOption
 import com.music.bitchord.ui.tv.theme.TvDimensions
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource as sharedString
 
 // Discord Rich Presence is hidden on TV for now; TvDiscordDialog is kept for when it returns.
@@ -312,7 +313,7 @@ fun TvSettingsScreen(
             item {
                 TvListRow(
                     title = stringResource(R.string.tv_interface_size),
-                    value = "${(uiScale * 100).toInt()}%",
+                    value = "${(uiScale * 100).roundToInt()}%" + if (uiScale == 1f) " · " + stringResource(R.string.tv_recommended) else "",
                     onFocused = { blurb = R.string.tv_interface_size_blurb },
                     onClick = {
                         val steps = listOf(0.8f, 0.9f, 1f, 1.1f, 1.2f, 1.3f)
@@ -387,7 +388,7 @@ fun TvSettingsScreen(
             }
             item {
                 TvListRow(
-                    title = stringResource(R.string.connect_to_pc),
+                    title = stringResource(R.string.tv_devices),
                     value = tvOnOff(connectEnabled),
                     onFocused = { blurb = R.string.tv_connect_blurb },
                     onClick = { sheet = SettingsSheet.Connect },

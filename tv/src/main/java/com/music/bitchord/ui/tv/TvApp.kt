@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,6 +44,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,6 +83,7 @@ import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.PlayerState
 import com.music.bitchord.ui.MainViewModel
+import com.music.bitchord.ui.player.MusicVideoEngine
 import com.music.bitchord.ui.tv.components.LocalTvChrome
 import com.music.bitchord.ui.tv.components.TvArtwork
 import com.music.bitchord.ui.tv.components.TvChrome
@@ -217,6 +220,12 @@ fun TvApp(
     LaunchedEffect(firstShelf, isCurrentProfileLocked) {
         if (isCurrentProfileLocked) TvHomeRow.publish(context, null)
         else if (firstShelf != null) TvHomeRow.publish(context, firstShelf)
+    }
+
+    // The picture of a music video follows the player's clock.
+    DisposableEffect(mediaController) {
+        MusicVideoEngine.attach(mediaController)
+        onDispose { MusicVideoEngine.attach(null) }
     }
 
     // An album or artist chosen in the player's menu, for the pages underneath to open.
@@ -491,6 +500,9 @@ private fun TvMainShell(
             viewModel.searchFor(query)
         },
     )
+    // Music sent here from a phone or computer comes up on the screen, as a cast does.
+    val showArrival by rememberUpdatedState { if (linksReady && !covered) openNowPlaying() }
+    LaunchedEffect(Unit) { LanConnect.arrivals.collect { showArrival() } }
     var wasCovered by remember { mutableStateOf(false) }
     LaunchedEffect(covered) {
         if (covered) {

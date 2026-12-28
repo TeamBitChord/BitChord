@@ -27,7 +27,13 @@
     <string name="tv_interface_size_blurb">Powiększa lub zmniejsza wszystko. Wybierz, aby przełączać rozmiary.</string>
     <string name="tv_refresh_rate_blurb">Jak często ekran odświeża się podczas przeglądania.</string>
     <string name="tv_reduce_motion_blurb">Uspokaja ruchome tło i inne ozdobne animacje.</string>
-    <string name="tv_connect_blurb">Sparowane komputery mogą odtwarzać muzykę na tym telewizorze i nim sterować.</string>
+    <string name="tv_devices">Telefony i komputery</string>
+    <string name="tv_connect_visible">Widoczny dla telefonów i komputerów</string>
+    <string name="tv_connect_blurb">Sparowane telefony i komputery mogą odtwarzać muzykę na tym telewizorze i nim sterować.</string>
+    <string name="tv_connect_phone_how">Aby dodać telefon, otwórz na nim najnowszą wersję BitChord w tej samej sieci Wi-Fi co ten telewizor. Pojawi się tutaj.</string>
+    <string name="tv_this_tv">Ten telewizor</string>
+    <string name="tv_volume">Głośność</string>
+    <string name="tv_recommended">Zalecane</string>
     <string name="tv_scrobble_blurb">Zapisuj, czego słuchasz, w Last.fm lub ListenBrainz.</string>
     <string name="tv_update_value">Dostępna: %1$s</string>
     <string name="tv_update_blurb">Pobierz i zainstaluj nową wersję BitChord na telewizor.</string>

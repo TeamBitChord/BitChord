@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.media3.common.Player
 import com.music.bitchord.R
+import com.music.bitchord.connect.LanConnect
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasRepository
@@ -97,8 +98,10 @@ import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.audio_output
 import com.music.bitchord.sharedui.resources.autoplay
 import com.music.bitchord.sharedui.resources.autoplay_empty_description
 import com.music.bitchord.sharedui.resources.hi_res_lossless
@@ -114,9 +117,11 @@ import com.music.bitchord.sharedui.resources.repeat_one
 import com.music.bitchord.sharedui.resources.up_next
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.data.settings.TvPlayerStyle
+import com.music.bitchord.ui.icons.SfIcons
 import com.music.bitchord.ui.player.ArtworkMeshBackdrop
 import com.music.bitchord.ui.player.CanvasArtworkPlayer
 import com.music.bitchord.ui.player.SyncedLyricsPanel
+import com.music.bitchord.ui.player.connectIcon
 import com.music.bitchord.ui.player.rememberArtworkMesh
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
 import com.music.bitchord.ui.tv.components.TvArtwork
@@ -342,6 +347,13 @@ private val TransportScrim = Brush.verticalGradient(
     1f to Color.Black.copy(alpha = 0.66f),
 )
 
+/** Over a video, which nothing has darkened: white type has to read on a white wall. */
+private val VideoTransportScrim = Brush.verticalGradient(
+    0f to Color.Transparent,
+    0.35f to Color.Black.copy(alpha = 0.62f),
+    1f to Color.Black.copy(alpha = 0.86f),
+)
+
 /**
  * The transport: what's playing and its quality on the left, the song's buttons
  * on the right, the scrubber under both. Up Next opens beneath the scrubber and
@@ -358,6 +370,9 @@ internal fun TvTransport(
     isLiked: Boolean,
     lyricsAvailable: Boolean,
     lyricsOn: Boolean,
+    videoOn: Boolean,
+    /** The phone or computer the music is on; null while it plays here. */
+    playingOn: LanConnect.Peer?,
     upNextOpen: Boolean,
     scrubberFocus: FocusRequester,
     hasNext: Boolean,
@@ -370,6 +385,10 @@ internal fun TvTransport(
     /** Null for a guest, who has no Liked Music. */
     onToggleLike: (() -> Unit)?,
     onToggleLyrics: () -> Unit,
+    /** Null for what can have no music video. */
+    onToggleVideo: (() -> Unit)?,
+    /** Null while this TV keeps itself to itself. */
+    onChooseOutput: (() -> Unit)?,
     onToggleUpNext: () -> Unit,
     onMore: () -> Unit,
     upNext: @Composable () -> Unit,
@@ -379,7 +398,7 @@ internal fun TvTransport(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .drawBehind { drawRect(TransportScrim) }
+            .drawBehind { drawRect(if (videoOn) VideoTransportScrim else TransportScrim) }
             .padding(top = 77.dp, bottom = 24.dp),
     ) {
         Row(modifier = Modifier.padding(horizontal = PlayerMargin), verticalAlignment = Alignment.Bottom) {
@@ -399,6 +418,16 @@ internal fun TvTransport(
                     overflow = TextOverflow.Ellipsis,
                 )
                 TvQualityLine(showStats = showStats, modifier = Modifier.padding(top = 6.dp))
+                if (playingOn != null) {
+                    Text(
+                        text = stringResource(R.string.connect_playing_on, playingOn.name),
+                        style = TvType.Caption,
+                        color = TvGlass.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
                 val party by ListenTogether.state.collectAsState()
                 party.code?.let { code ->
                     Text(
@@ -439,15 +468,19 @@ internal fun TvTransport(
                     onClick = onNext,
                 )
             }
+            // Six buttons at the largest interface sizes only fit a little closer and smaller.
+            val interfaceSize by TvSettings.tvUiScale.collectAsState()
+            val (buttonSize, buttonGap) = if (interfaceSize > 1.15f) 31.dp to 5.dp else 37.dp to 11.dp
             // As wide as the title's side, so play sits in the middle of the screen.
             Row(
                 modifier = Modifier.weight(1f).height(48.dp),
-                horizontalArrangement = Arrangement.spacedBy(11.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(buttonGap, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onToggleLike != null) TvTransportButton(
                     icon = if (isLiked) BitChordIcons.StarFilled else BitChordIcons.Star,
                     contentDescription = if (isLiked) stringResource(R.string.remove_from_liked) else stringResource(R.string.like),
+                    size = buttonSize,
                     onClick = onToggleLike,
                 )
                 TvTransportButton(
@@ -455,17 +488,34 @@ internal fun TvTransport(
                     contentDescription = sharedString(Res.string.open_lyrics),
                     active = lyricsOn,
                     enabled = lyricsAvailable,
+                    size = buttonSize,
                     onClick = onToggleLyrics,
+                )
+                if (onToggleVideo != null) TvTransportButton(
+                    icon = SfIcons.Video,
+                    contentDescription = stringResource(R.string.lyrics_share_video),
+                    active = videoOn,
+                    size = buttonSize,
+                    onClick = onToggleVideo,
+                )
+                if (onChooseOutput != null) TvTransportButton(
+                    icon = if (playingOn != null) connectIcon(playingOn.form) else BitChordIcons.AirPlay,
+                    contentDescription = sharedString(Res.string.audio_output),
+                    active = playingOn != null,
+                    size = buttonSize,
+                    onClick = onChooseOutput,
                 )
                 TvTransportButton(
                     icon = BitChordIcons.Queue,
                     contentDescription = sharedString(Res.string.up_next),
                     active = upNextOpen,
+                    size = buttonSize,
                     onClick = onToggleUpNext,
                 )
                 TvTransportButton(
                     icon = Icons.Rounded.MoreHoriz,
                     contentDescription = stringResource(R.string.more),
+                    size = buttonSize,
                     onClick = onMore,
                 )
             }

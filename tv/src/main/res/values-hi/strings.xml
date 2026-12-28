@@ -27,7 +27,13 @@
     <string name="tv_interface_size_blurb">सब कुछ बड़ा या छोटा करता है। आकार बदलने के लिए चुनें।</string>
     <string name="tv_refresh_rate_blurb">ब्राउज़ करते समय स्क्रीन कितनी बार रीफ़्रेश होती है।</string>
     <string name="tv_reduce_motion_blurb">चलते बैकग्राउंड और दूसरे सजावटी ऐनिमेशन को शांत करता है।</string>
-    <string name="tv_connect_blurb">पेयर किए गए कंप्यूटर इस टीवी पर संगीत चला सकते हैं और इसे कंट्रोल कर सकते हैं।</string>
+    <string name="tv_devices">फ़ोन और कंप्यूटर</string>
+    <string name="tv_connect_visible">फ़ोन और कंप्यूटर को दिखाई दे</string>
+    <string name="tv_connect_blurb">पेयर किए गए फ़ोन और कंप्यूटर इस टीवी पर संगीत चला सकते हैं और इसे कंट्रोल कर सकते हैं।</string>
+    <string name="tv_connect_phone_how">फ़ोन जोड़ने के लिए, इस टीवी वाले Wi-Fi पर उसमें नया BitChord खोलें। वह यहाँ दिखाई देगा।</string>
+    <string name="tv_this_tv">यह टीवी</string>
+    <string name="tv_volume">वॉल्यूम</string>
+    <string name="tv_recommended">सुझाया गया</string>
     <string name="tv_scrobble_blurb">Last.fm या ListenBrainz पर अपने सुने गए गानों का रिकॉर्ड रखें।</string>
     <string name="tv_update_value">%1$s उपलब्ध है</string>
     <string name="tv_update_blurb">टीवी के लिए BitChord का नया वर्शन डाउनलोड और इंस्टॉल करें।</string>

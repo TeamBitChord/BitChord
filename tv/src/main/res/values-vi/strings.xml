@@ -27,7 +27,13 @@
     <string name="tv_interface_size_blurb">Phóng to hoặc thu nhỏ mọi thứ. Chọn để chuyển qua các cỡ.</string>
     <string name="tv_refresh_rate_blurb">Tần suất màn hình vẽ lại khi bạn duyệt.</string>
     <string name="tv_reduce_motion_blurb">Làm dịu nền chuyển động và các hiệu ứng trang trí khác.</string>
-    <string name="tv_connect_blurb">Máy tính đã ghép đôi có thể phát nhạc trên TV này và điều khiển TV.</string>
+    <string name="tv_devices">Điện thoại và máy tính</string>
+    <string name="tv_connect_visible">Hiển thị với điện thoại và máy tính</string>
+    <string name="tv_connect_blurb">Điện thoại và máy tính đã ghép đôi có thể phát nhạc trên TV này và điều khiển TV.</string>
+    <string name="tv_connect_phone_how">Để thêm điện thoại, hãy mở BitChord phiên bản mới nhất trên điện thoại, dùng cùng mạng Wi-Fi với TV này. Điện thoại sẽ hiện ở đây.</string>
+    <string name="tv_this_tv">TV này</string>
+    <string name="tv_volume">Âm lượng</string>
+    <string name="tv_recommended">Đề xuất</string>
     <string name="tv_scrobble_blurb">Lưu lại những gì bạn phát trên Last.fm hoặc ListenBrainz.</string>
     <string name="tv_update_value">Đã có %1$s</string>
     <string name="tv_update_blurb">Tải và cài đặt phiên bản BitChord mới cho TV.</string>

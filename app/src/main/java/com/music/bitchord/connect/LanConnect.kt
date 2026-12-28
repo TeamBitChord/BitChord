@@ -47,6 +47,7 @@ import io.ktor.server.websocket.pingPeriod
 import io.ktor.server.websocket.timeout
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.CloseReason
+import io.ktor.websocket.DefaultWebSocketSession
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readBytes
@@ -61,8 +62,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.guava.await
@@ -151,6 +155,10 @@ object LanConnect {
     private val _speakerVolume = MutableStateFlow<Float?>(null)
     /** That desktop's volume, 0..1, while it is the speaker. */
     val speakerVolume: StateFlow<Float?> = _speakerVolume.asStateFlow()
+
+    private val _arrivals = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Another device has just sent its music here. */
+    val arrivals: SharedFlow<Unit> = _arrivals.asSharedFlow()
 
     private lateinit var app: Context
     private var store: ConnectStore? = null
@@ -274,6 +282,8 @@ object LanConnect {
     }
 
     private fun followPeer(id: String) {
+        // A TV is the speaker of its room: a song picked on it plays on it, until its owner says otherwise.
+        if (isTv()) return
         val peer = _peers.value.firstOrNull { it.id == id } ?: return
         val state = peer.state?.takeIf { it.active && it.playing } ?: return
         if (speaker?.active == true) return
@@ -662,9 +672,35 @@ object LanConnect {
         }
     }
 
+    // ---- Calling a phone, which only a TV does -----------------------------------------
+    //
+    // A phone listens and so does a TV, so between those two the TV is the one
+    // that calls. To the phone it is one more device it can play on and control.
+
+    /** Pairs with the phone on [ws]; false unless its owner accepted. [onCode] gets the code to show. */
+    internal suspend fun pairWithPhone(ws: DefaultWebSocketSession, onCode: (String) -> Unit): Boolean {
+        val s = store ?: return false
+        s.remember(PhonePairing.ask(ws, s.deviceId, _name.value, onCode) ?: return false)
+        _paired.value = s.paired()
+        return true
+    }
+
+    /** Runs the connection to a phone already paired, until it ends. */
+    internal suspend fun linkPhone(ws: DefaultWebSocketSession) {
+        val s = store ?: return
+        val nonce = ConnectCrypto.nonce()
+        ws.sendText(PhonePairing.hello(s.deviceId, _name.value, nonce))
+        val hello = (ws.incoming.receive() as? Frame.Text)?.let { decode(it.readText()) } as? Hello ?: return
+        val key = s.keyOf(hello.id) ?: return
+        val (c2s, s2c) = ConnectCrypto.sessionKeys(key, nonce, Base64.decode(hello.nonce, Base64.NO_WRAP))
+        val session = Session(hello, ws, ConnectCrypto.Channel(sendKey = c2s, receiveKey = s2c))
+        session.send(Ready(_name.value))
+        session.run(ready = false)
+    }
+
     private class Session(
         val hello: Hello,
-        val ws: DefaultWebSocketServerSession,
+        val ws: DefaultWebSocketSession,
         private val channel: ConnectCrypto.Channel,
     ) {
         val id: String get() = hello.id
@@ -760,10 +796,13 @@ object LanConnect {
                 speaker?.takeIf { it.peerId == from }?.onQueue(message)
             }
             is Load -> receiveLoad(from, message)
-            is Control -> receiveControl(message)
+            // A device that was following this one lets go with a pause and a
+            // Release when it is handed the music: obeyed, they would come back
+            // to it as the pause of the song it was just given.
+            is Control -> if (message.action != "pause" || !playsOn(from)) receiveControl(message)
             is Release -> {
                 // The desktop took the music back from this phone.
-                if (speaker?.peerId != from || speaker?.active != true) withController { it.pause() }
+                if (!playsOn(from)) withController { it.pause() }
             }
             is DeviceInfo -> {
                 store?.rename(from, message.name)
@@ -783,6 +822,8 @@ object LanConnect {
         }
     }
 
+    private fun playsOn(peer: String) = speaker?.active == true && speaker?.peerId == peer
+
     /** A desktop handing its music to this phone. */
     private fun receiveLoad(from: String, load: Load) {
         if (speaker?.active == true) speaker?.stop(resumeHere = false)
@@ -797,6 +838,7 @@ object LanConnect {
                 c.playSongs(songs, load.index.coerceIn(songs.indices))
                 c.seekTo(c.currentMediaItemIndex, load.positionMs.coerceAtLeast(0L))
                 if (!load.playing) c.pause()
+                _arrivals.tryEmit(Unit)
                 publishNow()
                 if (name != null) toast(app.getString(R.string.connect_now_playing_here, name))
             }
@@ -1040,7 +1082,7 @@ object LanConnect {
             .onFailure { Log.d(TAG, "unreadable frame: ${it.message}") }
             .getOrNull()
 
-    private suspend fun DefaultWebSocketServerSession.sendText(message: ConnectMessage) {
+    private suspend fun DefaultWebSocketSession.sendText(message: ConnectMessage) {
         send(Frame.Text(ConnectProtocol.json.encodeToString(ConnectMessage.serializer(), message)))
     }
 

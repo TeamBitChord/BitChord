@@ -20,8 +20,8 @@ import kotlinx.serialization.json.Json
  *    The listener's user accepts, and the listener's sealed [Ready] is what
  *    tells the dialler to keep the key. Declining is an [ConnectError] then a close.
  *
- * A TV dials a phone too, only to be signed in: after the hellos it sends a
- * [SignInRequest] instead, and [SignInHandoff] is the rest.
+ * A TV dials phones, as a desktop does: [PhonePairing]. To be signed in by one it
+ * sends a [SignInRequest] after the hellos instead, and [SignInHandoff] is the rest.
  *
  * ## Session (binary frames, sealed by [ConnectCrypto.Channel])
  * Whichever device is *playing* publishes [State] and [Queue] as they change.

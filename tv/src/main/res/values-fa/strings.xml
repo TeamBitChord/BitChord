@@ -27,7 +27,13 @@
     <string name="tv_interface_size_blurb">همه‌چیز را بزرگ‌تر یا کوچک‌تر می‌کند. برای تغییر اندازه انتخاب کنید.</string>
     <string name="tv_refresh_rate_blurb">تعداد دفعات بازترسیم صفحه هنگام مرور.</string>
     <string name="tv_reduce_motion_blurb">پس‌زمینهٔ متحرک و دیگر پویانمایی‌های تزئینی را آرام می‌کند.</string>
-    <string name="tv_connect_blurb">رایانه‌های جفت‌شده می‌توانند در این تلویزیون موسیقی پخش کنند و آن را کنترل کنند.</string>
+    <string name="tv_devices">تلفن‌ها و رایانه‌ها</string>
+    <string name="tv_connect_visible">قابل مشاهده برای تلفن‌ها و رایانه‌ها</string>
+    <string name="tv_connect_blurb">تلفن‌ها و رایانه‌های جفت‌شده می‌توانند در این تلویزیون موسیقی پخش کنند و آن را کنترل کنند.</string>
+    <string name="tv_connect_phone_how">برای افزودن تلفن، جدیدترین BitChord را در آن و روی همان Wi-Fi این تلویزیون باز کنید. تلفن اینجا نشان داده می‌شود.</string>
+    <string name="tv_this_tv">این تلویزیون</string>
+    <string name="tv_volume">میزان صدا</string>
+    <string name="tv_recommended">پیشنهادی</string>
     <string name="tv_scrobble_blurb">آنچه پخش می‌کنید در Last.fm یا ListenBrainz ثبت می‌شود.</string>
     <string name="tv_update_value">%1$s در دسترس است</string>
     <string name="tv_update_blurb">نسخهٔ جدید BitChord برای تلویزیون را بارگیری و نصب کنید.</string>

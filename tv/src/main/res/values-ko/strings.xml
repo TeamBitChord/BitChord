@@ -27,7 +27,13 @@
     <string name="tv_interface_size_blurb">모든 항목을 크거나 작게 만듭니다. 선택하면 크기가 바뀝니다.</string>
     <string name="tv_refresh_rate_blurb">탐색하는 동안 화면을 새로 그리는 빈도입니다.</string>
     <string name="tv_reduce_motion_blurb">움직이는 배경과 기타 장식 애니메이션을 줄입니다.</string>
-    <string name="tv_connect_blurb">페어링한 컴퓨터에서 이 TV로 음악을 재생하고 제어할 수 있습니다.</string>
+    <string name="tv_devices">휴대전화 및 컴퓨터</string>
+    <string name="tv_connect_visible">휴대전화 및 컴퓨터에 표시</string>
+    <string name="tv_connect_blurb">페어링한 휴대전화와 컴퓨터에서 이 TV로 음악을 재생하고 제어할 수 있습니다.</string>
+    <string name="tv_connect_phone_how">휴대전화를 추가하려면 이 TV와 같은 Wi-Fi에서 최신 BitChord를 여세요. 여기에 표시됩니다.</string>
+    <string name="tv_this_tv">이 TV</string>
+    <string name="tv_volume">음량</string>
+    <string name="tv_recommended">권장</string>
     <string name="tv_scrobble_blurb">재생한 음악을 Last.fm 또는 ListenBrainz에 기록하세요.</string>
     <string name="tv_update_value">%1$s 사용 가능</string>
     <string name="tv_update_blurb">TV용 BitChord의 새 버전을 다운로드하여 설치하세요.</string>

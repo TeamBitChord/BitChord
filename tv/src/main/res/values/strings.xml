@@ -34,7 +34,13 @@
     <string name="tv_interface_size_blurb">Makes everything larger or smaller. Select to step through sizes.</string>
     <string name="tv_refresh_rate_blurb">How often the screen redraws while you browse.</string>
     <string name="tv_reduce_motion_blurb">Calms the moving background and other decorative animation.</string>
-    <string name="tv_connect_blurb">Computers you pair can play music on this TV and control it.</string>
+    <string name="tv_devices">Phones and computers</string>
+    <string name="tv_connect_visible">Visible to phones and computers</string>
+    <string name="tv_connect_blurb">Paired phones and computers can play music on this TV and control it.</string>
+    <string name="tv_connect_phone_how">To add a phone, open the latest BitChord on it, on the same Wi-Fi as this TV. It shows up here.</string>
+    <string name="tv_this_tv">This TV</string>
+    <string name="tv_volume">Volume</string>
+    <string name="tv_recommended">Recommended</string>
     <string name="tv_scrobble_blurb">Keep a record of what you play on Last.fm or ListenBrainz.</string>
     <string name="tv_update_value">%1$s available</string>
     <string name="tv_update_blurb">Download and install the new version of BitChord for TV.</string>

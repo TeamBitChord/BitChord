@@ -27,7 +27,13 @@
     <string name="tv_interface_size_blurb">全体を拡大または縮小します。選択するとサイズが切り替わります。</string>
     <string name="tv_refresh_rate_blurb">操作中に画面が更新される頻度です。</string>
     <string name="tv_reduce_motion_blurb">動く背景などの装飾アニメーションを抑えます。</string>
-    <string name="tv_connect_blurb">ペア設定したパソコンから、このテレビで音楽を再生し、操作できます。</string>
+    <string name="tv_devices">スマートフォンとパソコン</string>
+    <string name="tv_connect_visible">スマートフォンとパソコンに表示</string>
+    <string name="tv_connect_blurb">ペア設定したスマートフォンやパソコンから、このテレビで音楽を再生し、操作できます。</string>
+    <string name="tv_connect_phone_how">スマートフォンを追加するには、このテレビと同じWi-Fiに接続して最新のBitChordを開いてください。ここに表示されます。</string>
+    <string name="tv_this_tv">このテレビ</string>
+    <string name="tv_volume">音量</string>
+    <string name="tv_recommended">おすすめ</string>
     <string name="tv_scrobble_blurb">再生した曲をLast.fmまたはListenBrainzに記録します。</string>
     <string name="tv_update_value">%1$sを利用できます</string>
     <string name="tv_update_blurb">テレビ版BitChordの新しいバージョンをダウンロードしてインストールします。</string>

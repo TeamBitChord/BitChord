@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -390,6 +391,23 @@ fun TvEmptyState(
 // Alerts
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** A full-screen window that keeps the Interface Size: on its own, one starts over at the system's density. */
+@Composable
+internal fun TvDialogWindow(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        CompositionLocalProvider(LocalDensity provides density, content = content)
+    }
+}
+
 /**
  * The tvOS alert: the app dims away and the alert's content floats centred
  * over it — title, an optional message, then its controls. No card, no border.
@@ -412,15 +430,7 @@ fun TvDialog(
         label = "tvDialogIn",
     )
 
-    Dialog(
-        onDismissRequest = onDismissRequest,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
+    TvDialogWindow(onDismissRequest) {
         Box(
             modifier = Modifier
                 .fillMaxSize()

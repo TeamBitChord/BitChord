@@ -27,7 +27,13 @@
     <string name="tv_interface_size_blurb">Her şeyi büyütür veya küçültür. Boyutlar arasında geçmek için seçin.</string>
     <string name="tv_refresh_rate_blurb">Gezinirken ekranın ne sıklıkta yenilendiği.</string>
     <string name="tv_reduce_motion_blurb">Hareketli arka planı ve diğer süsleme animasyonlarını sakinleştirir.</string>
-    <string name="tv_connect_blurb">Eşleştirdiğiniz bilgisayarlar bu TV\'de müzik çalabilir ve onu denetleyebilir.</string>
+    <string name="tv_devices">Telefonlar ve bilgisayarlar</string>
+    <string name="tv_connect_visible">Telefonlara ve bilgisayarlara görünür</string>
+    <string name="tv_connect_blurb">Eşleştirdiğiniz telefonlar ve bilgisayarlar bu TV\'de müzik çalabilir ve onu denetleyebilir.</string>
+    <string name="tv_connect_phone_how">Telefon eklemek için telefonda, bu TV ile aynı Wi-Fi ağında BitChord\'un en son sürümünü açın. Telefon burada görünür.</string>
+    <string name="tv_this_tv">Bu TV</string>
+    <string name="tv_volume">Ses düzeyi</string>
+    <string name="tv_recommended">Önerilen</string>
     <string name="tv_scrobble_blurb">Çaldıklarınızın kaydını Last.fm veya ListenBrainz\'de tutun.</string>
     <string name="tv_update_value">%1$s kullanılabilir</string>
     <string name="tv_update_blurb">TV için BitChord\'un yeni sürümünü indirip yükleyin.</string>

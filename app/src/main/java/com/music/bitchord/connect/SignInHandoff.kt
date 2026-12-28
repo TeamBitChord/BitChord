@@ -44,7 +44,7 @@ data class SignInAccount(
 internal object SignInHandoff {
     private const val STEP_MS = 10_000L
     /** Longer than the phone leaves its question up. */
-    private const val APPROVAL_MS = 100_000L
+    internal const val APPROVAL_MS = 100_000L
 
     /** The phone's half. [approve] shows the code and answers with the account, or null when declined. */
     suspend fun answer(
@@ -98,7 +98,7 @@ internal object SignInHandoff {
         return message as? T ?: end(message as? ConnectError ?: ConnectError("failed"))
     }
 
-    private suspend fun WebSocketSession.frame(timeoutMs: Long): Frame? =
+    internal suspend fun WebSocketSession.frame(timeoutMs: Long): Frame? =
         withTimeoutOrNull(timeoutMs) {
             try {
                 incoming.receive()
@@ -107,24 +107,24 @@ internal object SignInHandoff {
             }
         }
 
-    private suspend fun WebSocketSession.hear(): ConnectMessage? = (frame(STEP_MS) as? Frame.Text)?.let { decode(it.readText()) }
+    internal suspend fun WebSocketSession.hear(): ConnectMessage? = (frame(STEP_MS) as? Frame.Text)?.let { decode(it.readText()) }
 
-    private suspend fun WebSocketSession.say(message: ConnectMessage) = send(Frame.Text(encode(message)))
+    internal suspend fun WebSocketSession.say(message: ConnectMessage) = send(Frame.Text(encode(message)))
 
     private fun encode(message: ConnectMessage) =
         ConnectProtocol.json.encodeToString(ConnectMessage.serializer(), message)
 
-    private fun decode(text: String): ConnectMessage? =
+    internal fun decode(text: String): ConnectMessage? =
         runCatching { ConnectProtocol.json.decodeFromString(ConnectMessage.serializer(), text) }.getOrNull()
 
-    private fun KeyPair.encoded() = ConnectCrypto.encodePublic(public as ECPublicKey)
+    internal fun KeyPair.encoded() = ConnectCrypto.encodePublic(public as ECPublicKey)
 
-    private fun KeyPair.agreeWith(raw: ByteArray) =
+    internal fun KeyPair.agreeWith(raw: ByteArray) =
         ConnectCrypto.agree(this, ConnectCrypto.decodePublic(raw, public as ECPublicKey))
 
     private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
 
-    private fun ByteArray.base64() = Base64.getEncoder().encodeToString(this)
+    internal fun ByteArray.base64() = Base64.getEncoder().encodeToString(this)
 
-    private fun String.bytes() = Base64.getDecoder().decode(this)
+    internal fun String.bytes() = Base64.getDecoder().decode(this)
 }

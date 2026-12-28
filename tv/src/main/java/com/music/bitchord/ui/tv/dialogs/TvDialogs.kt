@@ -78,8 +78,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.R
 import com.music.bitchord.auth.GoogleAccountSession
@@ -100,13 +98,13 @@ import com.music.bitchord.ui.configureTvSignInWebView
 import com.music.bitchord.ui.onSignedIn
 import com.music.bitchord.ui.tv.TvAppMark
 import com.music.bitchord.ui.tv.auth.TvPhone
-import com.music.bitchord.ui.tv.auth.findPhones
-import com.music.bitchord.ui.tv.auth.signInFrom
+import com.music.bitchord.ui.tv.auth.TvPhones
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
 import com.music.bitchord.ui.tv.components.TvArtwork
 import com.music.bitchord.ui.tv.components.TvButton
 import com.music.bitchord.ui.tv.components.TvDialog
 import com.music.bitchord.ui.tv.components.TvDialogButton
+import com.music.bitchord.ui.tv.components.TvDialogWindow
 import com.music.bitchord.ui.tv.components.TvListRow
 import com.music.bitchord.ui.tv.components.TvTextField
 import com.music.bitchord.ui.tv.components.tvClick
@@ -328,18 +326,12 @@ private fun TvProfileSwitcher(
         )
     }
 
-    Dialog(
+    TvDialogWindow(
         onDismissRequest = {
             if (!isCurrentProfileLocked) {
                 onDismiss()
             }
         },
-        properties = DialogProperties(
-            dismissOnBackPress = !isCurrentProfileLocked,
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
     ) {
         BackHandler {
             if (isCurrentProfileLocked) {
@@ -810,15 +802,7 @@ private fun TvPinDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
+    TvDialogWindow(onDismiss) {
         BackHandler { onDismiss() }
 
         Box(
@@ -1025,7 +1009,7 @@ private fun TvPinDialog(
 @Composable
 private fun TvPhoneSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSignedIn: () -> Unit) {
     val context = LocalContext.current
-    val phones by remember { findPhones(context) }.collectAsState(emptyList())
+    val phones by TvPhones.nearby.collectAsState()
     var asking by remember { mutableStateOf<TvPhone?>(null) }
     var code by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -1034,7 +1018,7 @@ private fun TvPhoneSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigned
     LaunchedEffect(asking) {
         val phone = asking ?: return@LaunchedEffect
         problem = null
-        val answer = signInFrom(phone) { code = it }
+        val answer = TvPhones.signIn(phone) { code = it }
         code = null
         if (answer is SignInAccount) {
             viewModel.onSignedIn(answer) { success ->
@@ -1124,7 +1108,7 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
         page?.requestFocus()
     }
 
-    Dialog(
+    TvDialogWindow(
         onDismissRequest = {
             when {
                 // The page may still have something to choose, such as a channel.
@@ -1136,7 +1120,6 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
                 else -> controls = true
             }
         },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         Column(
             modifier = Modifier

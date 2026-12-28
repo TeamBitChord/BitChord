@@ -27,7 +27,13 @@
     <string name="tv_interface_size_blurb">Memperbesar atau memperkecil semuanya. Pilih untuk mengganti ukuran.</string>
     <string name="tv_refresh_rate_blurb">Seberapa sering layar digambar ulang saat Anda menjelajah.</string>
     <string name="tv_reduce_motion_blurb">Menenangkan latar bergerak dan animasi dekoratif lainnya.</string>
-    <string name="tv_connect_blurb">Komputer yang disandingkan dapat memutar musik di TV ini dan mengontrolnya.</string>
+    <string name="tv_devices">Ponsel dan komputer</string>
+    <string name="tv_connect_visible">Terlihat oleh ponsel dan komputer</string>
+    <string name="tv_connect_blurb">Ponsel dan komputer yang disandingkan dapat memutar musik di TV ini dan mengontrolnya.</string>
+    <string name="tv_connect_phone_how">Untuk menambahkan ponsel, buka BitChord terbaru di ponsel itu, di Wi-Fi yang sama dengan TV ini. Ponsel akan muncul di sini.</string>
+    <string name="tv_this_tv">TV ini</string>
+    <string name="tv_volume">Volume</string>
+    <string name="tv_recommended">Disarankan</string>
     <string name="tv_scrobble_blurb">Catat yang Anda putar di Last.fm atau ListenBrainz.</string>
     <string name="tv_update_value">%1$s tersedia</string>
     <string name="tv_update_blurb">Unduh dan instal versi baru BitChord untuk TV.</string>

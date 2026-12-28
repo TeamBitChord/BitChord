@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -530,6 +531,14 @@ val LocalTvFontFamily = compositionLocalOf { TvSFProDisplay }
 // Theme wrapper — reacts directly to TvSettings.tvTheme
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * The density at which these pages fit a screen this big: they are drawn for
+ * 960 x 540 dp, which is what Android TV reports at 720p, 1080p and 4K alike.
+ * Boxes and projectors that report some other density get the same layout, not
+ * a tiny or a cramped one. How large or far away the screen is, no TV says.
+ */
+internal fun tvRecommendedDensity(widthPx: Int, heightPx: Int): Float = minOf(widthPx / 960f, heightPx / 540f)
+
 @Composable
 fun BitChordTvTheme(
     content: @Composable () -> Unit,
@@ -565,8 +574,10 @@ fun BitChordTvTheme(
 
     // Apply user DPI scale by overriding LocalDensity for the entire TV UI tree
     val baseDensity = LocalDensity.current
-    val scaledDensity = remember(baseDensity, tvUiScale) {
-        Density(density = baseDensity.density * tvUiScale, fontScale = baseDensity.fontScale * tvUiScale)
+    val screen = LocalResources.current.displayMetrics
+    val scaledDensity = remember(baseDensity, tvUiScale, screen.widthPixels, screen.heightPixels) {
+        // Not the fontScale as well: text is sized through the density already.
+        Density(density = tvRecommendedDensity(screen.widthPixels, screen.heightPixels) * tvUiScale, fontScale = baseDensity.fontScale)
     }
 
     CompositionLocalProvider(
