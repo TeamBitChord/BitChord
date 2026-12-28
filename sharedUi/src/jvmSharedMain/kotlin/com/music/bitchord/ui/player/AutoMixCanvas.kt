@@ -62,7 +62,7 @@ internal class AutoMixCanvasPair {
 
     fun beginMix(tracks: AutoMixCanvasTracks) {
         val shown = shownClip.takeIf { shownEntry == tracks.outgoing }
-        // A Spotify Canvas is the whole phone screen, not a slot either picture can
+        // A provider Canvas is the whole phone screen, not a slot either picture can
         // share. It fades back to its cover before the reveal, which then runs on stills.
         tracks.retiringClip = shown?.takeIf { it.retiresBeforeAutoMix }
         tracks.pinnedClip = shown?.takeUnless { it.retiresBeforeAutoMix }
@@ -91,7 +91,7 @@ internal class AutoMixCanvasTracks(
     private val visualSample: () -> AutoMixVisualState? = { PlayerPlatform.host.autoMixVisualState?.value },
 ) {
     var pinnedClip by mutableStateOf(pinnedClip)
-    /** An outgoing Spotify Canvas fading out to its cover; never part of the reveal. */
+    /** An outgoing provider Canvas fading out to its cover; never part of the reveal. */
     var retiringClip by mutableStateOf<CanvasArtwork?>(null)
     /** Hold the outgoing clip on its current frame: the reveal animates that paused frame. */
     var freezeOutgoing by mutableStateOf(false)
@@ -200,19 +200,19 @@ internal fun rememberAutoMixCanvasPair(
     val enabled by PlayerSettings.animatedCanvas.collectAsStateWithLifecycle()
     val metered by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
     val cellular by PlayerSettings.canvasOverCellular.collectAsStateWithLifecycle()
-    val spotifyDisabled by PlayerSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
-    val spotifyFirst by PlayerSettings.prioritizeSpotifyCanvas.collectAsStateWithLifecycle()
+    val providerDisabled by PlayerSettings.disableProviderCanvas.collectAsStateWithLifecycle()
+    val providerFirst by PlayerSettings.prioritizeProviderCanvas.collectAsStateWithLifecycle()
     val foreground = rememberIsForeground()
     val allowed = enabled && (metered != true || cellular) && foreground && isPlaying
     val currentEntry by rememberUpdatedState(entry)
     val currentQueue by rememberUpdatedState(queue)
     val pair = remember(feed) { AutoMixCanvasPair() }
     val canvasAllowed = enabled && (metered != true || cellular)
-    LaunchedEffect(canvasAllowed, spotifyDisabled, spotifyFirst, landscape, fullWindow, fullBleed) {
+    LaunchedEffect(canvasAllowed, providerDisabled, providerFirst, landscape, fullWindow, fullBleed) {
         pair.invalidatePromotion()
     }
     // Rotation and layout changes cancel the effect, but cannot prepare the same generation again.
-    LaunchedEffect(feed, allowed, spotifyDisabled, spotifyFirst, landscape, fullWindow, fullBleed, artworkGate) {
+    LaunchedEffect(feed, allowed, providerDisabled, providerFirst, landscape, fullWindow, fullBleed, artworkGate) {
         if (feed == null || !host.supportsAutoMixCanvas || !allowed || !artworkGate.enabled) return@LaunchedEffect
         var active: AutoMixCanvasTracks? = null
         var resolve: Job? = null
@@ -271,8 +271,8 @@ internal fun rememberAutoMixCanvasPair(
                             throw e
                         } catch (_: Exception) {
                             null
-                        }?.takeUnless { spotifyDisabled && it.source == CanvasSource.SPOTIFY }
-                            // An incoming Spotify Canvas reveals as its cover; the ordinary
+                        }?.takeUnless { providerDisabled && it.source == CanvasSource.PROVIDER }
+                            // An incoming provider Canvas reveals as its cover; the ordinary
                             // selected-track path brings the clip in once the mix has promoted.
                             ?.takeUnless { it.retiresBeforeAutoMix }
                             ?.nowPlayingRendition(fullWindow) ?: return@launch
@@ -331,8 +331,8 @@ internal fun sharesHeroRevealFootprint(
         ((outgoingAspect >= 1f && incomingAspect >= 1f) || outgoingAspect == incomingAspect)
 }
 
-/** Spotify's full-screen Canvas never takes part in an AutoMix reveal; see [AutoMixCanvasPair.beginMix]. */
-internal val CanvasArtwork.retiresBeforeAutoMix: Boolean get() = source == CanvasSource.SPOTIFY
+/** provider's full-screen Canvas never takes part in an AutoMix reveal; see [AutoMixCanvasPair.beginMix]. */
+internal val CanvasArtwork.retiresBeforeAutoMix: Boolean get() = source == CanvasSource.PROVIDER
 
 internal fun CanvasArtwork.nowPlayingRendition(fullWindow: Boolean): CanvasArtwork {
     val tall = portraitUrl

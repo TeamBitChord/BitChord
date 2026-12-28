@@ -132,7 +132,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.bitchord.auth.DiscordLoginScreen
-import com.music.bitchord.auth.SpotifyLoginScreen
 import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.auth.YtMusicLoginScreen
 import com.music.bitchord.data.AppUpdateChecker
@@ -154,7 +153,7 @@ import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.usesDeviceLikes
-import com.music.bitchord.data.model.isUnresolvedSpotify
+import com.music.bitchord.data.model.isUnresolvedExternal
 import com.music.bitchord.data.model.openableArtists
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.withoutVideos
@@ -182,13 +181,13 @@ import com.music.bitchord.ui.navigation.AppDestination
 import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.screens.EqualizerPresetPage
 import com.music.bitchord.ui.screens.SettingsChoicePage
-import com.music.bitchord.ui.components.SpotifyImportAlert
 import com.music.bitchord.ui.screens.WearOsScreen
 import com.music.bitchord.ui.screens.DriveBackupScreen
 import com.music.bitchord.ui.screens.DriveDevicesScreen
 import com.music.bitchord.ui.screens.DriveBackupAlerts
 import com.music.bitchord.ui.screens.DriveBackupAlertsHost
 import com.music.bitchord.ui.screens.AccountAndScrobblingScreen
+import com.music.bitchord.ui.screens.ExtensionLibraryScreen
 import com.music.bitchord.ui.screens.DiscordDialog
 import com.music.bitchord.ui.screens.DiscordDialogHost
 import com.music.bitchord.ui.screens.DiscordScreen
@@ -196,7 +195,7 @@ import com.music.bitchord.ui.screens.EqualizerScreen
 import com.music.bitchord.ui.screens.HistoryScreen
 import com.music.bitchord.ui.screens.LibraryReplayEntry
 import com.music.bitchord.ui.screens.libraryDeviceItems
-import com.music.bitchord.ui.screens.SPOTIFY_BROWSE_ID
+import com.music.bitchord.ui.screens.EXTENSION_BROWSE_PREFIX
 import com.music.bitchord.ui.screens.libraryLinks
 import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.music.bitchord.ui.screens.ListenTogetherScreen
@@ -208,9 +207,7 @@ import com.music.bitchord.ui.screens.SettingsScreen
 import com.music.bitchord.ui.screens.SourceEditorAlert
 import com.music.bitchord.ui.screens.SourcesScreen
 import com.music.bitchord.data.sources.TrackMatcher
-import com.music.bitchord.ui.screens.SpotifyCanvasAuthScreen
-import com.music.bitchord.ui.screens.SpotifyLibraryScreen
-import com.music.bitchord.data.spotify.SPOTIFY_PAGE_PREFIX
+import com.music.bitchord.extensions.EXTERNAL_PAGE_PREFIX
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.LinkRequest
 import com.music.bitchord.playback.MusicLink
@@ -383,7 +380,7 @@ import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.ui.screens.HomeScreen
 import com.music.bitchord.ui.screens.MixesScreen
 import com.music.bitchord.ui.screens.LibraryGridPage
-import com.music.bitchord.ui.screens.usesSpotifyStylePage
+import com.music.bitchord.ui.screens.usesLibraryStylePage
 import com.music.bitchord.ui.screens.LibraryScreen
 import com.music.bitchord.ui.screens.MoodGenrePlaylistsScreen
 import com.music.bitchord.ui.screens.SearchScreen
@@ -463,6 +460,7 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        com.music.bitchord.extensions.DebugExtensionSettings.consume(intent)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -570,6 +568,7 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
+        com.music.bitchord.extensions.DebugExtensionSettings.consume(intent)
     }
 }
 
@@ -704,7 +703,6 @@ private fun BitChordApp(
     // the share sheet is up for. Apart from the ordinary Replay's, because the
     // year story is drawn from a calendar year rather than the page's period.
     var yearStoryOpen by rememberSaveable { mutableStateOf(false) }
-    var showSpotifyCanvasAuth by remember { mutableStateOf(false) }
 
     // Hosted here rather than inside SourcesScreen so its frosted card has
     // something to blur: that screen is drawn inside the `hazeSource` subtree,
@@ -745,7 +743,7 @@ private fun BitChordApp(
     // their scrim has to cover the tab bar and mini player, which are drawn
     // after it.
     var showDiscordLogin by remember { mutableStateOf(false) }
-    var showSpotifyLogin by remember { mutableStateOf(false) }
+    var showExtensionLogin by remember { mutableStateOf(false) }
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
@@ -780,7 +778,7 @@ private fun BitChordApp(
      */
     val playerBackdrop = rememberSnapshotBackdrop()
     /**
-     * The player live instead, while it is a full-screen Spotify Canvas: that
+     * The player live instead, while it is a full-screen provider Canvas: that
      * keeps playing under the ⋯ menu, and a still of it would freeze under the
      * panel. Recorded only while that is the case — see the player's sheet.
      */
@@ -825,7 +823,7 @@ private fun BitChordApp(
     // file on it, and for "New playlist" on Local Music's Playlists tab.
     var offlinePlaylistTarget by remember { mutableStateOf<Song?>(null) }
     var creatingOfflinePlaylist by remember { mutableStateOf(false) }
-    var showSpotifyImportDialog by remember { mutableStateOf(false) }
+    var showExtensionImportDialog by remember { mutableStateOf(false) }
     // Which album or playlist the collection menu is open on, or null when it
     // is shut. One slot for every surface that can open it — the shelves on
     // three tabs, the search rows, the artist page's carousels, the release
@@ -1037,7 +1035,7 @@ private fun BitChordApp(
     // sort and overflow controls.
     val isReleaseDetail = detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST
     // Not keyed on the browse id and not remembered here: each page's choice
-    // lives in AppSettings keyed by that page — Spotify-style, one playlist's
+    // lives in AppSettings keyed by that page — provider-style, one playlist's
     // order never imposes itself on another, and every page keeps its own
     // across visits.
     val detailSongSorts by AppSettings.detailSongSorts.collectAsStateWithLifecycle()
@@ -1113,7 +1111,7 @@ private fun BitChordApp(
     }
     // Playlists imported without (or instead of) a YouTube Music account live
     // in the app's own store, and sit on the same shelf as the downloaded ones.
-    val localPlaylists by com.music.bitchord.data.spotify.LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
+    val localPlaylists by com.music.bitchord.data.local.LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
     val localPlaylistItems = localPlaylists.map { playlist ->
         ShelfItem(
             title = playlist.title,
@@ -1142,7 +1140,7 @@ private fun BitChordApp(
         val folder = LocalGroups.folderOf(open) ?: open
         if (openPage.songs !is UiState.Loading &&
             (folder == "local:downloads" || folder == CACHE_FOLDER_BROWSE_ID || Downloads.recordIdOf(open) != null ||
-                com.music.bitchord.data.spotify.LocalPlaylistStore.getPlaylist(open) != null)
+                com.music.bitchord.data.local.LocalPlaylistStore.getPlaylist(open) != null)
         ) {
             viewModel.reloadLocalDetail(open)
         }
@@ -1636,10 +1634,10 @@ private fun BitChordApp(
          */
         fullQueue: Boolean = false,
     ) {
-        // A Spotify page lists songs it has not found on YouTube Music yet (or
+        // An extension page lists songs it has not found on YouTube Music yet (or
         // never will); those can't be queued, so play the rest in their order.
-        if (allSongs.getOrNull(allIndex)?.isUnresolvedSpotify == true) return
-        val songs = allSongs.filterNot { it.isUnresolvedSpotify }
+        if (allSongs.getOrNull(allIndex)?.isUnresolvedExternal == true) return
+        val songs = allSongs.filterNot { it.isUnresolvedExternal }
         val index = songs.indexOf(allSongs.getOrNull(allIndex)).coerceAtLeast(0)
         playRequestGeneration++
         activeRadioSeed = null
@@ -2381,6 +2379,37 @@ private fun BitChordApp(
             Toast.makeText(context, context.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
         }
     }
+    // Provider extension install: the user picks a downloaded
+    // `.bit-extension` anywhere (Downloads included); it is verified before
+    // anything registers it.
+    val importExtensionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val name = uri.lastPathSegment?.substringAfterLast('%', uri.lastPathSegment.orEmpty())
+            ?.substringAfterLast('/')
+            ?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() ?: it }
+            .orEmpty()
+        scope.launch {
+            val bytes = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            }.getOrNull()
+            if (bytes == null) {
+                showQueueNotice(context.getString(R.string.no_provider_extension))
+                return@launch
+            }
+            val installed = com.music.bitchord.extensions.InstalledExtensions
+                .importPackage(bytes, name.ifBlank { "unknown.bit-extension" })
+            installed.fold(
+                onSuccess = { title ->
+                    showQueueNotice(context.getString(R.string.provider_import_done, title))
+                },
+                onFailure = {
+                    showQueueNotice(context.getString(R.string.provider_import_failed, it.message ?: ""))
+                },
+            )
+        }
+    }
     val mediaPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_AUDIO
     } else {
@@ -2398,8 +2427,9 @@ private fun BitChordApp(
     // card opens the same way from either.
     val onLibraryItemClick: (ShelfItem) -> Unit = { item ->
         item.browseId?.let { id ->
-            if (id == SPOTIFY_BROWSE_ID) {
-                navigator.push(AppRoute.Spotify)
+            if (id.startsWith(EXTENSION_BROWSE_PREFIX)) {
+                val provider = id.removePrefix(EXTENSION_BROWSE_PREFIX)
+                navigator.push(AppRoute.ExtensionLibrary(provider))
                 return@let
             }
             if ((id == "local:all" || id == "local:downloads") && !LocalMediaRepository.hasStoragePermission(context)) {
@@ -3308,21 +3338,31 @@ private fun BitChordApp(
                                     listState = replayListState,
                                     landingPage = replayLandingPage,
                                 )
-                            } else if (pageRoute == AppRoute.Spotify) {
-                                SpotifyLibraryScreen(
-                                    onOpenPlaylist = { playlist ->
-                                        viewModel.openDetail(
-                                            browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
-                                            title = playlist.name,
-                                            subtitle = playlist.owner ?: context.getString(R.string.spotify),
-                                            thumbnailUrl = playlist.imageUrl,
-                                            type = BrowseType.PLAYLIST,
-                                        )
-                                    },
-                                    onOpenLogin = { showSpotifyLogin = true },
-                                    onOpenTokenSetup = { showSpotifyCanvasAuth = true },
-                                    contentPadding = listPadding,
-                                )
+                            } else if (pageRoute is AppRoute.ExtensionLibrary) {
+                                val installedLibrary = com.music.bitchord.extensions.ExtensionRegistry
+                                    .library(pageRoute.providerId)
+                                if (installedLibrary != null) {
+                                    ExtensionLibraryScreen(
+                                        providerId = pageRoute.providerId,
+                                        onOpenPlaylist = { playlist ->
+                                            viewModel.openDetail(
+                                                browseId = EXTERNAL_PAGE_PREFIX + pageRoute.providerId + ":" + playlist.id,
+                                                title = playlist.name,
+                                                subtitle = playlist.owner ?: pageRoute.providerId,
+                                                thumbnailUrl = playlist.imageUrl,
+                                                type = BrowseType.PLAYLIST,
+                                            )
+                                        },
+                                        onOpenSettings = { navigator.push(AppRoute.AccountScrobbling) },
+                                        contentPadding = listPadding,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    com.music.bitchord.extensions.ExtensionLibrarySlot(
+                                        providerId = pageRoute.providerId,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                             } else if (pageRoute == AppRoute.Discord) {
                                 DiscordScreen(
                                     song = player.song,
@@ -3350,7 +3390,8 @@ private fun BitChordApp(
                                     onOpenLastfmLogin = { showLastfmLogin = true },
                                     onOpenResonanceLogin = { showResonanceLogin = true },
                                     onOpenDiscord = { navigator.push(AppRoute.Discord) },
-                                    onOpenSpotify = { navigator.push(AppRoute.Spotify) },
+                                    onOpenProvider = { id -> navigator.push(AppRoute.ExtensionLibrary(id)) },
+                                    onImportExtension = { importExtensionLauncher.launch("*/*") },
                                     contentPadding = listPadding,
                                 )
                             } else if (pageRoute == AppRoute.Sources) {
@@ -3448,7 +3489,6 @@ private fun BitChordApp(
                                     onListenTogether = { navigator.push(AppRoute.ListenTogether) },
                                     onWearOs = { navigator.push(AppRoute.WearOs) },
                                     onConnect = { navigator.push(AppRoute.Connect) },
-                                    onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
                                     onAppLanguage = { showAppLanguage = true },
                                     onEditSignatureApi = { editingSignatureApi = true },
                                     onEditProxy = { showProxyEditor = true },
@@ -4035,7 +4075,7 @@ private fun BitChordApp(
                                     // does nothing; see [onBrowseLongPress].
                                     onShelfItemLongPress = onBrowseLongPress,
                                     onNewPlaylist = { creatingPlaylist = true },
-                                    onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
+                                    onImportProviderPlaylist = { showExtensionImportDialog = true }, // extension import
                                     onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                     replay = {
                                         LibraryReplayEntry(
@@ -4146,7 +4186,7 @@ private fun BitChordApp(
 
                     FrostedTopBar(
                         title = when (route) {
-                            AppRoute.Spotify -> stringResource(R.string.spotify)
+                            is AppRoute.ExtensionLibrary -> route.providerId
                             AppRoute.Downloads -> stringResource(R.string.downloads)
                             AppRoute.Discord -> "Discord"
                             AppRoute.History -> stringResource(R.string.history)
@@ -4334,7 +4374,7 @@ private fun BitChordApp(
                                 // title.
                                 // The Playlists and Albums pages carry their own sort
                                 // control under the search field.
-                                if (route is AppRoute.LibraryShowAll && !usesSpotifyStylePage(route.shelf)) {
+                                if (route is AppRoute.LibraryShowAll && !usesLibraryStylePage(route.shelf)) {
                                     Box {
                                         IconButton(onClick = { librarySortMenuOpen = true }) {
                                             Icon(
@@ -4913,7 +4953,7 @@ private fun BitChordApp(
                     ?.let { id ->
                         {
                             songActions = null
-                            com.music.bitchord.data.spotify.LocalPlaylistStore.removeSong(id, song)
+                            com.music.bitchord.data.local.LocalPlaylistStore.removeSong(id, song)
                             viewModel.reloadLocalDetail(id)
                         }
                     },
@@ -5532,32 +5572,11 @@ private fun BitChordApp(
             )
         }
 
-        if (showSpotifyImportDialog) {
-            BackHandler { showSpotifyImportDialog = false }
-            SpotifyImportAlert(
-                hazeState = hazeState,
-                signedIn = signedIn,
-                onImported = { title, privacy, songs ->
-                    viewModel.createPlaylistWithVideoIds(
-                        title,
-                        privacy,
-                        songs.map { it.videoId },
-                        songs,
-                    ) { browseId, pTitle, savedLocally ->
-                        showQueueNotice(
-                            context.getString(
-                                if (savedLocally && signedIn) R.string.spotify_import_local_fallback
-                                else R.string.spotify_import_done,
-                                pTitle,
-                            ),
-                        )
-                        browseId?.let { id ->
-                            viewModel.openDetail(id, pTitle, "${songs.size} songs", songs.firstOrNull()?.thumbnailUrl)
-                        }
-                    }
-                },
-                onDismiss = { showSpotifyImportDialog = false },
-            )
+        if (showExtensionImportDialog) {
+            // Import UI moved to the provider extension.
+            // Core keeps the entry point so old menus still open something.
+            BackHandler { showExtensionImportDialog = false }
+            showQueueNotice(context.getString(R.string.no_provider_extension))
         }
 
         // ---- Album / playlist actions ----
@@ -5598,7 +5617,7 @@ private fun BitChordApp(
                 ?.takeIf { signedIn && ownedPlaylists[it] == true }
                 ?.let { id -> playlists.firstOrNull { it.browseId == id } }
             val remote = target.browseId?.startsWith("local:") == false
-            // Spotify playlists saved on this device ("local:playlist:sp_local_…")
+            // Device playlists saved locally ("local:playlist:local_…; old sp_local_… still load")
             // carry real YouTube video ids, so they download like a remote
             // playlist — but they have no YouTube Music page, so Share stays
             // on [remote] alone. The device-folder ids ("local:downloads",
@@ -5747,7 +5766,7 @@ private fun BitChordApp(
                 } ?: importEditable?.let { p ->
                     { name: String ->
                         browseActions = null
-                        com.music.bitchord.data.spotify.LocalPlaylistStore.renamePlaylist(p.browseId, name.trim())
+                        com.music.bitchord.data.local.LocalPlaylistStore.renamePlaylist(p.browseId, name.trim())
                         viewModel.retitleDetail(p.browseId, name.trim())
                     }
                 },
@@ -5794,7 +5813,7 @@ private fun BitChordApp(
                     {
                         browseActions = null
                         if (detail?.browseId == p.browseId) viewModel.closeDetail()
-                        com.music.bitchord.data.spotify.LocalPlaylistStore.deletePlaylist(p.browseId)
+                        com.music.bitchord.data.local.LocalPlaylistStore.deletePlaylist(p.browseId)
                     }
                 },
                 onDeleteDownload = target.downloadId?.let { id ->
@@ -6275,11 +6294,10 @@ private fun BitChordApp(
             }
         }
 
-        // ---- Spotify sign-in (full screen WebView) ----
-        // Out here with Discord's rather than on the Spotify page itself: see
-        // SpotifyLoginScreen for what the blurred content tree does to a WebView.
-        if (showSpotifyLogin) {
-            BackHandler { showSpotifyLogin = false }
+        // ---- Provider sign-in (moved to extension) ----
+        // Core no longer ships a login WebView; the extension owns auth.
+        if (showExtensionLogin) {
+            BackHandler { showExtensionLogin = false }
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxSize()) {
                     Row(
@@ -6289,7 +6307,7 @@ private fun BitChordApp(
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = { showSpotifyLogin = false }) {
+                        IconButton(onClick = { showExtensionLogin = false }) {
                             Icon(
                                 Icons.Rounded.Close,
                                 contentDescription = stringResource(R.string.close),
@@ -6297,28 +6315,16 @@ private fun BitChordApp(
                             )
                         }
                         Text(
-                            stringResource(R.string.spotify_sign_in),
+                            "Provider sign-in",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                     }
-                    SpotifyLoginScreen(
-                        modifier = Modifier.navigationBarsPadding(),
-                        onConnected = { token ->
-                            AppSettings.setSpotifySpdcToken(token)
-                            showSpotifyLogin = false
-                        },
-                    )
+                    com.music.bitchord.extensions.ExtensionAuthSlot(providerId = "provider")
                 }
             }
         }
 
-        if (showSpotifyCanvasAuth) {
-            BackHandler { showSpotifyCanvasAuth = false }
-            SpotifyCanvasAuthScreen(
-                onNavigateUp = { showSpotifyCanvasAuth = false }
-            )
-        }
 
         discordDialog?.let { which ->
             DiscordDialogHost(
@@ -6531,7 +6537,7 @@ private fun FrostedSortMenu(
     onDismiss: () -> Unit,
 ) {
     FrostedMenuPanel(hazeState = hazeState, onDismiss = onDismiss) {
-        // Date added is one row, Spotify-style: the arrow on it shows
+        // Date added is one row, provider-style: the arrow on it shows
         // the direction — up for newest first, down for oldest — and
         // tapping flips it, the rotation animating the flip. Up is
         // also where a fresh activation lands, newest first being the

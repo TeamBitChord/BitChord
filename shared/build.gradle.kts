@@ -39,6 +39,11 @@ kotlin {
                 api("io.ktor:ktor-serialization-kotlinx-json:3.5.2")
                 api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
                 api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+                // File-based provider extensions (.bit-extension): Lua provider
+                // scripts run on LuaJ; packages are plain ZIPs read with
+                // java.util.zip so the same code runs on JVM and Android.
+                // Both ride along to androidMain through this source set.
+                api("org.luaj:luaj-jse:3.0.1")
                 api("org.jsoup:jsoup:1.22.2")
                 // YouTube stream resolution, as the phone does it: InnerTubeX's
                 // client catalog and cipher tiers, NewPipe as the fallback. NewPipe

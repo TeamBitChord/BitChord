@@ -295,7 +295,7 @@ fun NowPlayingScreen(
  * audible yet — the ring turns instead, so a slow YouTube resolve reads as
  * "working" rather than as a tap that didn't land.
  *
- * Held, it becomes a scrubber, as on Spotify's watch player: drag sideways
+ * Held, it becomes a scrubber, as on provider's watch player: drag sideways
  * through the song, or turn the bezel. The ring turns red at the target
  * ([scrubMs]) and the centre reads it out; the caller commits it.
  */

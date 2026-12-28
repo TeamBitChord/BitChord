@@ -234,7 +234,6 @@
     <string name="lock_screen_clock_compact">Ringkas</string>
     <string name="lock_screen_clock_large">Besar</string>
     <string name="lock_screen_animated_artwork">Sampul animasi</string>
-    <string name="lock_screen_animated_artwork_subtitle">Memutar Canvas dan sampul bergerak di layar kunci. Spotify Canvas memenuhi layar</string>
     <string name="lock_screen_tall_artwork">Sampul tinggi</string>
     <string name="lock_screen_tall_artwork_subtitle">Memangkas sampul diam ke bingkai tinggi 3:4, bukan persegi</string>
     <string name="lock_screen_quick_actions">Tombol senter dan BitChord</string>
@@ -411,7 +410,6 @@
     <plurals name="log_copied_line_count">
         <item quantity="other">Log disalin · %1$d baris</item>
     </plurals>
-    <string name="integrate_spotify_canvas">Siapkan Spotify Canvas</string>
     <string name="lastfm_login">Login Last.fm</string>
     <string name="lastfm_login_description">Masuk dengan akun Last.fm Anda untuk mengaktifkan scrobbling.</string>
     <string name="lastfm_waiting_for_approval">Izinkan BitChord di halaman Last.fm, lalu kembali ke sini. Selanjutnya berjalan otomatis.</string>
@@ -507,13 +505,6 @@
     <string name="upgrade_length_slack_footer">Toleransi lebih besar menerima lebih banyak kecocokan sumber; toleransi lebih kecil lebih ketat. Bawaannya 5 detik.</string>
     <string name="seconds_short">%1$d dtk</string>
     <string name="spdc_token">Token sp_dc</string>
-    <string name="spotify_canvas_setup">Siapkan Spotify</string>
-    <string name="spotify_canvas_setup_description">Untuk menggunakan Spotify Canvas, berikan cookie sp_dc Spotify Anda.</string>
-    <string name="spotify_canvas_setup_steps">1. Masuk di open.spotify.com melalui browser.\n2. Buka Developer Tools, lalu Application dan Cookies.\n3. Salin nilai cookie sp_dc.\n4. Tempel di bawah ini.</string>
-    <string name="spotify_canvas_auto_hide">Sembunyikan kontrol otomatis</string>
-    <string name="spotify_canvas_auto_hide_subtitle">Menciutkan setengah pemutar setelah 5 detik saat Spotify Canvas diputar</string>
-    <string name="prioritize_spotify_canvas">Prioritaskan Spotify Canvas</string>
-    <string name="prioritize_spotify_canvas_subtitle">Coba Spotify sebelum Apple Music dan penyedia sampul animasi lainnya</string>
     <string name="status">Status</string>
     <string name="status_dialog_message">Apa yang ditampilkan akun Anda saat presence aktif.</string>
     <string name="status_dnd">Jangan ganggu</string>
@@ -1355,37 +1346,12 @@
     <string name="song_cache_unlimited_subtitle">Tanpa batas. Audio dalam cache bisa terus bertambah hingga penyimpanan penuh.</string>
     <string name="clear_song_cache_title">Hapus cache lagu?</string>
     <string name="clear_song_cache_warning">Semua lagu dalam cache akan dihapus dan folder lagu dalam cache akan dikosongkan. Lagu akan di-streaming lagi saat diputar berikutnya.</string>
-    <string name="import_spotify">Impor dari Spotify</string>
-    <string name="import_spotify_subtitle">Dari tautan playlist</string>
     <string name="local_playlist_subtitle">%1$d lagu · Di perangkat ini</string>
     <string name="lossless_output_permission_denied">Izin perangkat terdekat nonaktif</string>
     <string name="lossless_output_permission_denied_detail">Ketuk untuk membuka Pengaturan dan mengizinkan perangkat terdekat — tanpa itu codec Bluetooth Anda tidak bisa dibaca</string>
     <string name="recent_album">Album Terbaru</string>
     <string name="recent_ep">EP Terbaru</string>
     <string name="recent_single">Single Terbaru</string>
-    <string name="spotify">Spotify</string>
-    <string name="spotify_connect_subtitle">Masuk untuk memuat playlist Anda. Pemutaran memakai YouTube Music.</string>
-    <string name="spotify_disconnect">Putuskan</string>
-    <string name="spotify_empty_playlists">Tidak ada playlist di akun ini</string>
-    <string name="spotify_empty_tracks">Playlist ini tidak punya lagu</string>
-    <string name="spotify_import_button">Impor</string>
-    <string name="spotify_import_description">Tempelkan tautan playlist publik. Lagu dicocokkan di YouTube Music.</string>
-    <string name="spotify_import_description_local">Tempelkan tautan playlist publik. Lagu dicocokkan di YouTube Music dan disimpan di perangkat ini.</string>
-    <string name="spotify_import_done">‘%1$s’ diimpor</string>
-    <string name="spotify_import_empty_playlist">Tidak ada lagu di playlist ini</string>
-    <string name="spotify_import_failed">Gagal mengimpor playlist: %1$s</string>
-    <string name="spotify_import_fetching">Membaca playlist Spotify…</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
-    <string name="spotify_import_invalid">Itu bukan tautan playlist Spotify.</string>
-    <string name="spotify_import_local_fallback">Tidak bisa dibuat di YouTube Music, jadi ‘%1$s’ disimpan di perangkat ini.</string>
-    <string name="spotify_import_matching">Mencocokkan lagu %1$d dari %2$d</string>
-    <string name="spotify_import_none">Tidak ada lagu itu yang ditemukan di YouTube Music.</string>
-    <string name="spotify_import_title">Impor playlist Spotify</string>
-    <string name="spotify_import_unmatched">%1$d lagu tidak ditemukan di YouTube Music</string>
-    <string name="spotify_library_subtitle">Playlist Spotify Anda</string>
-    <string name="spotify_sign_in">Masuk dengan Spotify</string>
-    <string name="spotify_use_spdc_token">Gunakan token sp_dc</string>
-    <string name="spotify_track_unavailable">Lagu itu tidak ditemukan di YouTube Music</string>
     <string name="artist_signatures">Tanda tangan artis</string>
     <string name="artist_signatures_subtitle">Menampilkan tanda tangan tulisan tangan saat Apple Music tidak memiliki logo judul</string>
     <string name="artist_signatures_url">URL API tanda tangan</string>
@@ -1526,8 +1492,6 @@
     <string name="show_total_duration_subtitle">Menampilkan durasi penuh lagu, bukan sisa waktu</string>
     <string name="sleep_timer_fade_out">Pelankan sebelum jeda</string>
     <string name="sleep_timer_fade_out_subtitle">Menurunkan volume perlahan selama 30 detik terakhir</string>
-    <string name="disable_spotify_canvas">Nonaktifkan Spotify Canvas</string>
-    <string name="disable_spotify_canvas_subtitle">Jangan pernah gunakan Spotify Canvas. Sampul animasi berasal dari sumber lain</string>
     <plurals name="queue_removed_count">
         <item quantity="other">%1$d lagu dihapus</item>
     </plurals>

@@ -14,7 +14,6 @@ import com.music.bitchord.BuildConfig
 import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.scrobbling.ScrobbleRetry
-import com.music.bitchord.data.canvas.SpotifyToken
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.proxy.ProxyConfig
 import com.music.bitchord.data.proxy.ProxyProtocol
@@ -698,7 +697,7 @@ object AppSettings {
 
     /**
      * Plays a looping video behind the cover art on the player when one is
-     * published for the track — Spotify's Canvas, Apple's motion artwork.
+     * published for the track — provider's Canvas, Apple's motion artwork.
      *
      * Costs a video stream on top of the audio one and reaches three
      * services that have nothing to do with playback, so it stays a switch —
@@ -724,19 +723,23 @@ object AppSettings {
      */
     val canvasOverCellular = MutableStateFlow(false)
 
-    val disableSpotifyCanvas = MutableStateFlow(false)
+    val disableProviderCanvas = MutableStateFlow(false)
 
-    /** Automatically collapses the lower controls after Spotify Canvas settles. */
-    val spotifyCanvasAutoHide = MutableStateFlow(true)
+    /** Automatically collapses the lower controls after provider Canvas settles. */
+    val providerCanvasAutoHide = MutableStateFlow(true)
 
-    /** Tries Spotify before Apple Music and the other animated-art providers. */
-    val prioritizeSpotifyCanvas = MutableStateFlow(false)
-    val effectiveSpotifyCanvasAutoHide = MutableStateFlow(true)
-    val effectivePrioritizeSpotifyCanvas = MutableStateFlow(false)
+    /** Tries the provider extension (e.g. provider) before Apple Music and the others. */
+    val prioritizeProviderCanvas = MutableStateFlow(false)
+    /** Canvas source picker choice: the providerId of one installed canvas
+    extension, or null for the automatic/extensions-first order. A stored id
+    whose extension is gone simply never answers. */
+    val preferredCanvasProviderId: MutableStateFlow<String?> = MutableStateFlow(null)
+    val effectiveProviderCanvasAutoHide = MutableStateFlow(true)
+    val effectivePrioritizeProviderCanvas = MutableStateFlow(false)
 
-    private fun updateEffectiveSpotifyCanvasSettings() {
-        effectiveSpotifyCanvasAutoHide.value = spotifyCanvasAutoHide.value && !disableSpotifyCanvas.value
-        effectivePrioritizeSpotifyCanvas.value = prioritizeSpotifyCanvas.value && !disableSpotifyCanvas.value
+    private fun updateEffectiveProviderCanvasSettings() {
+        effectiveProviderCanvasAutoHide.value = providerCanvasAutoHide.value && !disableProviderCanvas.value
+        effectivePrioritizeProviderCanvas.value = prioritizeProviderCanvas.value && !disableProviderCanvas.value
     }
 
     /**
@@ -870,7 +873,7 @@ object AppSettings {
 
     /**
      * Each album/playlist page's track-list order, keyed by browse id —
-     * Spotify-style, every page keeps its own. A page never touched reads as
+     * provider-style, every page keeps its own. A page never touched reads as
      * [SongSort.DEFAULT].
      */
     val detailSongSorts = MutableStateFlow<Map<String, SongSort>>(emptyMap())
@@ -965,7 +968,6 @@ object AppSettings {
      * counts even if the track never reaches its end.
      */
     val resonanceThresholdPercent = MutableStateFlow(DEFAULT_RESONANCE_THRESHOLD_PERCENT)
-    val spotifySpdcToken = MutableStateFlow("")
 
     // ── Discord Rich Presence ───────────────────────────────────────────
 
@@ -1145,7 +1147,7 @@ object AppSettings {
         prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
         this.authStore = authStore
         moveSecretsOutOfSettings()
-        com.music.bitchord.data.spotify.LocalPlaylistStore.init(context)
+        com.music.bitchord.data.local.LocalPlaylistStore.init(context)
         com.music.bitchord.data.OfflinePlaylists.init(
             context,
             likedTitle = context.getString(com.music.bitchord.R.string.auto_liked),
@@ -1206,7 +1208,7 @@ object AppSettings {
     /**
      * Credentials ([SECRETS]) live in [authStore]'s encrypted file, not this
      * one: this file is in Android's Auto Backup, so a scrobbler session key or
-     * the Spotify cookie kept here was copied to the cloud in plain text and
+     * the provider cookie kept here was copied to the cloud in plain text and
      * came back on any phone restored from it.
      *
      * Older versions kept them here, so they are moved once — and also after an
@@ -1374,10 +1376,11 @@ object AppSettings {
         animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, true)
         disableArtistVideo.value = prefs.getBoolean(KEY_DISABLE_ARTIST_VIDEO, false)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
-        disableSpotifyCanvas.value = prefs.getBoolean(KEY_DISABLE_SPOTIFY_CANVAS, false)
-        spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
-        prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
-        updateEffectiveSpotifyCanvasSettings()
+        disableProviderCanvas.value = prefs.getBoolean(KEY_DISABLE_PROVIDER_CANVAS, false)
+        providerCanvasAutoHide.value = prefs.getBoolean(KEY_PROVIDER_CANVAS_AUTO_HIDE, true)
+        prioritizeProviderCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_PROVIDER_CANVAS, false)
+        preferredCanvasProviderId.value = prefs.getString(KEY_PREFERRED_CANVAS_PROVIDER, null)
+        updateEffectiveProviderCanvasSettings()
         signatureApiEnabled.value = prefs.getBoolean(KEY_SIGNATURE_API_ENABLED, false)
         signatureApiUrl.value = normalizeSignatureApiUrl(prefs.getString(KEY_SIGNATURE_API_URL, "").orEmpty())
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
@@ -1424,7 +1427,6 @@ object AppSettings {
         resonanceThresholdPercent.value =
             prefs.getInt(KEY_RESONANCE_THRESHOLD_PERCENT, DEFAULT_RESONANCE_THRESHOLD_PERCENT)
                 .coerceIn(MIN_RESONANCE_THRESHOLD_PERCENT, MAX_RESONANCE_THRESHOLD_PERCENT)
-        spotifySpdcToken.value = secret(KEY_SPOTIFY_SPDC_TOKEN)
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
@@ -2168,22 +2170,28 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_CANVAS_OVER_CELLULAR, value).apply()
     }
 
-    fun setDisableSpotifyCanvas(value: Boolean) {
-        disableSpotifyCanvas.value = value
-        updateEffectiveSpotifyCanvasSettings()
-        prefs.edit().putBoolean(KEY_DISABLE_SPOTIFY_CANVAS, value).apply()
+    fun setDisableProviderCanvas(value: Boolean) {
+        disableProviderCanvas.value = value
+        updateEffectiveProviderCanvasSettings()
+        prefs.edit().putBoolean(KEY_DISABLE_PROVIDER_CANVAS, value).apply()
     }
 
-    fun setSpotifyCanvasAutoHide(value: Boolean) {
-        spotifyCanvasAutoHide.value = value
-        updateEffectiveSpotifyCanvasSettings()
-        prefs.edit().putBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, value).apply()
+    fun setProviderCanvasAutoHide(value: Boolean) {
+        providerCanvasAutoHide.value = value
+        updateEffectiveProviderCanvasSettings()
+        prefs.edit().putBoolean(KEY_PROVIDER_CANVAS_AUTO_HIDE, value).apply()
     }
 
-    fun setPrioritizeSpotifyCanvas(value: Boolean) {
-        prioritizeSpotifyCanvas.value = value
-        updateEffectiveSpotifyCanvasSettings()
-        prefs.edit().putBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, value).apply()
+    fun setPrioritizeProviderCanvas(value: Boolean) {
+        prioritizeProviderCanvas.value = value
+        updateEffectiveProviderCanvasSettings()
+        prefs.edit().putBoolean(KEY_PRIORITIZE_PROVIDER_CANVAS, value).apply()
+    }
+
+    fun setPreferredCanvasProviderId(value: String?) {
+        preferredCanvasProviderId.value = value
+        if (value == null) prefs.edit().remove(KEY_PREFERRED_CANVAS_PROVIDER).apply()
+        else prefs.edit().putString(KEY_PREFERRED_CANVAS_PROVIDER, value).apply()
     }
 
     fun setSignatureApiEnabled(value: Boolean) {
@@ -2282,11 +2290,6 @@ object AppSettings {
         prefs.edit().putString(KEY_LASTFM_ENDPOINT, value).apply()
     }
 
-    fun setSpotifySpdcToken(value: String) {
-        spotifySpdcToken.value = value
-        putSecret(KEY_SPOTIFY_SPDC_TOKEN, value)
-        SpotifyToken.invalidate()
-    }
 
     fun setLastfmScrobbleEnabled(value: Boolean) {
         lastfmScrobbleEnabled.value = value
@@ -2788,7 +2791,6 @@ object AppSettings {
         KEY_LASTFM_SECRET,
         KEY_LISTENBRAINZ_TOKEN,
         KEY_RESONANCE_API_KEY,
-        KEY_SPOTIFY_SPDC_TOKEN,
         KEY_PROXY_PASSWORD,
     )
 
@@ -2932,9 +2934,10 @@ object AppSettings {
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_DISABLE_ARTIST_VIDEO = "disable_artist_video"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
-    private const val KEY_DISABLE_SPOTIFY_CANVAS = "disable_spotify_canvas"
-    private const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"
-    private const val KEY_PRIORITIZE_SPOTIFY_CANVAS = "prioritize_spotify_canvas"
+    private const val KEY_DISABLE_PROVIDER_CANVAS = "disable_provider_canvas"
+    private const val KEY_PROVIDER_CANVAS_AUTO_HIDE = "provider_canvas_auto_hide"
+    private const val KEY_PRIORITIZE_PROVIDER_CANVAS = "prioritize_provider_canvas"
+    private const val KEY_PREFERRED_CANVAS_PROVIDER = "preferred_canvas_provider"
     private const val KEY_SIGNATURE_API_ENABLED = "signature_api_enabled"
     private const val KEY_SIGNATURE_API_URL = "signature_api_url"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
@@ -2994,7 +2997,6 @@ object AppSettings {
     private const val KEY_RESONANCE_API_KEY = "resonance_api_key"
     private const val KEY_RESONANCE_PRIMARY_ARTIST_ONLY = "resonance_primary_artist_only"
     private const val KEY_RESONANCE_THRESHOLD_PERCENT = "resonance_threshold_percent"
-    private const val KEY_SPOTIFY_SPDC_TOKEN = "spotify_spdc_token"
 
     private const val KEY_DISCORD_USERNAME = "discord_username"
     private const val KEY_DISCORD_NAME = "discord_name"

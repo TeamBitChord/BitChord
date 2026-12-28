@@ -215,7 +215,7 @@ internal fun AndroidLyricsShareSheet(
             )
 
             if (asVideo && videoPossible) {
-                // Apple and Spotify are always shown, greyed out when the song
+                // Apple and provider are always shown, greyed out when the song
                 // has none; the other providers' clip only when there is one.
                 val choices = ShareBackground.entries.filter {
                     it != ShareBackground.OTHER || CanvasSource.OTHER in clips
@@ -426,7 +426,7 @@ private const val LYRICS_FILE_NAME = "lyrics.png"
 private enum class ShareBackground(@param:StringRes val label: Int, val source: CanvasSource?) {
     GRADIENT(R.string.lyrics_share_gradient, null),
     APPLE(R.string.lyrics_share_apple_canvas, CanvasSource.APPLE),
-    SPOTIFY(R.string.lyrics_share_spotify_canvas, CanvasSource.SPOTIFY),
+    PROVIDER(R.string.lyrics_share_provider_canvas, CanvasSource.PROVIDER),
 
     /** The player's clip when it came from Tidal or the community index: offered only then. */
     OTHER(R.string.lyrics_share_canvas, CanvasSource.OTHER),

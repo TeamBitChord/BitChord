@@ -260,7 +260,6 @@
     <string name="lock_screen_clock_compact">กะทัดรัด</string>
     <string name="lock_screen_clock_large">ใหญ่</string>
     <string name="lock_screen_animated_artwork">ภาพปกเคลื่อนไหว</string>
-    <string name="lock_screen_animated_artwork_subtitle">เล่น Canvas และปกเคลื่อนไหวบนหน้าจอล็อก Spotify Canvas จะแสดงเต็มหน้าจอ</string>
     <string name="lock_screen_tall_artwork">ภาพปกแนวตั้ง</string>
     <string name="lock_screen_tall_artwork_subtitle">ครอบตัดปกภาพนิ่งเป็นกรอบแนวตั้ง 3:4 แทนสี่เหลี่ยมจัตุรัส</string>
     <string name="lock_screen_quick_actions">ปุ่มไฟฉายและ BitChord</string>
@@ -439,7 +438,6 @@
     <plurals name="log_copied_line_count">
         <item quantity="other">คัดลอกล็อกแล้ว · %1$d บรรทัด</item>
     </plurals>
-    <string name="integrate_spotify_canvas">ตั้งค่า Spotify Canvas</string>
     <string name="lastfm_login">เข้าสู่ระบบ Last.fm</string>
     <string name="lastfm_login_description">ลงชื่อเข้าใช้บัญชี Last.fm ของคุณเพื่อเปิดใช้งานการสโครบเบิล</string>
     <string name="lastfm_waiting_for_approval">อนุญาต BitChord ในหน้า Last.fm แล้วกลับมาที่นี่ ส่วนที่เหลือจะเสร็จเอง</string>
@@ -537,13 +535,6 @@
     <string name="upgrade_length_slack_footer">ค่าคลาดเคลื่อนที่มากขึ้นจะยอมรับการจับคู่ได้มากขึ้น ค่าที่น้อยลงจะเข้มงวดกว่า ค่าเริ่มต้นคือ 5 วินาที</string>
     <string name="seconds_short">%1$d วิ</string>
     <string name="spdc_token">โทเคน sp_dc</string>
-    <string name="spotify_canvas_setup">ตั้งค่า Spotify</string>
-    <string name="spotify_canvas_setup_description">หากต้องการใช้ Spotify Canvas ให้ระบุคุกกี้ sp_dc ของ Spotify</string>
-    <string name="spotify_canvas_setup_steps">1. ลงชื่อเข้าใช้ที่ open.spotify.com ในเบราว์เซอร์\n2. เปิดเครื่องมือสำหรับนักพัฒนา จากนั้นไปที่ Application และ Cookies\n3. คัดลอกค่าของคุกกี้ sp_dc\n4. วางไว้ด้านล่าง</string>
-    <string name="spotify_canvas_auto_hide">ซ่อนปุ่มควบคุมอัตโนมัติ</string>
-    <string name="spotify_canvas_auto_hide_subtitle">ย่อเพลเยอร์ครึ่งจอหลัง 5 วินาทีขณะเล่น Spotify Canvas</string>
-    <string name="prioritize_spotify_canvas">ให้ความสำคัญกับ Spotify Canvas</string>
-    <string name="prioritize_spotify_canvas_subtitle">ลอง Spotify ก่อน Apple Music และผู้ให้บริการปกแบบเคลื่อนไหวอื่นๆ</string>
     <string name="status">สถานะ</string>
     <string name="status_dialog_message">สิ่งที่บัญชีของคุณแสดงขณะเปิดใช้งานการแสดงสถานะ</string>
     <string name="status_dnd">ห้ามรบกวน</string>
@@ -1361,37 +1352,12 @@
     <string name="song_cache_unlimited_subtitle">ไม่มีขีดจำกัด เสียงในแคชอาจเพิ่มขึ้นจนพื้นที่จัดเก็บเต็ม</string>
     <string name="clear_song_cache_title">ล้างแคชเพลงใช่ไหม</string>
     <string name="clear_song_cache_warning">เพลงในแคชทั้งหมดจะถูกลบและโฟลเดอร์เพลงในแคชจะว่างเปล่า เพลงจะสตรีมใหม่ในครั้งถัดไปที่เล่น</string>
-    <string name="import_spotify">นำเข้าจาก Spotify</string>
-    <string name="import_spotify_subtitle">จากลิงก์เพลย์ลิสต์</string>
     <string name="local_playlist_subtitle">%1$d เพลง · ในเครื่องนี้</string>
     <string name="lossless_output_permission_denied">สิทธิ์อุปกรณ์ใกล้เคียงปิดอยู่</string>
     <string name="lossless_output_permission_denied_detail">แตะเพื่อเปิดการตั้งค่าและอนุญาตอุปกรณ์ใกล้เคียง — หากไม่มีจะอ่านโคเดกบลูทูธของคุณไม่ได้</string>
     <string name="recent_album">อัลบั้มล่าสุด</string>
     <string name="recent_ep">อีพีล่าสุด</string>
     <string name="recent_single">ซิงเกิลล่าสุด</string>
-    <string name="spotify">Spotify</string>
-    <string name="spotify_connect_subtitle">ลงชื่อเข้าใช้เพื่อโหลดเพลย์ลิสต์ของคุณ การเล่นใช้ YouTube Music</string>
-    <string name="spotify_disconnect">ยกเลิกการเชื่อมต่อ</string>
-    <string name="spotify_empty_playlists">ไม่มีเพลย์ลิสต์ในบัญชีนี้</string>
-    <string name="spotify_empty_tracks">เพลย์ลิสต์นี้ไม่มีเพลง</string>
-    <string name="spotify_import_button">นำเข้า</string>
-    <string name="spotify_import_description">วางลิงก์เพลย์ลิสต์สาธารณะ เพลงจะถูกจับคู่บน YouTube Music</string>
-    <string name="spotify_import_description_local">วางลิงก์เพลย์ลิสต์สาธารณะ เพลงจะถูกจับคู่บน YouTube Music และบันทึกไว้ในเครื่องนี้</string>
-    <string name="spotify_import_done">นำเข้า ‘%1$s’ แล้ว</string>
-    <string name="spotify_import_empty_playlist">ไม่มีเพลงในเพลย์ลิสต์นี้</string>
-    <string name="spotify_import_failed">นำเข้าเพลย์ลิสต์ไม่สำเร็จ: %1$s</string>
-    <string name="spotify_import_fetching">กำลังอ่านเพลย์ลิสต์ Spotify…</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
-    <string name="spotify_import_invalid">นี่ไม่ใช่ลิงก์เพลย์ลิสต์ของ Spotify</string>
-    <string name="spotify_import_local_fallback">สร้างบน YouTube Music ไม่สำเร็จ จึงบันทึก ‘%1$s’ ไว้ในเครื่องนี้แทน</string>
-    <string name="spotify_import_matching">กำลังจับคู่เพลง %1$d จาก %2$d</string>
-    <string name="spotify_import_none">ไม่พบเพลงเหล่านั้นบน YouTube Music</string>
-    <string name="spotify_import_title">นำเข้าเพลย์ลิสต์จาก Spotify</string>
-    <string name="spotify_import_unmatched">ไม่พบเพลง %1$d เพลงบน YouTube Music</string>
-    <string name="spotify_library_subtitle">เพลย์ลิสต์ Spotify ของคุณ</string>
-    <string name="spotify_sign_in">ลงชื่อเข้าใช้ด้วย Spotify</string>
-    <string name="spotify_use_spdc_token">ใช้โทเค็น sp_dc</string>
-    <string name="spotify_track_unavailable">หาเพลงนั้นบน YouTube Music ไม่พบ</string>
     <string name="artist_signatures">ลายเซ็นศิลปิน</string>
     <string name="artist_signatures_subtitle">แสดงลายเซ็นลายมือเมื่อ Apple Music ไม่มีโลโก้ชื่อเรื่อง</string>
     <string name="artist_signatures_url">URL API ลายเซ็น</string>
@@ -1532,8 +1498,6 @@
     <string name="show_total_duration_subtitle">แสดงความยาวเต็มของเพลงแทนเวลาที่เหลือ</string>
     <string name="sleep_timer_fade_out">ค่อยๆ ลดเสียงก่อนหยุดชั่วคราว</string>
     <string name="sleep_timer_fade_out_subtitle">ค่อยๆ ลดระดับเสียงในช่วง 30 วินาทีสุดท้าย</string>
-    <string name="disable_spotify_canvas">ปิดใช้ Spotify Canvas</string>
-    <string name="disable_spotify_canvas_subtitle">ไม่ใช้ Spotify Canvas เลย ภาพปกเคลื่อนไหวจะมาจากแหล่งอื่นแทน</string>
     <plurals name="queue_removed_count">
         <item quantity="other">นำออก %1$d เพลงแล้ว</item>
     </plurals>

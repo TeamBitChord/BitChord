@@ -53,7 +53,7 @@ fun menuFrost(fill: Color, alpha: Float = MENU_FROST_ALPHA): HazeStyle = HazeSty
 
 /**
  * [menuFrost] blurred live off [state] rather than off a still — for a panel
- * over something that keeps moving under it, the player's full-screen Spotify
+ * over something that keeps moving under it, the player's full-screen provider
  * Canvas. Sampled at a tenth: it is re-blurred on every frame of the video, and
  * under a blur this wide and a slab this opaque, more pixels than that are not
  * there to be seen.

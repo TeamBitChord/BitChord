@@ -127,14 +127,6 @@
     <string name="account_integrations">حساب و یکپارچه‌سازی‌ها</string>
     <string name="youtube_premium_audio">صدای یوتیوب پرمیوم</string>
     <string name="youtube_premium_audio_subtitle">حساب پرمیوم دارم: پخش اوپوس با کیفیت بالاتر (~۲۵۶ کیلوبیت بر ثانیه) به‌جای ۱۶۰ کیلوبیت معمولی</string>
-    <string name="spotify">اسپاتیفای</string>
-    <string name="spotify_connect_subtitle">برای بارگذاری لیست‌های پخش خود وارد شوید. پخش از طریق یوتیوب موزیک انجام می‌شود.</string>
-    <string name="spotify_sign_in">ورود با اسپاتیفای</string>
-    <string name="spotify_use_spdc_token">استفاده از توکن sp_dc</string>
-    <string name="spotify_disconnect">قطع اتصال</string>
-    <string name="spotify_empty_playlists">هیچ لیست پخشی در این حساب نیست</string>
-    <string name="spotify_empty_tracks">این لیست پخش هیچ قطعه‌ای ندارد</string>
-    <string name="spotify_track_unavailable">این آهنگ در یوتیوب موزیک پیدا نشد</string>
     <string name="account_scrobbling">حساب و اسکرابل</string>
     <string name="rich_presence">وضعیت غنی (Rich Presence)</string>
     <string name="scrobbling">اسکرابل</string>
@@ -394,7 +386,6 @@
     <string name="lock_screen_clock_compact">فشرده</string>
     <string name="lock_screen_clock_large">بزرگ</string>
     <string name="lock_screen_animated_artwork">جلد متحرک</string>
-    <string name="lock_screen_animated_artwork_subtitle">Canvas و جلدهای متحرک را روی صفحهٔ قفل پخش می‌کند. Spotify Canvas کل صفحه را پر می‌کند</string>
     <string name="lock_screen_tall_artwork">جلد بلند</string>
     <string name="lock_screen_tall_artwork_subtitle">جلدهای ثابت را به‌جای مربع، در قاب بلند ۳:۴ برش می‌دهد</string>
     <string name="lock_screen_quick_actions">دکمه‌های چراغ‌قوه و BitChord</string>
@@ -655,7 +646,6 @@
         <item quantity="one">گزارش کپی شد · %1$d خط</item>
         <item quantity="other">گزارش کپی شد · %1$d خط</item>
     </plurals>
-    <string name="integrate_spotify_canvas">راه‌اندازی بوم اسپاتیفای</string>
     <string name="lastfm_login">ورود به لست‌اف‌ام</string>
     <string name="lastfm_login_description">برای فعال‌سازی اسکرابل با حساب لست‌اف‌ام خود وارد شوید.</string>
     <string name="lastfm_waiting_for_approval">در صفحهٔ لست‌اف‌ام به بیت‌کورد اجازه دهید، سپس به اینجا برگردید. این مرحله به‌طور خودکار تمام می‌شود.</string>
@@ -756,15 +746,6 @@
     <string name="upgrade_length_slack_footer">تلرانس بزرگ‌تر تطبیق‌های بیشتری را می‌پذیرد؛ تلرانس کوچک‌تر سخت‌گیرانه‌تر است. پیش‌فرض ۵ ثانیه است.</string>
     <string name="seconds_short">%1$d ثانیه</string>
     <string name="spdc_token">توکن sp_dc</string>
-    <string name="spotify_canvas_setup">راه‌اندازی اسپاتیفای</string>
-    <string name="spotify_canvas_setup_description">برای استفاده از بوم اسپاتیفای، کوکی sp_dc اسپاتیفای خود را وارد کنید.</string>
-    <string name="spotify_canvas_setup_steps">۱. در مرورگر به open.spotify.com وارد شوید.\n۲. ابزار توسعه‌دهندگان (Developer Tools)، سپس Application و Cookies را باز کنید.\n۳. مقدار کوکی sp_dc را کپی کنید.\n۴. آن را در پایین جای‌گذاری کنید.</string>
-    <string name="disable_spotify_canvas">غیرفعال کردن بوم اسپاتیفای</string>
-    <string name="disable_spotify_canvas_subtitle">هرگز از بوم اسپاتیفای استفاده نشود. به‌جای آن، جلد متحرک از منابع دیگر دریافت می‌شود</string>
-    <string name="spotify_canvas_auto_hide">پنهان شدن خودکار کنترل‌های پخش‌کننده</string>
-    <string name="spotify_canvas_auto_hide_subtitle">بستن نیم‌پخش‌کننده پس از ۵ ثانیه هنگام پخش بوم اسپاتیفای</string>
-    <string name="prioritize_spotify_canvas">اولویت با بوم اسپاتیفای</string>
-    <string name="prioritize_spotify_canvas_subtitle">پیش از اپل موزیک و سایر ارائه‌دهندگان جلد متحرک، اسپاتیفای را امتحان کند</string>
     <string name="status">وضعیت</string>
     <string name="status_dialog_message">آنچه حساب شما هنگام فعال بودن وضعیت نشان می‌دهد.</string>
     <string name="status_dnd">مزاحم نشوید</string>
@@ -1234,21 +1215,6 @@
     <string name="song_cache_unlimited_subtitle">بدون محدودیت. فایل‌های صوتی کش‌شده می‌توانند تا پر شدن حافظهٔ شما رشد کنند.</string>
     <string name="clear_song_cache_title">حافظهٔ نهان آهنگ پاک شود؟</string>
     <string name="clear_song_cache_warning">همهٔ آهنگ‌های کش‌شده حذف و پوشهٔ آهنگ‌های کش‌شده خالی می‌شود. دفعهٔ بعد که پخششان کنید دوباره دریافت می‌شوند.</string>
-    <string name="import_spotify">وارد کردن از اسپاتیفای</string>
-    <string name="import_spotify_subtitle">از طریق پیوند لیست پخش</string>
-    <string name="spotify_import_title">وارد کردن لیست پخش اسپاتیفای</string>
-    <string name="spotify_import_description">یک پیوند لیست پخش عمومی را جای‌گذاری کنید. آهنگ‌ها در یوتیوب موزیک تطبیق داده می‌شوند.</string>
-    <string name="spotify_import_description_local">یک پیوند لیست پخش عمومی را جای‌گذاری کنید. آهنگ‌ها در یوتیوب موزیک تطبیق داده شده و روی این دستگاه ذخیره می‌شوند.</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
-    <string name="spotify_import_invalid">این پیوند یک لیست پخش اسپاتیفای نیست.</string>
-    <string name="spotify_import_fetching">در حال خواندن لیست پخش اسپاتیفای…</string>
-    <string name="spotify_import_matching">در حال تطبیق آهنگ %1$d از %2$d</string>
-    <string name="spotify_import_none">هیچ‌یک از آن آهنگ‌ها در یوتیوب موزیک پیدا نشد.</string>
-    <string name="spotify_import_failed">وارد کردن لیست پخش ممکن نشد: %1$s</string>
-    <string name="spotify_import_button">وارد کردن</string>
-    <string name="spotify_import_local_fallback">ایجاد آن در یوتیوب موزیک ممکن نشد، بنابراین «%1$s» به‌جای آن روی این دستگاه ذخیره شد.</string>
-    <string name="spotify_import_done">«%1$s» وارد شد</string>
-    <string name="spotify_import_unmatched">%1$d آهنگ در یوتیوب موزیک پیدا نشد</string>
     <string name="local_playlist_subtitle">%1$d آهنگ · روی این دستگاه</string>
     <string name="folders">پوشه‌ها</string>
     <string name="folder">پوشه</string>
@@ -1256,8 +1222,6 @@
     <string name="offline_playlist_empty">هنوز چیزی در این لیست پخش نیست. از منوی آهنگ‌ها به آن اضافه کنید.</string>
     <string name="offline_liked_empty">آهنگ‌هایی که روی این دستگاه می‌پسندید اینجا ظاهر می‌شوند</string>
     <string name="saved_on_this_device">ذخیره‌شده روی این دستگاه</string>
-    <string name="spotify_import_empty_playlist">آهنگی در این لیست پخش نیست</string>
-    <string name="spotify_library_subtitle">لیست‌های پخش اسپاتیفای شما</string>
     <string name="onboarding_title">میلیون‌ها آهنگ، در بیت‌کورد گوش دهید</string>
     <string name="onboarding_name_prompt">شما را چه صدا بزنیم؟</string>
     <string name="onboarding_name_hint">نام شما</string>

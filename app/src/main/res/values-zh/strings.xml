@@ -234,7 +234,6 @@
     <string name="lock_screen_clock_compact">紧凑</string>
     <string name="lock_screen_clock_large">大</string>
     <string name="lock_screen_animated_artwork">动态封面</string>
-    <string name="lock_screen_animated_artwork_subtitle">在锁屏上播放 Canvas 和动态封面。Spotify Canvas 会铺满屏幕</string>
     <string name="lock_screen_tall_artwork">竖版封面</string>
     <string name="lock_screen_tall_artwork_subtitle">将静态封面裁剪为竖长的 3:4 画面，而不是正方形</string>
     <string name="lock_screen_quick_actions">手电筒和 BitChord 按钮</string>
@@ -411,7 +410,6 @@
     <plurals name="log_copied_line_count">
         <item quantity="other">日志已复制 · %1$d 行</item>
     </plurals>
-    <string name="integrate_spotify_canvas">设置 Spotify Canvas</string>
     <string name="lastfm_login">Last.fm 登录</string>
     <string name="lastfm_login_description">使用你的 Last.fm 账号登录以启用 Scrobbling。</string>
     <string name="lastfm_waiting_for_approval">请在 Last.fm 页面上授权 BitChord，然后返回此处。其余步骤会自动完成。</string>
@@ -507,13 +505,6 @@
     <string name="upgrade_length_slack_footer">容差越大，接受的来源匹配越多；容差越小则越严格。默认为 5 秒。</string>
     <string name="seconds_short">%1$d 秒</string>
     <string name="spdc_token">sp_dc 令牌</string>
-    <string name="spotify_canvas_setup">设置 Spotify</string>
-    <string name="spotify_canvas_setup_description">要使用 Spotify Canvas，请提供你的 Spotify sp_dc cookie。</string>
-    <string name="spotify_canvas_setup_steps">1. 在浏览器中登录 open.spotify.com。\n2. 打开开发者工具，然后进入“应用程序”和“Cookie”。\n3. 复制 sp_dc cookie 的值。\n4. 将其粘贴到下方。</string>
-    <string name="spotify_canvas_auto_hide">自动隐藏播放控件</string>
-    <string name="spotify_canvas_auto_hide_subtitle">播放 Spotify Canvas 时，5 秒后收起半屏播放器</string>
-    <string name="prioritize_spotify_canvas">优先使用 Spotify Canvas</string>
-    <string name="prioritize_spotify_canvas_subtitle">先尝试 Spotify，再尝试 Apple Music 和其他动态封面来源</string>
     <string name="status">状态</string>
     <string name="status_dialog_message">状态显示开启时，你的账号所展示的内容。</string>
     <string name="status_dnd">请勿打扰</string>
@@ -1355,37 +1346,12 @@
     <string name="song_cache_unlimited_subtitle">无上限。缓存的音频会一直增长，直到存储空间用完。</string>
     <string name="clear_song_cache_title">清除歌曲缓存？</string>
     <string name="clear_song_cache_warning">所有已缓存的歌曲都将被删除，已缓存歌曲文件夹也会被清空。下次播放时会重新在线播放。</string>
-    <string name="import_spotify">从 Spotify 导入</string>
-    <string name="import_spotify_subtitle">从播放列表链接</string>
     <string name="local_playlist_subtitle">%1$d 首歌曲 · 本设备上</string>
     <string name="lossless_output_permission_denied">附近设备权限未开启</string>
     <string name="lossless_output_permission_denied_detail">点按以打开设置并允许「附近设备」——没有它就无法读取你的蓝牙编解码器</string>
     <string name="recent_album">最近的专辑</string>
     <string name="recent_ep">最近的 EP</string>
     <string name="recent_single">最近的单曲</string>
-    <string name="spotify">Spotify</string>
-    <string name="spotify_connect_subtitle">登录以载入你的播放列表。播放使用 YouTube Music。</string>
-    <string name="spotify_disconnect">断开连接</string>
-    <string name="spotify_empty_playlists">此账号没有播放列表</string>
-    <string name="spotify_empty_tracks">此播放列表没有歌曲</string>
-    <string name="spotify_import_button">导入</string>
-    <string name="spotify_import_description">粘贴公开播放列表链接。歌曲将在 YouTube Music 上匹配。</string>
-    <string name="spotify_import_description_local">粘贴公开播放列表链接。歌曲将在 YouTube Music 上匹配并保存到本设备。</string>
-    <string name="spotify_import_done">已导入“%1$s”</string>
-    <string name="spotify_import_empty_playlist">此播放列表中没有歌曲</string>
-    <string name="spotify_import_failed">无法导入播放列表：%1$s</string>
-    <string name="spotify_import_fetching">正在读取 Spotify 播放列表…</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
-    <string name="spotify_import_invalid">这不是 Spotify 播放列表链接。</string>
-    <string name="spotify_import_local_fallback">无法在 YouTube Music 上创建，因此“%1$s”已保存到本设备。</string>
-    <string name="spotify_import_matching">正在匹配歌曲 %1$d / %2$d</string>
-    <string name="spotify_import_none">这些歌曲都未在 YouTube Music 上找到。</string>
-    <string name="spotify_import_title">导入 Spotify 播放列表</string>
-    <string name="spotify_import_unmatched">%1$d 首歌曲未在 YouTube Music 上找到</string>
-    <string name="spotify_library_subtitle">你的 Spotify 播放列表</string>
-    <string name="spotify_sign_in">使用 Spotify 登录</string>
-    <string name="spotify_use_spdc_token">使用 sp_dc 令牌</string>
-    <string name="spotify_track_unavailable">在 YouTube Music 上找不到该歌曲</string>
     <string name="search_source_addons">插件</string>
     <string name="search_addons_none">未启用任何插件。请在“设置 → 音源”中添加。</string>
     <string name="app_icon">应用图标</string>
@@ -1526,8 +1492,6 @@
     <string name="show_total_duration_subtitle">显示歌曲的完整时长，而不是剩余时间</string>
     <string name="sleep_timer_fade_out">暂停前淡出</string>
     <string name="sleep_timer_fade_out_subtitle">在最后 30 秒内逐渐降低音量</string>
-    <string name="disable_spotify_canvas">停用 Spotify Canvas</string>
-    <string name="disable_spotify_canvas_subtitle">从不使用 Spotify Canvas。动态封面将来自其他来源</string>
     <plurals name="queue_removed_count">
         <item quantity="other">已移除 %1$d 首歌曲</item>
     </plurals>

@@ -411,7 +411,7 @@ object PlaylistSync {
      * filed under whichever id it was downloaded from, with or without its `VL`.
      *
      * Null for an album, and for the two kinds of playlist with no YouTube copy
-     * to compare against: Spotify's own and those imported to this device.
+     * to compare against: provider's own and those imported to this device.
      */
     internal fun syncableBrowseId(record: SavedCollection): String? {
         val id = record.id

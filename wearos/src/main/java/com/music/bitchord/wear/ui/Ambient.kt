@@ -42,7 +42,7 @@ data class Ambient(
 val LocalAmbient = compositionLocalOf { Ambient() }
 
 /**
- * The player as the always-on display shows it — the way Spotify's watch app
+ * The player as the always-on display shows it — the way provider's watch app
  * does: the time at the top (the scaffold's own clock), the song and artist in
  * the middle, BitChord's mark at the bottom, and nothing else.
  *
@@ -101,7 +101,7 @@ fun AmbientPlayer(np: NowPlaying, ambient: Ambient) {
                 modifier = Modifier.widthIn(max = w * 0.68f),
             )
         }
-        // The Home page's mark, as Spotify keeps its own at the foot of the AOD.
+        // The Home page's mark, as provider keeps its own at the foot of the AOD.
         Icon(
             painter = painterResource(R.drawable.ic_logo),
             contentDescription = null,

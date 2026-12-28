@@ -144,7 +144,7 @@ import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.usesDeviceLikes
-import com.music.bitchord.data.model.isUnresolvedSpotify
+import com.music.bitchord.data.model.isUnresolvedExternal
 import com.music.bitchord.data.remote.RemoteArtworkStore
 import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.scrobbling.ListenBrainzManager
@@ -509,7 +509,7 @@ class PlaybackService : MediaLibraryService() {
                 .setMediaId(autoBrowseRowId(token, index, song.videoId, source.id))
                 .build()
         }
-        return if (withShuffle && songs.count { !it.isUnresolvedSpotify } >= 2) listOf(shuffleRow(autoShuffleId(token, source.id))) + rows else rows
+        return if (withShuffle && songs.count { !it.isUnresolvedExternal } >= 2) listOf(shuffleRow(autoShuffleId(token, source.id))) + rows else rows
     }
 
     /** Explore's categories, per account; YouTube changes them rarely, so they last the session. */
@@ -4060,7 +4060,7 @@ class PlaybackService : MediaLibraryService() {
 
         val source = request.source
         val requestedSongs = request.songs
-            .filterNot { it.isUnresolvedSpotify }
+            .filterNot { it.isUnresolvedExternal }
             .map { it.copy(
                 queueTier = QueueTier.CONTEXT,
                 playbackSource = source.title,
@@ -4072,7 +4072,7 @@ class PlaybackService : MediaLibraryService() {
         // request.startIndex counts the unfiltered list; each unresolved row dropped
         // before it shifts the tapped song down one.
         val requestedIndex = request.songs.take(request.startIndex.coerceAtLeast(0))
-            .count { !it.isUnresolvedSpotify }
+            .count { !it.isUnresolvedExternal }
             .coerceIn(requestedSongs.indices)
         val selectedKey = requestedSongs[requestedIndex].contextEntryKey()
         val contextToken = "${source.type.name}:${source.id.orEmpty()}:${UUID.randomUUID()}"
@@ -11066,7 +11066,7 @@ class PlaybackService : MediaLibraryService() {
                                 rows.isEmpty() -> listOf(
                                     createInfoItem(
                                         "msg:empty|$parentId",
-                                        getString(if (parentId.startsWith("playlist:")) R.string.spotify_empty_tracks else R.string.no_results),
+                                        getString(if (parentId.startsWith("playlist:")) R.string.external_empty_tracks else R.string.no_results),
                                     ),
                                 )
                                 else -> rows
@@ -11368,7 +11368,7 @@ class PlaybackService : MediaLibraryService() {
                     val fresh = refreshedRow(mediaSession, controller, selected!!.mediaId) ?: throw expired
                     return setMediaItemsFor(mediaSession, controller, listOf(fresh), 0, startPositionMs)
                 }
-                require(!context.page.songs[index].isUnresolvedSpotify) { "Selected track is unavailable" }
+                require(!context.page.songs[index].isUnresolvedExternal) { "Selected track is unavailable" }
                 val bounded = withContext(Dispatchers.Main) {
                     if (context.cookie != null && context.cookie != com.music.bitchord.data.innertube.Innertube.identity) throw ExpiredBrowseContextException()
                     // As the phone's playlist Shuffle button: shuffle on, for the queue about to start.
@@ -11396,8 +11396,8 @@ class PlaybackService : MediaLibraryService() {
                 if (bounded != null) return bounded
                 // Cast uses an explicit queue. Resolve browser-only ids to real tracks.
                 val songs = context.page.songs
-                val castIndex = if (shuffleAll) 0 else (0 until index).count { !songs[it].isUnresolvedSpotify }
-                val items = songs.filterNot { it.isUnresolvedSpotify }.map { it.toMediaItem() }
+                val castIndex = if (shuffleAll) 0 else (0 until index).count { !songs[it].isUnresolvedExternal }
+                val items = songs.filterNot { it.isUnresolvedExternal }.map { it.toMediaItem() }
                     .let { if (shuffleAll) it.shuffled() else it }
                 withContext(Dispatchers.Main) { clearBoundedContext() }
                 return MediaSession.MediaItemsWithStartPosition(
@@ -12770,7 +12770,7 @@ internal fun parseMoodMediaId(id: String): Pair<String, String?>? {
 
 /** Where a shuffled list starts: any row that plays, at random; null when none does. */
 internal fun shuffleStartIndex(songs: List<Song>, random: kotlin.random.Random = kotlin.random.Random): Int? =
-    songs.indices.filter { !songs[it].isUnresolvedSpotify }.randomOrNull(random)
+    songs.indices.filter { !songs[it].isUnresolvedExternal }.randomOrNull(random)
 
 /**
  * Whether an offline song answers a spoken or typed [query]: every word of it

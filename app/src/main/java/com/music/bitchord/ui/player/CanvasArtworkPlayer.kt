@@ -162,7 +162,7 @@ internal fun AndroidCanvasArtworkPlayer(
      * which is worth following as it plays rather than settling on whatever
      * colours its opening frame happened to have. That holds for every
      * source, not just
-     * [CanvasSource.SPOTIFY][com.music.bitchord.data.canvas.CanvasSource.SPOTIFY]:
+     * [CanvasSource.PROVIDER][com.music.bitchord.data.canvas.CanvasSource.PROVIDER]:
      * a clip is a clip, and one that pans or cuts changes colour under its own
      * still sleeve exactly the same way regardless of who published it. Null
      * when a caller has nothing worth re-tinting off a moving colour at all —

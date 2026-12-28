@@ -128,7 +128,7 @@ internal fun shareTimeline(lines: List<LyricsShareLine>): ShareTimeline? {
 /**
  * The lyrics card as an MP4, ready for a story.
  *
- * Under the card: the song's animated cover when [clip] is given — Spotify's
+ * Under the card: the song's animated cover when [clip] is given — provider's
  * Canvas or Apple's motion artwork, cropped to the frame, blurred and dimmed a
  * little so white type stays legible — or else the player's backdrop, still.
  *

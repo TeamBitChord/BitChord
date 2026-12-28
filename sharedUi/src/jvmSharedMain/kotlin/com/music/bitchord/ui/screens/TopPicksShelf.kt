@@ -521,12 +521,12 @@ private fun CardMotion(
     if (source == null || !LocalArtworkImages.current) return
     // Looked up whether or not the clip may play yet, so the answer is to hand
     // when it may, and the row knows which cards have one to give the slot to.
-    val disableSpotifyCanvas by PlayerSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
-    val resolvedClip by produceState<CanvasArtwork?>(null, source.key, disableSpotifyCanvas) {
-        if (disableSpotifyCanvas && value?.source == CanvasSource.SPOTIFY) value = null
+    val disableProviderCanvas by PlayerSettings.disableProviderCanvas.collectAsStateWithLifecycle()
+    val resolvedClip by produceState<CanvasArtwork?>(null, source.key, disableProviderCanvas) {
+        if (disableProviderCanvas && value?.source == CanvasSource.PROVIDER) value = null
         value = source.lookup()
     }
-    val clip = resolvedClip?.takeIf { !disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY }
+    val clip = resolvedClip?.takeIf { !disableProviderCanvas || it.source != CanvasSource.PROVIDER }
     val slot = LocalClipSlot.current
     val reportFound by rememberUpdatedState(slot?.onClipFound)
     val found = clip != null
