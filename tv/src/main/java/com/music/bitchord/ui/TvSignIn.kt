@@ -6,19 +6,20 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.music.bitchord.auth.CapturedSession
 import com.music.bitchord.auth.WebSessionMode
+import com.music.bitchord.connect.SignInAccount
 import com.music.bitchord.data.web.QuietWebChromeClient
 
 /**
- * Sign in from a bare cookie — what TV pairing hands over, where there is no
- * page to capture a session from. Everything past the session itself is the
- * phone's [MainViewModel.onWebSession].
+ * Sign in with the account a phone handed over, where there is no page to capture
+ * a session from. Everything past the session itself is the phone's
+ * [MainViewModel.onWebSession].
  */
-fun MainViewModel.onSignedIn(cookie: String, onComplete: (Boolean) -> Unit = {}) {
+fun MainViewModel.onSignedIn(account: SignInAccount, onComplete: (Boolean) -> Unit) {
     val session = CapturedSession(
-        cookie = cookie.trim(),
-        pageId = null,
-        dataSyncId = null,
-        authUser = null,
+        cookie = account.cookie,
+        pageId = account.pageId,
+        dataSyncId = account.dataSyncId,
+        authUser = account.authUser,
         visitorData = null,
         clientVersion = null,
         loggedIn = true,

@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">Войти на этом телевизоре</string>
     <string name="tv_sign_in_here_detail">Войдите в Google с помощью пульта.</string>
     <string name="tv_sign_in_phone">Войти с телефона</string>
-    <string name="tv_sign_in_phone_detail">Отсканируйте код телефоном в той же сети Wi-Fi.</string>
-    <string name="tv_phone_step_wifi">Подключите телефон к той же сети Wi-Fi, что и телевизор.</string>
-    <string name="tv_phone_step_scan">Отсканируйте код или откройте %1$s.</string>
-    <string name="tv_phone_step_finish">Следуйте инструкциям на телефоне. Телевизор войдёт сам.</string>
+    <string name="tv_sign_in_phone_detail">Подтвердите в BitChord на телефоне.</string>
     <string name="tv_back_options">Нажмите «Назад», чтобы открыть параметры</string>
     <string name="tv_previous_page">Предыдущая страница</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">Все</string>
     <string name="tv_couldnt_load">Не удалось загрузить</string>
 
-    <string name="tv_web_sign_in_title">Войти в BitChord TV</string>
-    <string name="tv_web_sign_in_subtitle">Быстрый и простой вход с телефона</string>
-    <string name="tv_web_option">Вариант 1 (самый быстрый):</string>
-    <string name="tv_web_step_open">Нажмите кнопку ниже, чтобы открыть YouTube Music в браузере.</string>
-    <string name="tv_web_step_sign_in">Войдите в аккаунт Google, если ещё не вошли.</string>
-    <string name="tv_web_step_return">Вернитесь сюда и вставьте файл cookie.</string>
-    <string name="tv_web_open">Открыть YouTube Music на этом телефоне</string>
-    <string name="tv_web_paste_title">Вставьте данные сеанса</string>
-    <string name="tv_web_paste_message">Вставьте cookie сеанса или заголовки YouTube Music, чтобы сразу войти на телевизоре:</string>
-    <string name="tv_web_paste_hint">Вставьте сюда SAPISID или cookie сеанса…</string>
-    <string name="tv_web_connect">Подключить аккаунт к телевизору</string>
-    <string name="tv_web_no_cookie">Файл cookie не найден. Следуйте инструкциям.</string>
-    <string name="tv_web_paired">Сопряжение выполнено</string>
-    <string name="tv_web_paired_message">BitChord TV подключён. Управляйте воспроизведением с помощью пульта в телефоне.</string>
-    <string name="tv_web_open_remote">Открыть пульт ТВ</string>
-    <string name="tv_web_remote_title">Пульт BitChord TV</string>
-    <string name="tv_web_connecting">Подключение к BitChord TV</string>
-    <string name="tv_web_search_hint">Найдите песню для воспроизведения на телевизоре…</string>
-    <string name="tv_web_playing">Воспроизводится на телевизоре: %1$s</string>
+    <string name="tv_phone_find">Откройте последнюю версию BitChord на телефоне, где выполнен вход, в той же сети Wi-Fi, что и этот телевизор.</string>
+    <string name="tv_phone_approve">Убедитесь, что %1$s показывает этот код, и подтвердите там.</string>
+    <string name="tv_phone_signed_out">На %1$s не выполнен вход. Сначала войдите там, затем повторите попытку.</string>
+    <string name="tv_phone_failed">Не получилось. Выберите телефон, чтобы повторить попытку.</string>
+    <string name="tv_voice_search">Голосовой поиск</string>
+    <string name="tv_voice_listening">Говорите</string>
+    <string name="tv_voice_unavailable">Голосовой поиск недоступен на этом телевизоре</string>
 </resources>

@@ -2,6 +2,7 @@ package com.music.bitchord.connect
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -17,6 +18,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.R
+import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.lyrics.LyricAlignment
 import com.music.bitchord.data.lyrics.LyricLine
@@ -117,7 +119,14 @@ object LanConnect {
     }
 
     /** A desktop asking to pair; both screens show [code]. */
-    data class PairingRequest(val name: String, val platform: String, val form: String, val code: String)
+    data class PairingRequest(
+        val name: String,
+        val platform: String,
+        val form: String,
+        val code: String,
+        /** A TV asking for this phone's account, rather than a computer asking to pair. */
+        val signIn: Boolean = false,
+    )
 
     private val _peers = MutableStateFlow<List<Peer>>(emptyList())
     val peers: StateFlow<List<Peer>> = _peers.asStateFlow()
@@ -480,6 +489,8 @@ object LanConnect {
             setAttribute("id", store?.deviceId)
             setAttribute("v", ConnectProtocol.VERSION.toString())
             setAttribute("platform", "android")
+            // What a TV looks for: a phone that can sign it in. See [SignInHandoff].
+            if (!isTv()) setAttribute("signin", "1")
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) {
@@ -550,7 +561,9 @@ object LanConnect {
                 session.run(ready = true)
             }
             is Frame.Text -> {
-                val offer = decode(next.readText()) as? PairOffer
+                val message = decode(next.readText())
+                if (message is SignInRequest) return answerSignIn(ws, s, hello, serverNonce, message)
+                val offer = message as? PairOffer
                     ?: return ws.close(CloseReason(CloseReason.Codes.PROTOCOL_ERROR, "pair"))
                 val key = pair(ws, s, hello, clientNonce, serverNonce, offer) ?: return
                 val session = Session(hello, ws, channelFor(key, clientNonce, serverNonce))
@@ -612,6 +625,38 @@ object LanConnect {
             _paired.value = s.paired()
             return key
         } finally {
+            _pairing.value = null
+            pairingDecision = null
+        }
+    }
+
+    /** A TV on this network asking to be signed in: the listener checks the code and says so, or nothing is sent. */
+    private suspend fun answerSignIn(
+        ws: DefaultWebSocketServerSession,
+        s: ConnectStore,
+        hello: Hello,
+        serverNonce: ByteArray,
+        request: SignInRequest,
+    ) {
+        val session = if (isTv()) null else AuthStore(app).activeSession
+        if (session == null) return ws.sendText(ConnectError("signed-out"))
+        if (pairingDecision != null) return ws.sendText(ConnectError("busy"))
+        val decision = CompletableDeferred<Boolean>()
+        pairingDecision = decision
+        // The TV gave up: take the question down with it.
+        val hangUp = scope.launch {
+            ws.closeReason.await()
+            decision.complete(false)
+        }
+        try {
+            SignInHandoff.answer(ws, hello, s.deviceId, serverNonce, request) { code ->
+                _pairing.value = PairingRequest(hello.name, hello.platform, hello.form, code, signIn = true)
+                val profile = session.profiles.firstOrNull { it.profileId == session.activeProfileId }
+                SignInAccount(session.cookie, profile?.pageId, profile?.dataSyncId, profile?.authUser)
+                    .takeIf { withTimeoutOrNull(90_000) { decision.await() } == true }
+            }
+        } finally {
+            hangUp.cancel()
             _pairing.value = null
             pairingDecision = null
         }
@@ -984,6 +1029,8 @@ object LanConnect {
     }
 
     // ---- Helpers -------------------------------------------------------------------------
+
+    private fun isTv(): Boolean = app.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
     private fun form(): String =
         if (app.resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"

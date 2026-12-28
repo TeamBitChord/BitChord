@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">このテレビでログイン</string>
     <string name="tv_sign_in_here_detail">リモコンでGoogleにログインします。</string>
     <string name="tv_sign_in_phone">スマートフォンでログイン</string>
-    <string name="tv_sign_in_phone_detail">同じWi-Fiのスマートフォンでコードをスキャンします。</string>
-    <string name="tv_phone_step_wifi">スマートフォンをこのテレビと同じWi-Fiに接続します。</string>
-    <string name="tv_phone_step_scan">コードをスキャンするか、%1$s を開きます。</string>
-    <string name="tv_phone_step_finish">スマートフォンの手順に従ってください。テレビは自動でログインします。</string>
+    <string name="tv_sign_in_phone_detail">スマートフォンのBitChordで承認します。</string>
     <string name="tv_back_options">戻るボタンでオプションを表示</string>
     <string name="tv_previous_page">前のページ</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">すべて</string>
     <string name="tv_couldnt_load">読み込めませんでした</string>
 
-    <string name="tv_web_sign_in_title">BitChord TVにログイン</string>
-    <string name="tv_web_sign_in_subtitle">スマートフォンからすばやく簡単にログイン</string>
-    <string name="tv_web_option">方法1（最速）：</string>
-    <string name="tv_web_step_open">下のボタンをタップして、ブラウザでYouTube Musicを開きます。</string>
-    <string name="tv_web_step_sign_in">まだの場合はGoogleアカウントでログインします。</string>
-    <string name="tv_web_step_return">ここに戻ってCookieを貼り付けます。</string>
-    <string name="tv_web_open">このスマートフォンでYouTube Musicを開く</string>
-    <string name="tv_web_paste_title">セッションを貼り付け</string>
-    <string name="tv_web_paste_message">YouTube MusicのセッションCookieまたはヘッダーを貼り付けると、すぐにテレビでログインできます：</string>
-    <string name="tv_web_paste_hint">SAPISIDまたはセッションCookieをここに貼り付け…</string>
-    <string name="tv_web_connect">アカウントをテレビに接続</string>
-    <string name="tv_web_no_cookie">Cookieが見つかりません。手順に従ってください。</string>
-    <string name="tv_web_paired">ペア設定が完了しました</string>
-    <string name="tv_web_paired_message">BitChord TVに接続しました。スマートフォンのリモコンで再生を操作できます。</string>
-    <string name="tv_web_open_remote">テレビのリモコンを開く</string>
-    <string name="tv_web_remote_title">BitChord TVリモコン</string>
-    <string name="tv_web_connecting">BitChord TVに接続中</string>
-    <string name="tv_web_search_hint">テレビで再生する曲を検索…</string>
-    <string name="tv_web_playing">%1$sをテレビで再生中</string>
+    <string name="tv_phone_find">このテレビと同じWi-Fiに接続した、ログイン済みのスマートフォンで最新のBitChordを開いてください。</string>
+    <string name="tv_phone_approve">%1$sにこのコードが表示されていることを確認し、そちらで承認してください。</string>
+    <string name="tv_phone_signed_out">%1$sはログインしていません。先にそちらでログインしてから、もう一度お試しください。</string>
+    <string name="tv_phone_failed">うまくいきませんでした。もう一度試すにはスマートフォンを選んでください。</string>
+    <string name="tv_voice_search">音声検索</string>
+    <string name="tv_voice_listening">お話しください</string>
+    <string name="tv_voice_unavailable">このテレビでは音声検索を利用できません</string>
 </resources>

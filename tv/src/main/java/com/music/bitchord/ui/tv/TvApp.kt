@@ -286,7 +286,6 @@ fun TvApp(
                     sessionAuthenticated = true
                     showAccountDialog = false
                 },
-                allowPhoneSignIn = false,
             )
         }
 

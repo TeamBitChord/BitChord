@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">이 TV에서 로그인</string>
     <string name="tv_sign_in_here_detail">리모컨으로 Google에 로그인하세요.</string>
     <string name="tv_sign_in_phone">휴대전화로 로그인</string>
-    <string name="tv_sign_in_phone_detail">같은 Wi-Fi에 연결된 휴대전화로 코드를 스캔하세요.</string>
-    <string name="tv_phone_step_wifi">휴대전화를 이 TV와 같은 Wi-Fi에 연결하세요.</string>
-    <string name="tv_phone_step_scan">코드를 스캔하거나 %1$s 주소를 여세요.</string>
-    <string name="tv_phone_step_finish">휴대전화의 안내를 따르세요. TV는 자동으로 로그인됩니다.</string>
+    <string name="tv_sign_in_phone_detail">휴대전화의 BitChord에서 승인하세요.</string>
     <string name="tv_back_options">뒤로 버튼을 누르면 옵션이 표시됩니다</string>
     <string name="tv_previous_page">이전 페이지</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">전체</string>
     <string name="tv_couldnt_load">불러올 수 없음</string>
 
-    <string name="tv_web_sign_in_title">BitChord TV에 로그인</string>
-    <string name="tv_web_sign_in_subtitle">휴대전화로 빠르고 간편하게 로그인</string>
-    <string name="tv_web_option">방법 1(가장 빠름):</string>
-    <string name="tv_web_step_open">아래 버튼을 탭하여 브라우저에서 YouTube Music을 여세요.</string>
-    <string name="tv_web_step_sign_in">아직 로그인하지 않았다면 Google 계정으로 로그인하세요.</string>
-    <string name="tv_web_step_return">여기로 돌아와 쿠키를 붙여넣으세요.</string>
-    <string name="tv_web_open">이 휴대전화에서 YouTube Music 열기</string>
-    <string name="tv_web_paste_title">세션 붙여넣기</string>
-    <string name="tv_web_paste_message">YouTube Music 세션 쿠키 또는 헤더를 붙여넣으면 TV에서 바로 로그인됩니다.</string>
-    <string name="tv_web_paste_hint">SAPISID 또는 세션 쿠키를 여기에 붙여넣기…</string>
-    <string name="tv_web_connect">TV에 계정 연결</string>
-    <string name="tv_web_no_cookie">쿠키가 감지되지 않았습니다. 안내를 따라 주세요.</string>
-    <string name="tv_web_paired">페어링 완료</string>
-    <string name="tv_web_paired_message">BitChord TV가 연결되었습니다. 휴대전화 리모컨으로 재생을 제어할 수 있습니다.</string>
-    <string name="tv_web_open_remote">TV 리모컨 열기</string>
-    <string name="tv_web_remote_title">BitChord TV 리모컨</string>
-    <string name="tv_web_connecting">BitChord TV에 연결 중</string>
-    <string name="tv_web_search_hint">TV에서 재생할 노래 검색…</string>
-    <string name="tv_web_playing">TV에서 %1$s 재생 중</string>
+    <string name="tv_phone_find">이 TV와 같은 Wi-Fi에 연결되고 로그인된 휴대전화에서 최신 BitChord를 여세요.</string>
+    <string name="tv_phone_approve">%1$s에 이 코드가 표시되는지 확인한 다음 그곳에서 승인하세요.</string>
+    <string name="tv_phone_signed_out">%1$s에 로그인되어 있지 않습니다. 먼저 그곳에서 로그인한 다음 다시 시도하세요.</string>
+    <string name="tv_phone_failed">실패했습니다. 다시 시도하려면 휴대전화를 선택하세요.</string>
+    <string name="tv_voice_search">음성 검색</string>
+    <string name="tv_voice_listening">지금 말하세요</string>
+    <string name="tv_voice_unavailable">이 TV에서는 음성 검색을 사용할 수 없습니다</string>
 </resources>

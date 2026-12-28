@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">Đăng nhập trên TV này</string>
     <string name="tv_sign_in_here_detail">Dùng điều khiển từ xa để đăng nhập Google.</string>
     <string name="tv_sign_in_phone">Đăng nhập bằng điện thoại</string>
-    <string name="tv_sign_in_phone_detail">Quét mã bằng điện thoại dùng cùng mạng Wi-Fi.</string>
-    <string name="tv_phone_step_wifi">Kết nối điện thoại với cùng mạng Wi-Fi với TV này.</string>
-    <string name="tv_phone_step_scan">Quét mã hoặc mở %1$s.</string>
-    <string name="tv_phone_step_finish">Làm theo các bước trên điện thoại. TV sẽ tự đăng nhập.</string>
+    <string name="tv_sign_in_phone_detail">Phê duyệt trong BitChord trên điện thoại của bạn.</string>
     <string name="tv_back_options">Nhấn Quay lại để xem tùy chọn</string>
     <string name="tv_previous_page">Trang trước</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">Tất cả</string>
     <string name="tv_couldnt_load">Không thể tải</string>
 
-    <string name="tv_web_sign_in_title">Đăng nhập BitChord TV</string>
-    <string name="tv_web_sign_in_subtitle">Đăng nhập nhanh chóng và dễ dàng từ điện thoại</string>
-    <string name="tv_web_option">Cách 1 (nhanh nhất):</string>
-    <string name="tv_web_step_open">Nhấn nút bên dưới để mở YouTube Music trong trình duyệt.</string>
-    <string name="tv_web_step_sign_in">Đăng nhập bằng tài khoản Google nếu bạn chưa đăng nhập.</string>
-    <string name="tv_web_step_return">Quay lại đây và dán cookie của bạn.</string>
-    <string name="tv_web_open">Mở YouTube Music trên điện thoại này</string>
-    <string name="tv_web_paste_title">Dán phiên của bạn</string>
-    <string name="tv_web_paste_message">Dán cookie phiên hoặc tiêu đề của YouTube Music để đăng nhập ngay trên TV:</string>
-    <string name="tv_web_paste_hint">Dán SAPISID hoặc cookie phiên vào đây…</string>
-    <string name="tv_web_connect">Kết nối tài khoản với TV</string>
-    <string name="tv_web_no_cookie">Không phát hiện cookie. Vui lòng làm theo hướng dẫn.</string>
-    <string name="tv_web_paired">Ghép đôi thành công</string>
-    <string name="tv_web_paired_message">BitChord TV đã được kết nối. Bạn có thể dùng điều khiển trên điện thoại để điều khiển phát nhạc.</string>
-    <string name="tv_web_open_remote">Mở điều khiển TV</string>
-    <string name="tv_web_remote_title">Điều khiển BitChord TV</string>
-    <string name="tv_web_connecting">Đang kết nối với BitChord TV</string>
-    <string name="tv_web_search_hint">Tìm bài hát để phát trên TV…</string>
-    <string name="tv_web_playing">Đang phát %1$s trên TV</string>
+    <string name="tv_phone_find">Mở BitChord phiên bản mới nhất trên điện thoại đã đăng nhập, dùng cùng mạng Wi-Fi với TV này.</string>
+    <string name="tv_phone_approve">Kiểm tra xem %1$s có hiển thị mã này không, rồi phê duyệt trên đó.</string>
+    <string name="tv_phone_signed_out">%1$s chưa đăng nhập. Hãy đăng nhập trên đó trước rồi thử lại.</string>
+    <string name="tv_phone_failed">Không thành công. Chọn điện thoại của bạn để thử lại.</string>
+    <string name="tv_voice_search">Tìm kiếm bằng giọng nói</string>
+    <string name="tv_voice_listening">Hãy nói</string>
+    <string name="tv_voice_unavailable">TV này không hỗ trợ tìm kiếm bằng giọng nói</string>
 </resources>

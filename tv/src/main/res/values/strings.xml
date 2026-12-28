@@ -56,10 +56,7 @@
     <string name="tv_sign_in_here">Sign in on this TV</string>
     <string name="tv_sign_in_here_detail">Use the remote to sign in to Google.</string>
     <string name="tv_sign_in_phone">Sign in with your phone</string>
-    <string name="tv_sign_in_phone_detail">Scan a code with a phone on the same Wi-Fi.</string>
-    <string name="tv_phone_step_wifi">Connect your phone to the same Wi-Fi as this TV.</string>
-    <string name="tv_phone_step_scan">Scan the code, or open %1$s.</string>
-    <string name="tv_phone_step_finish">Follow the steps on your phone. This TV signs in by itself.</string>
+    <string name="tv_sign_in_phone_detail">Approve it in BitChord on your phone.</string>
     <string name="tv_back_options">Press Back for options</string>
     <string name="tv_previous_page">Previous page</string>
 
@@ -130,23 +127,11 @@
     <string name="tv_filter_all">All</string>
     <string name="tv_couldnt_load">Couldn\'t load</string>
 
-    <string name="tv_web_sign_in_title">Sign in to BitChord TV</string>
-    <string name="tv_web_sign_in_subtitle">Quick and easy sign-in from your phone</string>
-    <string name="tv_web_option">Option 1 (fastest):</string>
-    <string name="tv_web_step_open">Tap the button below to open YouTube Music in your browser.</string>
-    <string name="tv_web_step_sign_in">Sign in with your Google account if you aren\'t already.</string>
-    <string name="tv_web_step_return">Return here and paste your cookie.</string>
-    <string name="tv_web_open">Open YouTube Music on this phone</string>
-    <string name="tv_web_paste_title">Paste your session</string>
-    <string name="tv_web_paste_message">Paste your YouTube Music session cookie or headers to sign in on the TV right away:</string>
-    <string name="tv_web_paste_hint">Paste SAPISID or session cookie here…</string>
-    <string name="tv_web_connect">Connect account to TV</string>
-    <string name="tv_web_no_cookie">No cookie detected. Please follow the instructions.</string>
-    <string name="tv_web_paired">Paired successfully</string>
-    <string name="tv_web_paired_message">Your BitChord TV is now connected. You can use the phone remote to control playback.</string>
-    <string name="tv_web_open_remote">Open TV remote</string>
-    <string name="tv_web_remote_title">BitChord TV remote</string>
-    <string name="tv_web_connecting">Connecting to BitChord TV</string>
-    <string name="tv_web_search_hint">Search for a song to play on the TV…</string>
-    <string name="tv_web_playing">Playing %1$s on the TV</string>
+    <string name="tv_phone_find">Open the latest BitChord on a phone that is signed in, on the same Wi-Fi as this TV.</string>
+    <string name="tv_phone_approve">Check that %1$s shows this code, then approve it there.</string>
+    <string name="tv_phone_signed_out">%1$s isn\'t signed in. Sign in there first, then try again.</string>
+    <string name="tv_phone_failed">That didn\'t work. Choose your phone to try again.</string>
+    <string name="tv_voice_search">Voice search</string>
+    <string name="tv_voice_listening">Speak now</string>
+    <string name="tv_voice_unavailable">Voice search is unavailable on this TV</string>
 </resources>

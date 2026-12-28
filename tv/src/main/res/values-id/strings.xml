@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">Masuk di TV ini</string>
     <string name="tv_sign_in_here_detail">Gunakan remote untuk masuk ke Google.</string>
     <string name="tv_sign_in_phone">Masuk dengan ponsel</string>
-    <string name="tv_sign_in_phone_detail">Pindai kode dengan ponsel di Wi-Fi yang sama.</string>
-    <string name="tv_phone_step_wifi">Hubungkan ponsel ke Wi-Fi yang sama dengan TV ini.</string>
-    <string name="tv_phone_step_scan">Pindai kodenya, atau buka %1$s.</string>
-    <string name="tv_phone_step_finish">Ikuti langkah-langkah di ponsel. TV ini akan masuk sendiri.</string>
+    <string name="tv_sign_in_phone_detail">Setujui di BitChord di ponsel Anda.</string>
     <string name="tv_back_options">Tekan Kembali untuk opsi</string>
     <string name="tv_previous_page">Halaman sebelumnya</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">Semua</string>
     <string name="tv_couldnt_load">Tidak dapat memuat</string>
 
-    <string name="tv_web_sign_in_title">Masuk ke BitChord TV</string>
-    <string name="tv_web_sign_in_subtitle">Masuk dengan cepat dan mudah dari ponsel</string>
-    <string name="tv_web_option">Opsi 1 (tercepat):</string>
-    <string name="tv_web_step_open">Ketuk tombol di bawah untuk membuka YouTube Music di browser.</string>
-    <string name="tv_web_step_sign_in">Masuk dengan akun Google jika belum.</string>
-    <string name="tv_web_step_return">Kembali ke sini dan tempel cookie Anda.</string>
-    <string name="tv_web_open">Buka YouTube Music di ponsel ini</string>
-    <string name="tv_web_paste_title">Tempel sesi Anda</string>
-    <string name="tv_web_paste_message">Tempel cookie sesi atau header YouTube Music untuk langsung masuk di TV:</string>
-    <string name="tv_web_paste_hint">Tempel SAPISID atau cookie sesi di sini…</string>
-    <string name="tv_web_connect">Hubungkan akun ke TV</string>
-    <string name="tv_web_no_cookie">Cookie tidak terdeteksi. Ikuti petunjuknya.</string>
-    <string name="tv_web_paired">Berhasil disandingkan</string>
-    <string name="tv_web_paired_message">BitChord TV Anda sudah terhubung. Anda dapat memakai remote di ponsel untuk mengontrol pemutaran.</string>
-    <string name="tv_web_open_remote">Buka remote TV</string>
-    <string name="tv_web_remote_title">Remote BitChord TV</string>
-    <string name="tv_web_connecting">Menghubungkan ke BitChord TV</string>
-    <string name="tv_web_search_hint">Cari lagu untuk diputar di TV…</string>
-    <string name="tv_web_playing">Memutar %1$s di TV</string>
+    <string name="tv_phone_find">Buka BitChord terbaru di ponsel yang sudah masuk akun, di Wi-Fi yang sama dengan TV ini.</string>
+    <string name="tv_phone_approve">Pastikan %1$s menampilkan kode ini, lalu setujui di sana.</string>
+    <string name="tv_phone_signed_out">%1$s belum masuk akun. Masuk di sana dulu, lalu coba lagi.</string>
+    <string name="tv_phone_failed">Tidak berhasil. Pilih ponsel Anda untuk mencoba lagi.</string>
+    <string name="tv_voice_search">Penelusuran suara</string>
+    <string name="tv_voice_listening">Bicaralah sekarang</string>
+    <string name="tv_voice_unavailable">Penelusuran suara tidak tersedia di TV ini</string>
 </resources>

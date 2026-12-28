@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">ลงชื่อเข้าใช้บนทีวีเครื่องนี้</string>
     <string name="tv_sign_in_here_detail">ใช้รีโมตเพื่อลงชื่อเข้าใช้ Google</string>
     <string name="tv_sign_in_phone">ลงชื่อเข้าใช้ด้วยโทรศัพท์</string>
-    <string name="tv_sign_in_phone_detail">สแกนรหัสด้วยโทรศัพท์ที่ใช้ Wi-Fi เดียวกัน</string>
-    <string name="tv_phone_step_wifi">เชื่อมต่อโทรศัพท์กับ Wi-Fi เดียวกับทีวีเครื่องนี้</string>
-    <string name="tv_phone_step_scan">สแกนรหัส หรือเปิด %1$s</string>
-    <string name="tv_phone_step_finish">ทำตามขั้นตอนบนโทรศัพท์ ทีวีจะลงชื่อเข้าใช้เอง</string>
+    <string name="tv_sign_in_phone_detail">อนุมัติใน BitChord บนโทรศัพท์ของคุณ</string>
     <string name="tv_back_options">กดย้อนกลับเพื่อดูตัวเลือก</string>
     <string name="tv_previous_page">หน้าก่อนหน้า</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">ทั้งหมด</string>
     <string name="tv_couldnt_load">โหลดไม่สำเร็จ</string>
 
-    <string name="tv_web_sign_in_title">ลงชื่อเข้าใช้ BitChord TV</string>
-    <string name="tv_web_sign_in_subtitle">ลงชื่อเข้าใช้จากโทรศัพท์ได้อย่างรวดเร็วและง่ายดาย</string>
-    <string name="tv_web_option">ตัวเลือกที่ 1 (เร็วที่สุด):</string>
-    <string name="tv_web_step_open">แตะปุ่มด้านล่างเพื่อเปิด YouTube Music ในเบราว์เซอร์</string>
-    <string name="tv_web_step_sign_in">ลงชื่อเข้าใช้ด้วยบัญชี Google หากยังไม่ได้ลงชื่อเข้าใช้</string>
-    <string name="tv_web_step_return">กลับมาที่นี่แล้ววางคุกกี้ของคุณ</string>
-    <string name="tv_web_open">เปิด YouTube Music บนโทรศัพท์เครื่องนี้</string>
-    <string name="tv_web_paste_title">วางเซสชันของคุณ</string>
-    <string name="tv_web_paste_message">วางคุกกี้เซสชันหรือส่วนหัวของ YouTube Music เพื่อลงชื่อเข้าใช้บนทีวีทันที:</string>
-    <string name="tv_web_paste_hint">วาง SAPISID หรือคุกกี้เซสชันที่นี่…</string>
-    <string name="tv_web_connect">เชื่อมต่อบัญชีกับทีวี</string>
-    <string name="tv_web_no_cookie">ไม่พบคุกกี้ โปรดทำตามคำแนะนำ</string>
-    <string name="tv_web_paired">จับคู่สำเร็จ</string>
-    <string name="tv_web_paired_message">BitChord TV เชื่อมต่อแล้ว คุณใช้รีโมตบนโทรศัพท์ควบคุมการเล่นได้</string>
-    <string name="tv_web_open_remote">เปิดรีโมตทีวี</string>
-    <string name="tv_web_remote_title">รีโมต BitChord TV</string>
-    <string name="tv_web_connecting">กำลังเชื่อมต่อกับ BitChord TV</string>
-    <string name="tv_web_search_hint">ค้นหาเพลงเพื่อเล่นบนทีวี…</string>
-    <string name="tv_web_playing">กำลังเล่น %1$s บนทีวี</string>
+    <string name="tv_phone_find">เปิด BitChord เวอร์ชันล่าสุดบนโทรศัพท์ที่ลงชื่อเข้าใช้แล้ว และใช้ Wi-Fi เดียวกับทีวีเครื่องนี้</string>
+    <string name="tv_phone_approve">ตรวจสอบว่า %1$s แสดงรหัสนี้ แล้วอนุมัติที่นั่น</string>
+    <string name="tv_phone_signed_out">%1$s ยังไม่ได้ลงชื่อเข้าใช้ ลงชื่อเข้าใช้ที่นั่นก่อน แล้วลองอีกครั้ง</string>
+    <string name="tv_phone_failed">ไม่สำเร็จ เลือกโทรศัพท์ของคุณเพื่อลองอีกครั้ง</string>
+    <string name="tv_voice_search">ค้นหาด้วยเสียง</string>
+    <string name="tv_voice_listening">พูดได้เลย</string>
+    <string name="tv_voice_unavailable">ทีวีเครื่องนี้ไม่รองรับการค้นหาด้วยเสียง</string>
 </resources>

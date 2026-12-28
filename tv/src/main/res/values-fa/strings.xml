@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">ورود در این تلویزیون</string>
     <string name="tv_sign_in_here_detail">با کنترل از راه دور وارد Google شوید.</string>
     <string name="tv_sign_in_phone">ورود با تلفن</string>
-    <string name="tv_sign_in_phone_detail">کد را با تلفنی در همان شبکهٔ Wi-Fi اسکن کنید.</string>
-    <string name="tv_phone_step_wifi">تلفن خود را به همان Wi-Fi این تلویزیون وصل کنید.</string>
-    <string name="tv_phone_step_scan">کد را اسکن کنید یا %1$s را باز کنید.</string>
-    <string name="tv_phone_step_finish">مراحل را در تلفن دنبال کنید. تلویزیون خودش وارد می‌شود.</string>
+    <string name="tv_sign_in_phone_detail">در BitChord روی تلفنتان تأیید کنید.</string>
     <string name="tv_back_options">برای گزینه‌ها دکمهٔ بازگشت را فشار دهید</string>
     <string name="tv_previous_page">صفحهٔ قبلی</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">همه</string>
     <string name="tv_couldnt_load">بار نشد</string>
 
-    <string name="tv_web_sign_in_title">ورود به BitChord TV</string>
-    <string name="tv_web_sign_in_subtitle">ورود سریع و آسان از تلفن</string>
-    <string name="tv_web_option">گزینهٔ ۱ (سریع‌ترین):</string>
-    <string name="tv_web_step_open">برای باز کردن YouTube Music در مرورگر، روی دکمهٔ زیر ضربه بزنید.</string>
-    <string name="tv_web_step_sign_in">اگر هنوز وارد نشده‌اید، با حساب Google خود وارد شوید.</string>
-    <string name="tv_web_step_return">به اینجا برگردید و کوکی خود را جای‌گذاری کنید.</string>
-    <string name="tv_web_open">باز کردن YouTube Music در این تلفن</string>
-    <string name="tv_web_paste_title">نشست خود را جای‌گذاری کنید</string>
-    <string name="tv_web_paste_message">برای ورود فوری در تلویزیون، کوکی نشست یا سرآیندهای YouTube Music را جای‌گذاری کنید:</string>
-    <string name="tv_web_paste_hint">SAPISID یا کوکی نشست را اینجا جای‌گذاری کنید…</string>
-    <string name="tv_web_connect">اتصال حساب به تلویزیون</string>
-    <string name="tv_web_no_cookie">کوکی‌ای پیدا نشد. لطفاً دستورالعمل‌ها را دنبال کنید.</string>
-    <string name="tv_web_paired">جفت‌سازی انجام شد</string>
-    <string name="tv_web_paired_message">BitChord TV شما اکنون متصل است. می‌توانید با کنترل تلفن، پخش را کنترل کنید.</string>
-    <string name="tv_web_open_remote">باز کردن کنترل تلویزیون</string>
-    <string name="tv_web_remote_title">کنترل BitChord TV</string>
-    <string name="tv_web_connecting">در حال اتصال به BitChord TV</string>
-    <string name="tv_web_search_hint">آهنگی برای پخش در تلویزیون جستجو کنید…</string>
-    <string name="tv_web_playing">%1$s در تلویزیون پخش می‌شود</string>
+    <string name="tv_phone_find">جدیدترین BitChord را در تلفنی که وارد حساب شده و به همان Wi-Fi این تلویزیون وصل است باز کنید.</string>
+    <string name="tv_phone_approve">مطمئن شوید %1$s این کد را نشان می‌دهد، سپس همان‌جا تأیید کنید.</string>
+    <string name="tv_phone_signed_out">%1$s وارد حساب نشده است. اول آنجا وارد شوید و دوباره امتحان کنید.</string>
+    <string name="tv_phone_failed">نشد. برای امتحان دوباره تلفنتان را انتخاب کنید.</string>
+    <string name="tv_voice_search">جستجوی صوتی</string>
+    <string name="tv_voice_listening">اکنون صحبت کنید</string>
+    <string name="tv_voice_unavailable">جستجوی صوتی در این تلویزیون در دسترس نیست</string>
 </resources>

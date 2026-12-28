@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">Auf diesem Fernseher anmelden</string>
     <string name="tv_sign_in_here_detail">Melde dich mit der Fernbedienung bei Google an.</string>
     <string name="tv_sign_in_phone">Mit dem Smartphone anmelden</string>
-    <string name="tv_sign_in_phone_detail">Scanne einen Code mit einem Smartphone im selben WLAN.</string>
-    <string name="tv_phone_step_wifi">Verbinde dein Smartphone mit demselben WLAN wie diesen Fernseher.</string>
-    <string name="tv_phone_step_scan">Scanne den Code oder öffne %1$s.</string>
-    <string name="tv_phone_step_finish">Folge den Schritten auf dem Smartphone. Der Fernseher meldet sich von selbst an.</string>
+    <string name="tv_sign_in_phone_detail">Bestätige es in BitChord auf deinem Smartphone.</string>
     <string name="tv_back_options">Zurück-Taste für Optionen drücken</string>
     <string name="tv_previous_page">Vorherige Seite</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">Alle</string>
     <string name="tv_couldnt_load">Laden fehlgeschlagen</string>
 
-    <string name="tv_web_sign_in_title">Bei BitChord TV anmelden</string>
-    <string name="tv_web_sign_in_subtitle">Schnell und einfach vom Smartphone aus anmelden</string>
-    <string name="tv_web_option">Option 1 (am schnellsten):</string>
-    <string name="tv_web_step_open">Tippe auf die Schaltfläche unten, um YouTube Music im Browser zu öffnen.</string>
-    <string name="tv_web_step_sign_in">Melde dich mit deinem Google-Konto an, falls noch nicht geschehen.</string>
-    <string name="tv_web_step_return">Kehre hierher zurück und füge dein Cookie ein.</string>
-    <string name="tv_web_open">YouTube Music auf diesem Smartphone öffnen</string>
-    <string name="tv_web_paste_title">Sitzung einfügen</string>
-    <string name="tv_web_paste_message">Füge das Sitzungs-Cookie oder die Header von YouTube Music ein, um dich sofort auf dem Fernseher anzumelden:</string>
-    <string name="tv_web_paste_hint">SAPISID oder Sitzungs-Cookie hier einfügen…</string>
-    <string name="tv_web_connect">Konto mit Fernseher verbinden</string>
-    <string name="tv_web_no_cookie">Kein Cookie erkannt. Bitte folge der Anleitung.</string>
-    <string name="tv_web_paired">Erfolgreich gekoppelt</string>
-    <string name="tv_web_paired_message">Dein BitChord TV ist jetzt verbunden. Du kannst die Wiedergabe mit der Fernbedienung auf dem Smartphone steuern.</string>
-    <string name="tv_web_open_remote">TV-Fernbedienung öffnen</string>
-    <string name="tv_web_remote_title">BitChord-TV-Fernbedienung</string>
-    <string name="tv_web_connecting">Verbindung zu BitChord TV wird hergestellt</string>
-    <string name="tv_web_search_hint">Song suchen und auf dem Fernseher abspielen…</string>
-    <string name="tv_web_playing">%1$s wird auf dem Fernseher abgespielt</string>
+    <string name="tv_phone_find">Öffne das neueste BitChord auf einem angemeldeten Smartphone im selben WLAN wie dieser Fernseher.</string>
+    <string name="tv_phone_approve">Prüfe, ob %1$s diesen Code anzeigt, und bestätige dort.</string>
+    <string name="tv_phone_signed_out">%1$s ist nicht angemeldet. Melde dich zuerst dort an und versuche es erneut.</string>
+    <string name="tv_phone_failed">Das hat nicht geklappt. Wähle dein Smartphone, um es erneut zu versuchen.</string>
+    <string name="tv_voice_search">Sprachsuche</string>
+    <string name="tv_voice_listening">Jetzt sprechen</string>
+    <string name="tv_voice_unavailable">Die Sprachsuche ist auf diesem Fernseher nicht verfügbar</string>
 </resources>

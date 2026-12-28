@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">Bu TV\'de giriş yap</string>
     <string name="tv_sign_in_here_detail">Google\'a kumandayla giriş yapın.</string>
     <string name="tv_sign_in_phone">Telefonla giriş yap</string>
-    <string name="tv_sign_in_phone_detail">Aynı Wi-Fi ağındaki bir telefonla kod tarayın.</string>
-    <string name="tv_phone_step_wifi">Telefonunuzu bu TV ile aynı Wi-Fi ağına bağlayın.</string>
-    <string name="tv_phone_step_scan">Kodu tarayın veya %1$s adresini açın.</string>
-    <string name="tv_phone_step_finish">Telefonunuzdaki adımları izleyin. TV kendiliğinden giriş yapar.</string>
+    <string name="tv_sign_in_phone_detail">Telefonundaki BitChord\'da onayla.</string>
     <string name="tv_back_options">Seçenekler için Geri tuşuna basın</string>
     <string name="tv_previous_page">Önceki sayfa</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">Tümü</string>
     <string name="tv_couldnt_load">Yüklenemedi</string>
 
-    <string name="tv_web_sign_in_title">BitChord TV\'ye giriş yap</string>
-    <string name="tv_web_sign_in_subtitle">Telefonunuzdan hızlı ve kolay giriş</string>
-    <string name="tv_web_option">Seçenek 1 (en hızlı):</string>
-    <string name="tv_web_step_open">YouTube Music\'i tarayıcınızda açmak için aşağıdaki düğmeye dokunun.</string>
-    <string name="tv_web_step_sign_in">Henüz yapmadıysanız Google hesabınızla giriş yapın.</string>
-    <string name="tv_web_step_return">Buraya dönüp çerezinizi yapıştırın.</string>
-    <string name="tv_web_open">YouTube Music\'i bu telefonda aç</string>
-    <string name="tv_web_paste_title">Oturumunuzu yapıştırın</string>
-    <string name="tv_web_paste_message">TV\'de hemen giriş yapmak için YouTube Music oturum çerezinizi veya üst bilgilerinizi yapıştırın:</string>
-    <string name="tv_web_paste_hint">SAPISID veya oturum çerezini buraya yapıştırın…</string>
-    <string name="tv_web_connect">Hesabı TV\'ye bağla</string>
-    <string name="tv_web_no_cookie">Çerez algılanmadı. Lütfen yönergeleri izleyin.</string>
-    <string name="tv_web_paired">Eşleştirme başarılı</string>
-    <string name="tv_web_paired_message">BitChord TV artık bağlı. Oynatmayı telefondaki kumandayla denetleyebilirsiniz.</string>
-    <string name="tv_web_open_remote">TV kumandasını aç</string>
-    <string name="tv_web_remote_title">BitChord TV kumandası</string>
-    <string name="tv_web_connecting">BitChord TV\'ye bağlanılıyor</string>
-    <string name="tv_web_search_hint">TV\'de çalmak için şarkı arayın…</string>
-    <string name="tv_web_playing">%1$s TV\'de çalıyor</string>
+    <string name="tv_phone_find">Bu TV ile aynı Wi-Fi ağındaki, oturum açılmış bir telefonda BitChord\'un en son sürümünü aç.</string>
+    <string name="tv_phone_approve">%1$s üzerinde bu kodun göründüğünü kontrol et ve oradan onayla.</string>
+    <string name="tv_phone_signed_out">%1$s üzerinde oturum açılmamış. Önce orada oturum aç, sonra tekrar dene.</string>
+    <string name="tv_phone_failed">Olmadı. Tekrar denemek için telefonunu seç.</string>
+    <string name="tv_voice_search">Sesli arama</string>
+    <string name="tv_voice_listening">Şimdi konuş</string>
+    <string name="tv_voice_unavailable">Bu TV\'de sesli arama kullanılamıyor</string>
 </resources>

@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">Logga in på den här tv:n</string>
     <string name="tv_sign_in_here_detail">Använd fjärrkontrollen för att logga in på Google.</string>
     <string name="tv_sign_in_phone">Logga in med telefonen</string>
-    <string name="tv_sign_in_phone_detail">Skanna en kod med en telefon på samma wifi.</string>
-    <string name="tv_phone_step_wifi">Anslut telefonen till samma wifi som den här tv:n.</string>
-    <string name="tv_phone_step_scan">Skanna koden eller öppna %1$s.</string>
-    <string name="tv_phone_step_finish">Följ stegen på telefonen. Tv:n loggar in av sig själv.</string>
+    <string name="tv_sign_in_phone_detail">Godkänn i BitChord på telefonen.</string>
     <string name="tv_back_options">Tryck på Tillbaka för alternativ</string>
     <string name="tv_previous_page">Föregående sida</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">Alla</string>
     <string name="tv_couldnt_load">Kunde inte läsa in</string>
 
-    <string name="tv_web_sign_in_title">Logga in på BitChord TV</string>
-    <string name="tv_web_sign_in_subtitle">Snabb och enkel inloggning från telefonen</string>
-    <string name="tv_web_option">Alternativ 1 (snabbast):</string>
-    <string name="tv_web_step_open">Tryck på knappen nedan för att öppna YouTube Music i webbläsaren.</string>
-    <string name="tv_web_step_sign_in">Logga in med ditt Google-konto om du inte redan har gjort det.</string>
-    <string name="tv_web_step_return">Kom tillbaka hit och klistra in din cookie.</string>
-    <string name="tv_web_open">Öppna YouTube Music på den här telefonen</string>
-    <string name="tv_web_paste_title">Klistra in din session</string>
-    <string name="tv_web_paste_message">Klistra in sessionscookien eller rubrikerna från YouTube Music för att logga in på tv:n direkt:</string>
-    <string name="tv_web_paste_hint">Klistra in SAPISID eller sessionscookie här…</string>
-    <string name="tv_web_connect">Anslut kontot till tv:n</string>
-    <string name="tv_web_no_cookie">Ingen cookie hittades. Följ anvisningarna.</string>
-    <string name="tv_web_paired">Parkopplingen är klar</string>
-    <string name="tv_web_paired_message">Din BitChord TV är nu ansluten. Du kan styra uppspelningen med fjärrkontrollen i telefonen.</string>
-    <string name="tv_web_open_remote">Öppna tv-fjärrkontrollen</string>
-    <string name="tv_web_remote_title">Fjärrkontroll för BitChord TV</string>
-    <string name="tv_web_connecting">Ansluter till BitChord TV</string>
-    <string name="tv_web_search_hint">Sök efter en låt att spela på tv:n…</string>
-    <string name="tv_web_playing">Spelar %1$s på tv:n</string>
+    <string name="tv_phone_find">Öppna senaste BitChord på en telefon som är inloggad, på samma wifi som den här tv:n.</string>
+    <string name="tv_phone_approve">Kontrollera att %1$s visar den här koden och godkänn där.</string>
+    <string name="tv_phone_signed_out">%1$s är inte inloggad. Logga in där först och försök igen.</string>
+    <string name="tv_phone_failed">Det fungerade inte. Välj din telefon för att försöka igen.</string>
+    <string name="tv_voice_search">Röstsökning</string>
+    <string name="tv_voice_listening">Tala nu</string>
+    <string name="tv_voice_unavailable">Röstsökning är inte tillgänglig på den här tv:n</string>
 </resources>

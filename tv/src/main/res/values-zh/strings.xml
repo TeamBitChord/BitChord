@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">在此电视上登录</string>
     <string name="tv_sign_in_here_detail">使用遥控器登录 Google。</string>
     <string name="tv_sign_in_phone">使用手机登录</string>
-    <string name="tv_sign_in_phone_detail">用同一 Wi-Fi 下的手机扫描代码。</string>
-    <string name="tv_phone_step_wifi">将手机连接到与此电视相同的 Wi-Fi。</string>
-    <string name="tv_phone_step_scan">扫描代码，或打开 %1$s。</string>
-    <string name="tv_phone_step_finish">按照手机上的步骤操作。此电视会自动登录。</string>
+    <string name="tv_sign_in_phone_detail">在手机上的 BitChord 中批准。</string>
     <string name="tv_back_options">按返回键查看选项</string>
     <string name="tv_previous_page">上一页</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">全部</string>
     <string name="tv_couldnt_load">无法加载</string>
 
-    <string name="tv_web_sign_in_title">登录 BitChord TV</string>
-    <string name="tv_web_sign_in_subtitle">通过手机快速轻松登录</string>
-    <string name="tv_web_option">选项 1（最快）：</string>
-    <string name="tv_web_step_open">点按下方按钮，在浏览器中打开 YouTube Music。</string>
-    <string name="tv_web_step_sign_in">如果尚未登录，请使用 Google 账号登录。</string>
-    <string name="tv_web_step_return">返回此处并粘贴你的 Cookie。</string>
-    <string name="tv_web_open">在此手机上打开 YouTube Music</string>
-    <string name="tv_web_paste_title">粘贴你的会话</string>
-    <string name="tv_web_paste_message">粘贴 YouTube Music 会话 Cookie 或标头，即可立即在电视上登录：</string>
-    <string name="tv_web_paste_hint">在此粘贴 SAPISID 或会话 Cookie…</string>
-    <string name="tv_web_connect">将账号连接到电视</string>
-    <string name="tv_web_no_cookie">未检测到 Cookie。请按照说明操作。</string>
-    <string name="tv_web_paired">配对成功</string>
-    <string name="tv_web_paired_message">你的 BitChord TV 已连接。你可以使用手机遥控器控制播放。</string>
-    <string name="tv_web_open_remote">打开电视遥控器</string>
-    <string name="tv_web_remote_title">BitChord TV 遥控器</string>
-    <string name="tv_web_connecting">正在连接 BitChord TV</string>
-    <string name="tv_web_search_hint">搜索要在电视上播放的歌曲…</string>
-    <string name="tv_web_playing">正在电视上播放 %1$s</string>
+    <string name="tv_phone_find">在已登录且与此电视连接同一 Wi-Fi 的手机上打开最新版 BitChord。</string>
+    <string name="tv_phone_approve">确认 %1$s 显示此代码，然后在手机上批准。</string>
+    <string name="tv_phone_signed_out">%1$s 尚未登录。请先在手机上登录，然后重试。</string>
+    <string name="tv_phone_failed">未能完成。请选择你的手机重试。</string>
+    <string name="tv_voice_search">语音搜索</string>
+    <string name="tv_voice_listening">请说话</string>
+    <string name="tv_voice_unavailable">此电视无法使用语音搜索</string>
 </resources>

@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">Zaloguj się na tym telewizorze</string>
     <string name="tv_sign_in_here_detail">Zaloguj się do Google za pomocą pilota.</string>
     <string name="tv_sign_in_phone">Zaloguj się przez telefon</string>
-    <string name="tv_sign_in_phone_detail">Zeskanuj kod telefonem w tej samej sieci Wi-Fi.</string>
-    <string name="tv_phone_step_wifi">Połącz telefon z tą samą siecią Wi-Fi co telewizor.</string>
-    <string name="tv_phone_step_scan">Zeskanuj kod lub otwórz %1$s.</string>
-    <string name="tv_phone_step_finish">Wykonaj kroki na telefonie. Telewizor zaloguje się sam.</string>
+    <string name="tv_sign_in_phone_detail">Zatwierdź w BitChord na telefonie.</string>
     <string name="tv_back_options">Naciśnij Wstecz, aby zobaczyć opcje</string>
     <string name="tv_previous_page">Poprzednia strona</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">Wszystko</string>
     <string name="tv_couldnt_load">Nie udało się wczytać</string>
 
-    <string name="tv_web_sign_in_title">Zaloguj się do BitChord TV</string>
-    <string name="tv_web_sign_in_subtitle">Szybkie i łatwe logowanie z telefonu</string>
-    <string name="tv_web_option">Opcja 1 (najszybsza):</string>
-    <string name="tv_web_step_open">Stuknij przycisk poniżej, aby otworzyć YouTube Music w przeglądarce.</string>
-    <string name="tv_web_step_sign_in">Zaloguj się na konto Google, jeśli jeszcze tego nie zrobiono.</string>
-    <string name="tv_web_step_return">Wróć tutaj i wklej plik cookie.</string>
-    <string name="tv_web_open">Otwórz YouTube Music na tym telefonie</string>
-    <string name="tv_web_paste_title">Wklej swoją sesję</string>
-    <string name="tv_web_paste_message">Wklej plik cookie sesji lub nagłówki YouTube Music, aby od razu zalogować się na telewizorze:</string>
-    <string name="tv_web_paste_hint">Wklej tutaj SAPISID lub plik cookie sesji…</string>
-    <string name="tv_web_connect">Połącz konto z telewizorem</string>
-    <string name="tv_web_no_cookie">Nie wykryto pliku cookie. Postępuj zgodnie z instrukcjami.</string>
-    <string name="tv_web_paired">Sparowano</string>
-    <string name="tv_web_paired_message">BitChord TV jest już połączony. Możesz sterować odtwarzaniem pilotem w telefonie.</string>
-    <string name="tv_web_open_remote">Otwórz pilota TV</string>
-    <string name="tv_web_remote_title">Pilot BitChord TV</string>
-    <string name="tv_web_connecting">Łączenie z BitChord TV</string>
-    <string name="tv_web_search_hint">Wyszukaj utwór do odtworzenia na telewizorze…</string>
-    <string name="tv_web_playing">Odtwarzanie %1$s na telewizorze</string>
+    <string name="tv_phone_find">Otwórz najnowszą wersję BitChord na zalogowanym telefonie w tej samej sieci Wi-Fi co ten telewizor.</string>
+    <string name="tv_phone_approve">Sprawdź, czy %1$s pokazuje ten kod, i zatwierdź tam.</string>
+    <string name="tv_phone_signed_out">Na %1$s nikt nie jest zalogowany. Najpierw zaloguj się tam i spróbuj ponownie.</string>
+    <string name="tv_phone_failed">Nie udało się. Wybierz telefon, aby spróbować ponownie.</string>
+    <string name="tv_voice_search">Wyszukiwanie głosowe</string>
+    <string name="tv_voice_listening">Mów teraz</string>
+    <string name="tv_voice_unavailable">Wyszukiwanie głosowe jest niedostępne na tym telewizorze</string>
 </resources>

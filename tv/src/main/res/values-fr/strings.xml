@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">Se connecter sur ce téléviseur</string>
     <string name="tv_sign_in_here_detail">Utilisez la télécommande pour vous connecter à Google.</string>
     <string name="tv_sign_in_phone">Se connecter avec le téléphone</string>
-    <string name="tv_sign_in_phone_detail">Scannez un code avec un téléphone sur le même Wi-Fi.</string>
-    <string name="tv_phone_step_wifi">Connectez votre téléphone au même Wi-Fi que ce téléviseur.</string>
-    <string name="tv_phone_step_scan">Scannez le code ou ouvrez %1$s.</string>
-    <string name="tv_phone_step_finish">Suivez les étapes sur le téléphone. Le téléviseur se connecte tout seul.</string>
+    <string name="tv_sign_in_phone_detail">Approuvez dans BitChord sur votre téléphone.</string>
     <string name="tv_back_options">Appuyez sur Retour pour les options</string>
     <string name="tv_previous_page">Page précédente</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">Tout</string>
     <string name="tv_couldnt_load">Échec du chargement</string>
 
-    <string name="tv_web_sign_in_title">Se connecter à BitChord TV</string>
-    <string name="tv_web_sign_in_subtitle">Connexion simple et rapide depuis votre téléphone</string>
-    <string name="tv_web_option">Option 1 (la plus rapide) :</string>
-    <string name="tv_web_step_open">Touchez le bouton ci-dessous pour ouvrir YouTube Music dans votre navigateur.</string>
-    <string name="tv_web_step_sign_in">Connectez-vous avec votre compte Google si ce n\'est pas déjà fait.</string>
-    <string name="tv_web_step_return">Revenez ici et collez votre cookie.</string>
-    <string name="tv_web_open">Ouvrir YouTube Music sur ce téléphone</string>
-    <string name="tv_web_paste_title">Collez votre session</string>
-    <string name="tv_web_paste_message">Collez le cookie de session ou les en-têtes YouTube Music pour vous connecter immédiatement sur le téléviseur :</string>
-    <string name="tv_web_paste_hint">Collez ici SAPISID ou le cookie de session…</string>
-    <string name="tv_web_connect">Connecter le compte au téléviseur</string>
-    <string name="tv_web_no_cookie">Aucun cookie détecté. Veuillez suivre les instructions.</string>
-    <string name="tv_web_paired">Association réussie</string>
-    <string name="tv_web_paired_message">Votre BitChord TV est maintenant connecté. Vous pouvez contrôler la lecture avec la télécommande du téléphone.</string>
-    <string name="tv_web_open_remote">Ouvrir la télécommande TV</string>
-    <string name="tv_web_remote_title">Télécommande BitChord TV</string>
-    <string name="tv_web_connecting">Connexion à BitChord TV</string>
-    <string name="tv_web_search_hint">Rechercher un titre à lire sur le téléviseur…</string>
-    <string name="tv_web_playing">Lecture de %1$s sur le téléviseur</string>
+    <string name="tv_phone_find">Ouvrez la dernière version de BitChord sur un téléphone connecté à votre compte, sur le même Wi-Fi que ce téléviseur.</string>
+    <string name="tv_phone_approve">Vérifiez que %1$s affiche ce code, puis approuvez.</string>
+    <string name="tv_phone_signed_out">%1$s n\'est pas connecté à un compte. Connectez-vous d\'abord dessus, puis réessayez.</string>
+    <string name="tv_phone_failed">Cela n\'a pas fonctionné. Choisissez votre téléphone pour réessayer.</string>
+    <string name="tv_voice_search">Recherche vocale</string>
+    <string name="tv_voice_listening">Parlez maintenant</string>
+    <string name="tv_voice_unavailable">La recherche vocale est indisponible sur ce téléviseur</string>
 </resources>

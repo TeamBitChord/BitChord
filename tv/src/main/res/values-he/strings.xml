@@ -49,10 +49,7 @@
     <string name="tv_sign_in_here">התחברות בטלוויזיה הזו</string>
     <string name="tv_sign_in_here_detail">השתמשו בשלט כדי להתחבר ל-Google.</string>
     <string name="tv_sign_in_phone">התחברות עם הטלפון</string>
-    <string name="tv_sign_in_phone_detail">סרקו קוד עם טלפון שמחובר לאותה רשת Wi-Fi.</string>
-    <string name="tv_phone_step_wifi">חברו את הטלפון לאותה רשת Wi-Fi של הטלוויזיה.</string>
-    <string name="tv_phone_step_scan">סרקו את הקוד או פתחו את %1$s.</string>
-    <string name="tv_phone_step_finish">פעלו לפי השלבים בטלפון. הטלוויזיה תתחבר מעצמה.</string>
+    <string name="tv_sign_in_phone_detail">מאשרים ב-BitChord בטלפון.</string>
     <string name="tv_back_options">לחצו על \'חזרה\' לאפשרויות</string>
     <string name="tv_previous_page">הדף הקודם</string>
 
@@ -123,23 +120,11 @@
     <string name="tv_filter_all">הכול</string>
     <string name="tv_couldnt_load">הטעינה נכשלה</string>
 
-    <string name="tv_web_sign_in_title">התחברות ל-BitChord TV</string>
-    <string name="tv_web_sign_in_subtitle">התחברות מהירה וקלה מהטלפון</string>
-    <string name="tv_web_option">אפשרות 1 (המהירה ביותר):</string>
-    <string name="tv_web_step_open">הקישו על הכפתור למטה כדי לפתוח את YouTube Music בדפדפן.</string>
-    <string name="tv_web_step_sign_in">התחברו עם חשבון Google אם עדיין לא התחברתם.</string>
-    <string name="tv_web_step_return">חזרו לכאן והדביקו את קובץ ה-Cookie.</string>
-    <string name="tv_web_open">פתיחת YouTube Music בטלפון הזה</string>
-    <string name="tv_web_paste_title">הדביקו את ההפעלה שלכם</string>
-    <string name="tv_web_paste_message">הדביקו את קובץ ה-Cookie או את הכותרות של YouTube Music כדי להתחבר מיד בטלוויזיה:</string>
-    <string name="tv_web_paste_hint">הדביקו כאן SAPISID או קובץ Cookie…</string>
-    <string name="tv_web_connect">חיבור החשבון לטלוויזיה</string>
-    <string name="tv_web_no_cookie">לא זוהה קובץ Cookie. פעלו לפי ההוראות.</string>
-    <string name="tv_web_paired">השיוך הושלם</string>
-    <string name="tv_web_paired_message">BitChord TV מחובר. אפשר לשלוט בהשמעה עם השלט שבטלפון.</string>
-    <string name="tv_web_open_remote">פתיחת שלט הטלוויזיה</string>
-    <string name="tv_web_remote_title">השלט של BitChord TV</string>
-    <string name="tv_web_connecting">מתחבר ל-BitChord TV</string>
-    <string name="tv_web_search_hint">חפשו שיר להשמעה בטלוויזיה…</string>
-    <string name="tv_web_playing">%1$s מתנגן בטלוויזיה</string>
+    <string name="tv_phone_find">פותחים את הגרסה העדכנית של BitChord בטלפון שמחובר לחשבון, באותה רשת Wi-Fi כמו הטלוויזיה הזו.</string>
+    <string name="tv_phone_approve">מוודאים שהקוד הזה מופיע ב-%1$s ומאשרים שם.</string>
+    <string name="tv_phone_signed_out">%1$s לא מחובר לחשבון. יש להתחבר שם קודם ולנסות שוב.</string>
+    <string name="tv_phone_failed">זה לא הצליח. יש לבחור את הטלפון כדי לנסות שוב.</string>
+    <string name="tv_voice_search">חיפוש קולי</string>
+    <string name="tv_voice_listening">אפשר לדבר עכשיו</string>
+    <string name="tv_voice_unavailable">חיפוש קולי אינו זמין בטלוויזיה הזו</string>
 </resources>
