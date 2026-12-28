@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -278,6 +279,7 @@ import com.music.bitchord.playback.QualityUpgrade
 import com.music.bitchord.playback.rememberMediaController
 import com.music.bitchord.playback.rememberPlayerState
 import com.music.bitchord.playback.setQueueDragActive
+import com.music.bitchord.playback.resolvePlaybackDuration
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.SearchSource
 import com.music.bitchord.ui.components.BottomFadeScrim
@@ -2792,7 +2794,7 @@ private fun BitChordApp(
                     // the duration, so a fraction dropped seconds after
                     // a transition would otherwise be scaled by the
                     // previous song's length.
-                    val duration = player.duration
+                    val duration = resolvePlaybackDuration(player)
                     if (duration > 0) {
                         player.seekTo(
                             (fraction * duration).toLong()

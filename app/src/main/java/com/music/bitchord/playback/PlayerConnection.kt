@@ -420,6 +420,28 @@ private suspend fun MediaController.acknowledgedQueueEdit(action: String, args: 
         false
     }
 
+/**
+ * Remote playback can report an unknown duration through MediaController
+ * even when the active session delegate has a valid duration.
+ * Only use the delegate's duration when both players refer to the same
+ * media item to avoid showing a stale duration during track transitions.
+ */
+internal fun resolvePlaybackDuration(player: Player): Long {
+    val duration = player.duration
+    if (duration > 0L) return duration
+
+    val delegate = StableSessionPlayer.running?.current
+        ?: return 0L
+
+    val mediaId = player.currentMediaItem?.mediaId
+        ?.takeIf { it.isNotBlank() }
+        ?: return 0L
+
+    if (delegate.currentMediaItem?.mediaId != mediaId)
+        return 0L
+
+    return delegate.duration.coerceAtLeast(0L)
+}
 /** Mirrors the controller into Compose state, polling position while playing. */
 @Composable
 fun rememberPlayerState(controller: MediaController?): PlayerState {
@@ -496,7 +518,7 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
             state = state.copy(
                 song = item?.toSong(),
                 isPlaying = playing,
-                durationMs = player.duration.coerceAtLeast(0L),
+                durationMs = resolvePlaybackDuration(player),
                 error = error,
                 isLoading = player.playbackState == Player.STATE_BUFFERING,
                 repeatMode = player.repeatMode,
@@ -601,7 +623,7 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
             // a steadied position, and this estimate drifted from the song with it.
             val live = StableSessionPlayer.running?.currentPosition ?: controller.currentPosition
             position.report(live.coerceAtLeast(0L), isPlaying = controller.isPlaying)
-            val duration = controller.duration.coerceAtLeast(0L)
+            val duration = resolvePlaybackDuration(controller)
             if (duration != state.durationMs) state = state.copy(durationMs = duration)
             delay(500)
         }
