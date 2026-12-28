@@ -125,6 +125,7 @@ internal fun TvVoiceSearchAction(onQuery: (String) -> Unit, modifier: Modifier =
         text = stringResource(if (listening) R.string.tv_voice_listening else R.string.tv_voice_search),
         modifier = modifier,
         icon = if (listening) Icons.Rounded.Close else Icons.Rounded.Mic,
+        iconOnly = !listening,
         onClick = {
             if (listening) {
                 stopRecognition()

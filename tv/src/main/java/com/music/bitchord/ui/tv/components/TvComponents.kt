@@ -272,6 +272,8 @@ fun TvButton(
     isPrimary: Boolean = false,
     enabled: Boolean = true,
     destructive: Boolean = false,
+    /** Shows [icon] alone; [text] is still what TalkBack reads. */
+    iconOnly: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -294,15 +296,20 @@ fun TvButton(
                 },
             )
             .tvClick(interaction, enabled = enabled, onClick = onClick)
-            .padding(horizontal = 21.dp, vertical = 9.dp),
+            .padding(horizontal = if (iconOnly) 13.dp else 21.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) {
-            Icon(imageVector = icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(7.dp))
+            Icon(
+                imageVector = icon,
+                contentDescription = text.takeIf { iconOnly },
+                tint = content,
+                modifier = Modifier.size(if (iconOnly) 18.dp else 16.dp),
+            )
+            if (!iconOnly) Spacer(modifier = Modifier.width(7.dp))
         }
-        Text(text = text, style = TvType.Body.copy(fontWeight = FontWeight.W600), color = content, maxLines = 1)
+        if (!iconOnly) Text(text = text, style = TvType.Body.copy(fontWeight = FontWeight.W600), color = content, maxLines = 1)
     }
 }
 
