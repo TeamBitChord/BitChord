@@ -25,13 +25,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.music.bitchord.data.LikeState
@@ -58,6 +61,17 @@ private const val ScrubStepMs = 10_000L
 private const val ScrubCommitDelayMs = 650L
 
 private enum class PlayerSheet { Menu }
+
+private const val RestShiftEveryMs = 60_000L
+private const val RestDimAfterMs = 10 * 60_000L
+
+/** Where the stage sits, in dp off its place, at each [step]: a slow loop that never stays put. */
+internal fun tvRestShift(step: Int): Pair<Float, Float> =
+    RestShifts[step.mod(RestShifts.size)]
+
+private val RestShifts = listOf(
+    0f to 0f, 8f to -4f, 14f to 2f, 10f to 8f, 0f to 10f, -10f to 8f, -14f to 2f, -8f to -4f,
+)
 
 /** Buttons that act once however long they are held; fast-forward and rewind repeat. */
 private val PressOnceKeys = setOf(
@@ -181,6 +195,28 @@ fun TvNowPlayingScreen(
         }
     }
     val revealControls: () -> Unit = { controlsVisible = true }
+
+    // The screen stays on for as long as the music plays, and hours of one still
+    // picture mark an OLED. So the stage never rests in one place, and dims once
+    // the remote has been left alone for a while.
+    var restStep by remember { mutableIntStateOf(0) }
+    var resting by remember { mutableStateOf(false) }
+    LaunchedEffect(isPlaying) {
+        while (isPlaying) {
+            delay(RestShiftEveryMs)
+            restStep++
+        }
+    }
+    LaunchedEffect(lastInput, isPlaying) {
+        resting = false
+        if (isPlaying) {
+            delay(RestDimAfterMs)
+            resting = true
+        }
+    }
+    val restDim by animateFloatAsState(if (resting) 0.5f else 0f, tween(if (resting) 4_000 else 300), label = "restDim")
+    val restX by animateFloatAsState(tvRestShift(restStep).first, tween(3_000), label = "restX")
+    val restY by animateFloatAsState(tvRestShift(restStep).second, tween(3_000), label = "restY")
     val hideControls: () -> Unit = {
         upNextOpen = false
         controlsVisible = false
@@ -274,7 +310,11 @@ fun TvNowPlayingScreen(
             lyricsLoading = !lyricsChecked && lyrics == null && !lyricsHidden,
             controlsVisible = controlsVisible,
             onSeek = { mediaController?.seekTo(it) },
-            modifier = Modifier.graphicsLayer { alpha = dim },
+            modifier = Modifier.graphicsLayer {
+                alpha = dim
+                translationX = restX.dp.toPx()
+                translationY = restY.dp.toPx()
+            },
         )
 
         AnimatedVisibility(
@@ -337,6 +377,9 @@ fun TvNowPlayingScreen(
                 },
             )
         }
+
+        // Over everything, so the controls of a paused-then-resumed player rest too.
+        Box(modifier = Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = restDim) })
 
         TvFlashGlyph(
             flash = flash,
