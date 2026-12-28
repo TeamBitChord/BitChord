@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.view.KeyEvent
+import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -1082,18 +1083,46 @@ private fun TvStep(number: Int, text: String) {
     }
 }
 
-/** Google's own sign-in page, full screen, with the finish and cancel controls above it. */
+/**
+ * Google's own sign-in page. It gets nearly the whole screen, since the keyboard
+ * takes half; Back opens the controls above it, and Back again returns to the
+ * page, so a stray press never throws away a half-finished sign-in.
+ */
 @Composable
 private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSignedIn: () -> Unit) {
     var capture by remember { mutableIntStateOf(0) }
-    // Google's page owns the D-pad while one of its fields has focus, so Up can't
-    // be counted on to reach the buttons above it. Back does: the first press
-    // comes up to Done / Cancel, a second leaves sign-in.
-    val doneFocus = remember { FocusRequester() }
-    var headerHasFocus by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf<WebView?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var checking by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    // Google's page owns the D-pad while one of its fields has focus, so Up
+    // can't be counted on to reach the buttons above it. Back does.
+    var controls by remember { mutableStateOf(false) }
+    val controlFocus = remember { FocusRequester() }
+    LaunchedEffect(controls, failed) {
+        if (controls || failed) runCatching { controlFocus.requestFocus() }
+    }
+    fun finish() {
+        failed = false
+        checking = true
+        capture++
+    }
+    fun returnToPage() {
+        controls = false
+        page?.requestFocus()
+    }
+
     Dialog(
         onDismissRequest = {
-            if (headerHasFocus) onBack() else runCatching { doneFocus.requestFocus() }
+            when {
+                // The page may still have something to choose, such as a channel.
+                failed -> {
+                    failed = false
+                    returnToPage()
+                }
+                controls -> returnToPage()
+                else -> controls = true
+            }
         },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
@@ -1105,42 +1134,86 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 32.dp, vertical = 14.dp)
-                    .onFocusChanged { headerHasFocus = it.hasFocus },
+                    .padding(horizontal = 32.dp, vertical = if (controls) 14.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.sign_in_youtube_music),
-                        style = TvType.Headline,
-                        color = TvGlass.TextPrimary,
-                    )
-                    Text(
-                        text = stringResource(R.string.tv_press_back, stringResource(R.string.done), stringResource(R.string.cancel)),
-                        style = TvType.Caption,
-                        color = TvGlass.TextTertiary,
+                Text(
+                    text = if (controls) stringResource(R.string.sign_in_youtube_music) else "Press Back for options",
+                    style = if (controls) TvType.Headline else TvType.Caption,
+                    color = if (controls) TvGlass.TextPrimary else TvGlass.TextSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+                if (controls) {
+                    if (page?.canGoBack() == true) {
+                        TvButton(
+                            text = "Previous Page",
+                            onClick = {
+                                page?.goBack()
+                                returnToPage()
+                            },
+                        )
+                    }
+                    TvButton(
+                        text = stringResource(R.string.cancel),
+                        onClick = onBack,
+                        modifier = Modifier.focusRequester(controlFocus),
                     )
                 }
-                TvButton(text = stringResource(R.string.cancel), onClick = onBack)
-                Spacer(modifier = Modifier.width(10.dp))
-                TvButton(text = stringResource(R.string.done), isPrimary = true, onClick = { capture++ }, modifier = Modifier.focusRequester(doneFocus))
             }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
             ) {
                 com.music.bitchord.auth.YtMusicLoginScreen(
                     mode = WebSessionMode.SIGN_IN,
-                    configureWebView = ::configureTvSignInWebView,
+                    configureWebView = { view ->
+                        page = view
+                        configureTvSignInWebView(view) { loading = it }
+                    },
                     captureRequest = capture,
-                    onPageReady = { ready -> if (ready) capture++ },
+                    onPageReady = { ready -> if (ready && !checking) finish() },
+                    onCaptureUnavailable = {
+                        checking = false
+                        failed = true
+                    },
                     onCaptured = { session ->
                         viewModel.onWebSession(session, WebSessionMode.SIGN_IN) { success ->
-                            if (success) onSignedIn()
+                            checking = false
+                            if (success) onSignedIn() else failed = true
                         }
                     },
                 )
+                when {
+                    // Google is done; what is left is ours, so its page is covered.
+                    checking || failed -> Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFF141416)),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                    ) {
+                        if (checking) TvActivityIndicator()
+                        Text(
+                            text = stringResource(if (checking) R.string.checking else R.string.profile_unavailable),
+                            style = TvType.Body,
+                            color = TvGlass.TextPrimary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.width(448.dp),
+                        )
+                        if (failed) {
+                            TvButton(
+                                text = stringResource(R.string.try_again),
+                                isPrimary = true,
+                                onClick = ::finish,
+                                modifier = Modifier.focusRequester(controlFocus),
+                            )
+                        }
+                    }
+                    loading -> TvActivityIndicator()
+                }
             }
         }
     }

@@ -66,6 +66,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
@@ -76,6 +78,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -86,6 +93,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import com.music.bitchord.R
@@ -141,6 +149,7 @@ fun Modifier.tvLift(
     return this
         .focusRequester(requester)
         .zIndex(if (focused) 1f else 0f)
+        .then(TvRestingBoundsElement)
         .graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value
@@ -150,6 +159,21 @@ fun Modifier.tvLift(
             ambientShadowColor = Color.Black
             spotShadowColor = Color.Black
         }
+}
+
+/**
+ * Asks for the element to be scrolled into view at its resting size. The size
+ * inside the lift is still growing when focus arrives, and a page that follows
+ * it slides down and back on every press along a row.
+ */
+private data object TvRestingBoundsElement : ModifierNodeElement<TvRestingBoundsNode>() {
+    override fun create() = TvRestingBoundsNode()
+    override fun update(node: TvRestingBoundsNode) = Unit
+}
+
+private class TvRestingBoundsNode : Modifier.Node(), BringIntoViewModifierNode {
+    override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) =
+        bringIntoView { requireLayoutCoordinates().size.toSize().toRect() }
 }
 
 /** Click (and optional long-press) with no ripple; on TV this is also the focus target. */
