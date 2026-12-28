@@ -395,6 +395,8 @@ fun <T> TvRow(
                 Box(
                     modifier = Modifier
                         .then(if (index == first) Modifier.focusRequester(entry) else Modifier)
+                        // Past the last card the row just stops: a held press would otherwise jump to a button above it.
+                        .focusProperties { if (index == unique.lastIndex) end = FocusRequester.Cancel }
                         .onFocusChanged { if (it.hasFocus) focused = index },
                 ) {
                     itemContent(index, item)
