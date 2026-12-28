@@ -48,14 +48,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -63,6 +68,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toIntSize
 import androidx.compose.ui.zIndex
 import androidx.media3.session.MediaController
 import com.music.bitchord.R
@@ -93,6 +99,7 @@ import com.music.bitchord.ui.tv.screens.TvSearchScreen
 import com.music.bitchord.ui.tv.screens.TvSettingsScreen
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvThemeColors
+import kotlin.math.ceil
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -298,7 +305,10 @@ fun TvApp(
 /**
  * The screen-filling background: a soft top-to-bottom gradient with a wash of the
  * playing song's artwork colour across the top, as Apple Music tints its canvas.
- * Drawn behind everything in one pass; the tint animates in the draw phase.
+ *
+ * Painted once into a small picture that is stretched behind every page, and
+ * again only while the tint changes. Two full-screen gradients on every frame
+ * were most of a Chromecast's drawing time: 76 ms a frame against 25 without.
  */
 @Composable
 private fun Modifier.tvCanvas(artworkUrl: String?): Modifier {
@@ -310,17 +320,22 @@ private fun Modifier.tvCanvas(artworkUrl: String?): Modifier {
     val tint = animateColorAsState(tintSource, tween(900), label = "canvasTint")
     val top = palette.canvasTop
     val bottom = palette.canvasBottom
-    return drawBehind {
-        drawRect(Brush.verticalGradient(listOf(top, bottom)))
-        if (palette.tintsCanvas) {
-            drawRect(
-                Brush.radialGradient(
-                    colors = listOf(tint.value.copy(alpha = 0.55f), Color.Transparent),
-                    center = Offset(size.width * 0.5f, -size.height * 0.15f),
-                    radius = size.width * 0.75f,
-                ),
-            )
+    return drawWithCache {
+        val small = Size(ceil(size.width / 8f).coerceAtLeast(1f), ceil(size.height / 8f).coerceAtLeast(1f))
+        val picture = ImageBitmap(small.width.toInt(), small.height.toInt(), hasAlpha = false)
+        CanvasDrawScope().draw(this, layoutDirection, Canvas(picture), small) {
+            drawRect(Brush.verticalGradient(listOf(top, bottom)))
+            if (palette.tintsCanvas) {
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(tint.value.copy(alpha = 0.55f), Color.Transparent),
+                        center = Offset(size.width * 0.5f, -size.height * 0.15f),
+                        radius = size.width * 0.75f,
+                    ),
+                )
+            }
         }
+        onDrawBehind { drawImage(picture, dstSize = size.toIntSize()) }
     }
 }
 

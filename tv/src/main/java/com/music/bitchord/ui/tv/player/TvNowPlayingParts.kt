@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.focus.FocusRequester
@@ -66,7 +67,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
@@ -74,6 +77,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -348,6 +352,10 @@ internal fun TvTransport(
     lyricsOn: Boolean,
     upNextOpen: Boolean,
     scrubberFocus: FocusRequester,
+    hasNext: Boolean,
+    onPrevious: () -> Unit,
+    onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
     onScrub: (Long) -> Unit,
     onSelectOnScrubber: () -> Unit,
     onOpenUpNext: () -> Unit,
@@ -358,6 +366,7 @@ internal fun TvTransport(
     upNext: @Composable () -> Unit,
 ) {
     val showStats by AppSettings.showNerdStats.collectAsState()
+    val playFocus = remember { FocusRequester() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -394,7 +403,39 @@ internal fun TvTransport(
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            Row(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TvTransportButton(
+                    painter = painterResource(Res.drawable.ic_player_previous),
+                    contentDescription = stringResource(R.string.widget_previous),
+                    onClick = onPrevious,
+                )
+                TvTransportButton(
+                    painter = painterResource(if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play),
+                    contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                    size = 48.dp,
+                    modifier = Modifier.focusRequester(playFocus),
+                    onClick = onTogglePlay,
+                )
+                TvTransportButton(
+                    painter = painterResource(Res.drawable.ic_player_next),
+                    contentDescription = stringResource(R.string.widget_next),
+                    // Dimmed on the last song but still focusable: disabling it would drop the focus it holds.
+                    modifier = Modifier
+                        .graphicsLayer { alpha = if (hasNext) 1f else 0.4f }
+                        .semantics { if (!hasNext) disabled() },
+                    onClick = onNext,
+                )
+            }
+            // As wide as the title's side, so play sits in the middle of the screen.
+            Row(
+                modifier = Modifier.weight(1f).height(48.dp),
+                horizontalArrangement = Arrangement.spacedBy(11.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 TvTransportButton(
                     icon = if (isLiked) BitChordIcons.StarFilled else BitChordIcons.Star,
                     contentDescription = if (isLiked) stringResource(R.string.remove_from_liked) else stringResource(R.string.like),
@@ -422,6 +463,8 @@ internal fun TvTransport(
         }
         Spacer(modifier = Modifier.height(16.dp))
         TvScrubber(
+            // The bar is as wide as the screen; Up from it goes to play, not to whichever button is nearest.
+            modifier = Modifier.focusProperties { up = playFocus },
             position = position,
             durationMs = durationMs,
             isPlaying = isPlaying,
@@ -448,9 +491,11 @@ internal fun TvTransport(
 /** A round glyph button on the transport; [active] keeps it lit while focus is elsewhere. */
 @Composable
 private fun TvTransportButton(
-    icon: ImageVector?,
     contentDescription: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    painter: Painter? = icon?.let { rememberVectorPainter(it) },
     active: Boolean = false,
     enabled: Boolean = true,
     size: androidx.compose.ui.unit.Dp = 37.dp,
@@ -459,7 +504,7 @@ private fun TvTransportButton(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(size)
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .tvLift(interaction, CircleShape, focusedScale = 1.1f, elevation = 10.dp)
@@ -467,9 +512,9 @@ private fun TvTransportButton(
             .tvClick(interaction, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (icon != null) {
+        if (painter != null) {
             Icon(
-                imageVector = icon,
+                painter = painter,
                 contentDescription = contentDescription,
                 tint = if (focused) TvGlass.OnPlatter else TvGlass.TextPrimary,
                 modifier = Modifier.size(size * 0.46f),
@@ -506,6 +551,7 @@ private fun TvScrubber(
     onScrub: (Long) -> Unit,
     onSelect: () -> Unit,
     onDown: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -519,7 +565,7 @@ private fun TvScrubber(
 
     Column {
         Box(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .height(18.dp)
                 .focusRequester(focusRequester)

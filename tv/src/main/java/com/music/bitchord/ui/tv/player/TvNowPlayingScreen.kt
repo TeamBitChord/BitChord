@@ -295,6 +295,10 @@ fun TvNowPlayingScreen(
                 lyricsOn = showLyrics,
                 upNextOpen = upNextOpen,
                 scrubberFocus = scrubberFocus,
+                hasNext = playerState.hasNext,
+                onPrevious = skipPrevious,
+                onTogglePlay = togglePlay,
+                onNext = skipNext,
                 onScrub = scrubBy,
                 onSelectOnScrubber = {
                     if (scrubTarget != null) commitScrub() else togglePlay()
