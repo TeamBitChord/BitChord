@@ -1,4 +1,4 @@
-package com.music.bitchord.data.spotify
+package com.music.bitchord.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -16,6 +16,7 @@ data class LocalPlaylist(
     val browseId: String get() = "local:playlist:$id"
 }
 
+/** Device-local playlists (formerly created by the provider importer; now core, provider-agnostic). */
 object LocalPlaylistStore {
     private const val PREF_NAME = "bitchord_local_playlists"
     private const val KEY_PLAYLISTS = "playlists_json"
@@ -64,7 +65,7 @@ object LocalPlaylistStore {
     }
 
     fun savePlaylist(title: String, songs: List<Song>): LocalPlaylist {
-        val id = "sp_local_" + System.currentTimeMillis()
+        val id = "local_" + System.currentTimeMillis()
         val playlist = LocalPlaylist(id = id, title = title, songs = songs)
         val updated = listOf(playlist) + _playlists.value.filterNot { it.id == id }
         _playlists.value = updated
