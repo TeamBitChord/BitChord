@@ -434,7 +434,7 @@ private fun searchSections(rows: List<SearchResult>, filter: SearchFilter): List
         SearchSection(Res.string.artists, rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ARTIST }),
         SearchSection(Res.string.albums, rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ALBUM }),
         SearchSection(Res.string.playlists, rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.PLAYLIST }),
-        SearchSection(Res.string.search_more_results, rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.OTHER }),
+        SearchSection(Res.string.more, rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.OTHER }),
     ).filter { it.rows.isNotEmpty() }
 }
 
@@ -465,7 +465,7 @@ private fun SearchHistoryEntity.localizedSubtitle(): String = when (entityType) 
         else -> searchArtistLabel(subtitle)
     }
     EntityType.ARTIST -> searchBrowseSubtitle(subtitle, entityType.name, Res.string.search_type_artist)
-    EntityType.ALBUM -> searchBrowseSubtitle(subtitle, entityType.name, Res.string.search_type_album)
+    EntityType.ALBUM -> searchBrowseSubtitle(subtitle, entityType.name, Res.string.library_kind_album)
     EntityType.PLAYLIST -> searchBrowseSubtitle(subtitle, entityType.name, Res.string.playlist_action)
     EntityType.OTHER -> searchBrowseSubtitle(subtitle, entityType.name, Res.string.search_type_other)
 }
@@ -1061,7 +1061,7 @@ private fun RecentSearchEntityRow(
 private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() -> Unit)? = null) {
     val heading = when (item.type) {
         BrowseType.ARTIST -> Res.string.search_type_artist
-        BrowseType.ALBUM -> Res.string.search_type_album
+        BrowseType.ALBUM -> Res.string.library_kind_album
         BrowseType.PLAYLIST -> Res.string.playlist_action
         BrowseType.OTHER -> Res.string.search_type_other
     }

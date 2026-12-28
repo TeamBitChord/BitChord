@@ -172,8 +172,6 @@
     <string name="search_filter_all">Всё</string>
     <string name="search_filter_songs">Песни</string>
     <string name="search_filter_videos">Видео</string>
-    <string name="search_more_results">Ещё</string>
-    <string name="search_type_album">Альбом</string>
     <string name="search_type_artist">исполнитель</string>
     <string name="search_type_other">Другое</string>
     <string name="search_type_query">Поисковый запрос</string>

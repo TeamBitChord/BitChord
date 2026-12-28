@@ -172,8 +172,6 @@
     <string name="search_filter_all">Tất cả</string>
     <string name="search_filter_songs">Bài hát</string>
     <string name="search_filter_videos">Video</string>
-    <string name="search_more_results">Thêm</string>
-    <string name="search_type_album">Album</string>
     <string name="search_type_artist">nghệ sĩ</string>
     <string name="search_type_other">Khác</string>
     <string name="search_type_query">Từ khóa tìm kiếm</string>

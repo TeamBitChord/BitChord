@@ -172,8 +172,6 @@
     <string name="search_filter_all">すべて</string>
     <string name="search_filter_songs">曲</string>
     <string name="search_filter_videos">動画</string>
-    <string name="search_more_results">その他</string>
-    <string name="search_type_album">アルバム</string>
     <string name="search_type_artist">アーティスト</string>
     <string name="search_type_other">その他</string>
     <string name="search_type_query">検索キーワード</string>

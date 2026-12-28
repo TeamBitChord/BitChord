@@ -192,8 +192,6 @@
     <string name="search_filter_all">All</string>
     <string name="search_filter_songs">Songs</string>
     <string name="search_filter_videos">Videos</string>
-    <string name="search_more_results">More</string>
-    <string name="search_type_album">Album</string>
     <string name="search_type_artist">Artist</string>
     <string name="search_type_other">Other</string>
     <string name="search_type_query">Search query</string>

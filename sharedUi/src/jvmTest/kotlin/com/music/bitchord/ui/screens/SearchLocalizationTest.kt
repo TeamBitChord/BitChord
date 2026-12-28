@@ -29,7 +29,7 @@ class SearchLocalizationTest {
         val resources = if (fromRoot.isDirectory) fromRoot else File("src/commonMain/composeResources")
         val keys = setOf(
             "search_top_result", "search_filter_all", "search_filter_songs", "search_filter_videos",
-            "search_more_results", "search_type_album", "search_type_artist", "search_type_other",
+            "more", "library_kind_album", "search_type_artist", "search_type_other",
             "search_type_query", "search_type_track", "unknown_artist",
         )
         val locales = resources.listFiles().orEmpty()

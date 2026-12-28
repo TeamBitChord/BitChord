@@ -172,8 +172,6 @@
     <string name="search_filter_all">सभी</string>
     <string name="search_filter_songs">गाने</string>
     <string name="search_filter_videos">वीडियो</string>
-    <string name="search_more_results">और</string>
-    <string name="search_type_album">एल्बम</string>
     <string name="search_type_artist">कलाकार</string>
     <string name="search_type_other">अन्य</string>
     <string name="search_type_query">खोज शब्द</string>

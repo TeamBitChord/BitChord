@@ -172,8 +172,6 @@
     <string name="search_filter_all">Tümü</string>
     <string name="search_filter_songs">Şarkılar</string>
     <string name="search_filter_videos">Videolar</string>
-    <string name="search_more_results">Daha fazla</string>
-    <string name="search_type_album">Albüm</string>
     <string name="search_type_artist">sanatçı</string>
     <string name="search_type_other">Diğer</string>
     <string name="search_type_query">Arama sorgusu</string>

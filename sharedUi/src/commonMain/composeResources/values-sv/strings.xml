@@ -190,8 +190,6 @@
     <string name="search_filter_all">Alla</string>
     <string name="search_filter_songs">Låtar</string>
     <string name="search_filter_videos">Videor</string>
-    <string name="search_more_results">Mer</string>
-    <string name="search_type_album">Album</string>
     <string name="search_type_artist">artist</string>
     <string name="search_type_other">Övrigt</string>
     <string name="search_type_query">Sökfråga</string>

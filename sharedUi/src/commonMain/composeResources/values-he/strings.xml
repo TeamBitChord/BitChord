@@ -172,8 +172,6 @@
     <string name="search_filter_all">הכול</string>
     <string name="search_filter_songs">שירים</string>
     <string name="search_filter_videos">סרטונים</string>
-    <string name="search_more_results">עוד</string>
-    <string name="search_type_album">אלבום</string>
     <string name="search_type_artist">אמן</string>
     <string name="search_type_other">אחר</string>
     <string name="search_type_query">שאילתת חיפוש</string>

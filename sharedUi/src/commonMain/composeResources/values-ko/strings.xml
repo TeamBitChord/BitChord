@@ -176,8 +176,6 @@
     <string name="search_filter_all">전체</string>
     <string name="search_filter_songs">음악</string>
     <string name="search_filter_videos">동영상</string>
-    <string name="search_more_results">기타</string>
-    <string name="search_type_album">앨범</string>
     <string name="search_type_artist">아티스트</string>
     <string name="search_type_other">기타</string>
     <string name="search_type_query">검색어</string>

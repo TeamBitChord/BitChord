@@ -172,8 +172,6 @@
     <string name="search_filter_all">ทั้งหมด</string>
     <string name="search_filter_songs">เพลง</string>
     <string name="search_filter_videos">วิดีโอ</string>
-    <string name="search_more_results">เพิ่มเติม</string>
-    <string name="search_type_album">อัลบั้ม</string>
     <string name="search_type_artist">ศิลปิน</string>
     <string name="search_type_other">อื่นๆ</string>
     <string name="search_type_query">คำค้นหา</string>

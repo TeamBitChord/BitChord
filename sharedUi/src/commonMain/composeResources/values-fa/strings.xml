@@ -171,8 +171,6 @@
     <string name="search_filter_all">همه</string>
     <string name="search_filter_songs">آهنگ‌ها</string>
     <string name="search_filter_videos">ویدیوها</string>
-    <string name="search_more_results">بیشتر</string>
-    <string name="search_type_album">آلبوم</string>
     <string name="search_type_artist">هنرمند</string>
     <string name="search_type_other">سایر</string>
     <string name="search_type_query">عبارت جستجو</string>

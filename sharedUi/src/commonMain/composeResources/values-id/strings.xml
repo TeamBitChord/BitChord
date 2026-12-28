@@ -172,8 +172,6 @@
     <string name="search_filter_all">Semua</string>
     <string name="search_filter_songs">Lagu</string>
     <string name="search_filter_videos">Video</string>
-    <string name="search_more_results">Lainnya</string>
-    <string name="search_type_album">Album</string>
     <string name="search_type_artist">artis</string>
     <string name="search_type_other">Lainnya</string>
     <string name="search_type_query">Kata pencarian</string>

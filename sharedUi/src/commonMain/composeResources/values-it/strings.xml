@@ -172,8 +172,6 @@
     <string name="search_filter_all">Tutti</string>
     <string name="search_filter_songs">Brani</string>
     <string name="search_filter_videos">Video</string>
-    <string name="search_more_results">Altro</string>
-    <string name="search_type_album">Album</string>
     <string name="search_type_artist">artista</string>
     <string name="search_type_other">Altro</string>
     <string name="search_type_query">Ricerca</string>
