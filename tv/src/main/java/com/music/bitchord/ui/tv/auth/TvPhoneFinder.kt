@@ -20,6 +20,7 @@ import io.ktor.websocket.close
 import java.net.Inet4Address
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.NonCancellable
@@ -39,8 +40,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -125,6 +124,9 @@ internal fun phoneClient(silenceMs: Long = 20_000) = HttpClient(CIO) {
     }
 }
 
+/** Looks phones up; null while a lookup is unanswered, since older Android refuses that manager any other. */
+private var lookups: NsdManager? = null
+
 /** The phones here now, by the "signin" mark they advertise; computers never do, and nor do other TVs. */
 private fun findPhones(context: Context): Flow<List<TvPhone>> = callbackFlow {
     val nsd = context.getSystemService(Context.NSD_SERVICE) as? NsdManager
@@ -152,8 +154,20 @@ private fun findPhones(context: Context): Flow<List<TvPhone>> = callbackFlow {
     // One at a time: Android refuses a second lookup while one is running.
     launch {
         for (info in found) {
-            nsd.resolve(info)?.let { phones[info.serviceName] = it }
-            send(phones.values.toList())
+            // A context of its own, because each keeps one manager.
+            val manager = lookups ?: context.createConfigurationContext(context.resources.configuration)
+                .getSystemService(NsdManager::class.java)
+            lookups = null
+            val answered = CompletableDeferred<Unit>()
+            manager.resolve(info) { phone ->
+                launch {
+                    if (phone != null) phones[info.serviceName] = phone
+                    send(phones.values.toList())
+                }
+                answered.complete(Unit)
+            }
+            // A phone that has just left never answers. The next one gets its turn; a late answer still counts.
+            if (withTimeoutOrNull(5_000) { answered.await() } != null) lookups = manager
         }
     }
     runCatching { nsd.discoverServices(ConnectProtocol.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }.onFailure(::close)
@@ -161,18 +175,16 @@ private fun findPhones(context: Context): Flow<List<TvPhone>> = callbackFlow {
 }
 
 @Suppress("DEPRECATION") // Its replacement needs Android 14, and TVs older than that are the common case.
-private suspend fun NsdManager.resolve(info: NsdServiceInfo): TvPhone? = suspendCancellableCoroutine { waiting ->
-    resolveService(
-        info,
-        object : NsdManager.ResolveListener {
-            override fun onResolveFailed(info: NsdServiceInfo, error: Int) = waiting.resume(null)
-            override fun onServiceResolved(info: NsdServiceInfo) {
-                val addresses = if (Build.VERSION.SDK_INT >= 34) info.hostAddresses else listOfNotNull(info.host)
-                // shortcut: IPv4 only, until a home network without it turns up.
-                val host = addresses.firstOrNull { it is Inet4Address }?.hostAddress
-                val id = info.attributes["id"]?.decodeToString()
-                waiting.resume(if (host != null && id != null && "signin" in info.attributes) TvPhone(id, info.serviceName, host, info.port) else null)
-            }
-        },
-    )
-}
+private fun NsdManager.resolve(info: NsdServiceInfo, onAnswer: (TvPhone?) -> Unit) = resolveService(
+    info,
+    object : NsdManager.ResolveListener {
+        override fun onResolveFailed(info: NsdServiceInfo, error: Int) = onAnswer(null)
+        override fun onServiceResolved(info: NsdServiceInfo) {
+            val addresses = if (Build.VERSION.SDK_INT >= 34) info.hostAddresses else listOfNotNull(info.host)
+            // shortcut: IPv4 only, until a home network without it turns up.
+            val host = addresses.firstOrNull { it is Inet4Address }?.hostAddress
+            val id = info.attributes["id"]?.decodeToString()
+            onAnswer(if (host != null && id != null && "signin" in info.attributes) TvPhone(id, info.serviceName, host, info.port) else null)
+        }
+    },
+)
