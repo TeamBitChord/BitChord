@@ -1,90 +1,75 @@
 package com.music.bitchord.ui.replay
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.music.bitchord.sharedui.resources.*
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringResource
-import com.music.bitchord.ui.player.MeshGradientBackground
-import com.music.bitchord.ui.player.rememberArtworkColors
+import coil3.compose.AsyncImage
+import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.ui.theme.rememberArtworkPalette
 import java.util.Locale
 
 /**
- * One headline number, as a card you could keep in a wallet.
+ * One headline number as a portrait stat card: square artwork on top, the fact
+ * below in large type.
  *
- * ## Why a card
+ * Every card is exactly [ReplayStatCardWidth] by [ReplayStatCardHeight], so the
+ * row reads as one set rather than differently-sized tiles. The body is a
+ * diagonal three-stop gradient drawn from the card's own artwork, with a
+ * halftone dot screen fading out toward the foot, and a hairline border that
+ * keeps the edge defined on loud gradients. Text rides in the palette's own
+ * on-background colours over the gradient's deep end, in both themes. No
+ * account name: the numbers are the same whoever is signed in, and the share
+ * poster already carries the holder where it belongs.
  *
- * A Replay's four headline facts — minutes, artist, song, album — are four
- * unlike things, and a grid of tiles gives no clue that they are peers or that
- * any of them leads anywhere. A card is a thing people already know how to read:
- * it holds one fact, it has a *front* you look at rather than a list you scan,
- * and a row of them says "there are four of these" without a heading saying so.
- * Tapping one opens Replay at the chart it summarises, which is the other half
- * of why it is a card — a card is an object, and objects can be picked up.
- *
- * ## Why it is built like a real one
- *
- * Every part of the anatomy is doing the job its real counterpart does, which is
- * what stops this reading as a rounded rectangle with a chip sticker on it:
- *
- *  - the **proportions** are the real ones, 85.6 × 54mm, so 1.586:1 — this alone
- *    accounts for most of the recognition;
- *  - the **cardholder line and member-since date** are the part that makes it
- *    *yours*. A card with nobody's name on it is a graphic; with a name on it,
- *    it is an artefact of an account, which is exactly what a year of listening
- *    is. There is no chip: a contact plate is the one piece of card anatomy
- *    that exists to be *inserted into something*, and on a card that is only
- *    ever looked at it reads as a sticker;
- *  - the **embossing** — a monospaced face, wide tracking, a dark offset shadow
- *    under a pale gradient fill — is how a real card's raised type catches the
- *    light, and it is why those lines read as pressed into the card rather than
- *    printed on it;
- *  - the **logo sits top-right**, opposite what the card is for, so the two
- *    corners of the head each carry one fact and neither is a caption for the
- *    other.
- *
- * ## Why the background is the player's own mesh
- *
- * Sampled from the artwork this card is about, so no two people's cards look
- * alike and each one is lit by the record it is describing. It is drawn once
- * and held still — [MeshGradientBackground]'s `animated = false` — rather
- * than crossfading or drifting, since a row of these redrawing a blurred
- * layer every time a card is opened or swiped past is the expensive case the
- * class note there warns about, multiplied by however many cards are on
- * screen.
+ * Press answers on the way down — a 100ms settle to 0.97 under the finger —
+ * because feedback that waits for release feels dead, and this row is opened
+ * from the Library's most-visited page.
  */
 @Composable
 fun ReplayCreditCard(
@@ -92,160 +77,301 @@ fun ReplayCreditCard(
     value: String,
     detail: String?,
     artworkUrl: String?,
-    /** Whose card it is. Empty falls back to the localized listener label. */
-    holder: String,
-    /** `MM/YY`, or null when there is nothing to date it from. */
-    memberSince: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = rememberArtworkColors(artworkUrl)
+    val palette = rememberArtworkPalette(artworkUrl)
     Box(
         modifier = modifier
-            .aspectRatio(CARD_RATIO)
-            .shadow(16.dp, CardShape, clip = false)
+            .width(ReplayStatCardWidth)
+            .height(ReplayStatCardHeight)
             .clip(CardShape)
-            .clickable(onClick = onClick),
-    ) {
-        MeshGradientBackground(
-            palette = palette,
-            trackKey = artworkUrl ?: label,
-            blurRadius = 34.dp,
-            animated = false,
-        )
-        // Deepened towards the foot, where the embossed lines are: the mesh is
-        // built to be bright and those lines are pale, and without this the
-        // cardholder name lands on whichever blob happened to drift under it.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.18f),
-                        0.55f to Color.Black.copy(alpha = 0.30f),
-                        1.0f to Color.Black.copy(alpha = 0.55f),
-                    ),
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(palette.accent, palette.wash, palette.background),
+                    start = Offset.Zero,
+                    end = Offset.Infinite,
                 ),
-        )
-
-        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
-            // The two things a card says about itself, at the two corners a card
-            // says them from: what it is on the left, whose it is on the right.
-            // The wordmark that used to sit here is gone — the logo says it, and
-            // saying it twice on an object this small is the difference between
-            // a card and an advert.
-            Row(verticalAlignment = Alignment.Top) {
-                Text(
-                    text = stringResource(Res.string.your_listening_experience).uppercase(Locale.getDefault()),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.W700,
-                    letterSpacing = 1.4.sp,
-                    lineHeight = 13.sp,
-                    color = Color.White.copy(alpha = 0.72f),
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(10.dp))
-                Icon(
-                    painter = painterResource(Res.drawable.ic_logo),
+            )
+            .border(1.dp, cardEdge(palette.background), CardShape)
+            .then(pressable(onClick)),
+    ) {
+        HalftoneDots(color = palette.onBackground)
+        Column(Modifier.fillMaxSize().padding(10.dp)) {
+            if (artworkUrl != null) {
+                AsyncImage(
+                    model = artworkUrl.artworkAt(CARD_ART_PX),
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(width = 34.dp, height = 22.dp),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(ArtShape),
                 )
+            } else {
+                StatInitialFallback(value = value)
             }
 
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(10.dp))
 
             Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.onBackgroundVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
                 text = value,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 27.sp,
-                    lineHeight = 30.sp,
-                    fontWeight = FontWeight.W800,
-                    brush = PolishedInk,
-                    shadow = EmbossShadow,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 24.sp,
+                    lineHeight = 28.sp,
                 ),
+                fontWeight = FontWeight.W700,
+                color = palette.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = label.uppercase(Locale.ROOT),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.W700,
-                letterSpacing = 1.8.sp,
-                color = Color.White.copy(alpha = 0.65f),
-            )
-
-            // Weighted either side rather than pinned to the foot, so the figure
-            // sits where a card's number sits — across the middle — instead of
-            // leaving the whole upper half of a full-width card empty.
-            Spacer(Modifier.weight(0.85f))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f)) {
-                    Embossed(
-                        text = holder.ifBlank { stringResource(Res.string.default_replay_holder) }
-                            .uppercase(Locale.getDefault()),
-                        size = 13.sp,
-                    )
-                    if (detail != null) {
-                        Text(
-                            text = detail,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.6f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (memberSince != null) {
-                    Spacer(Modifier.width(10.dp))
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = stringResource(Res.string.member_since).uppercase(Locale.getDefault()),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 7.sp,
-                            lineHeight = 8.sp,
-                            letterSpacing = 0.8.sp,
-                            color = Color.White.copy(alpha = 0.55f),
-                            // Both lines to the right edge, not just the block.
-                            // Column alignment places the text *box*; inside it
-                            // the two lines still set from the left, which left
-                            // "MEMBER / SINCE" hanging a few pixels off the date
-                            // under it — the one misalignment on the card that
-                            // catches the eye every time.
-                            textAlign = TextAlign.End,
-                        )
-                        Embossed(text = memberSince, size = 12.sp)
-                    }
-                }
+            Spacer(Modifier.weight(1f))
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.onBackgroundVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
 }
 
 /**
- * A line pressed into the card rather than printed on it.
+ * The minutes headline as the row's feature card: the same size as its
+ * siblings, but typographic rather than pictorial — a number needs no cover.
+ * The figure is set large with tight tracking, and the top artists run under
+ * it as a honeycomb of hexagon faces, so the card still shows *whose*
+ * listening those minutes are.
  *
- * Monospaced and widely tracked because that is what a card embosser produces —
- * fixed-pitch dies on a fixed-pitch wheel — and it is more of the recognition
- * than the shadow is. The shadow supplies the rest: dark, offset down, under a
- * fill that is brightest at the top edge, which is a raised surface lit from
- * above.
+ * Everything else is the shared card system — same size, same gradient recipe,
+ * same fading halftone, same edge — so it leads the row without leaving it.
  */
 @Composable
-private fun Embossed(text: String, size: TextUnit) {
-    Text(
-        text = text,
-        style = TextStyle(
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.W600,
-            fontSize = size,
-            letterSpacing = 1.6.sp,
-            brush = PolishedInk,
-            shadow = EmbossShadow,
-        ),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+fun ReplayMinutesCard(
+    label: String,
+    value: String,
+    detail: String?,
+    blobs: List<String>,
+    artworkUrl: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = rememberArtworkPalette(artworkUrl)
+    Box(
+        modifier = modifier
+            .width(ReplayStatCardWidth)
+            .height(ReplayStatCardHeight)
+            .clip(CardShape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(palette.accent, palette.wash, palette.background),
+                    start = Offset.Zero,
+                    end = Offset.Infinite,
+                ),
+            )
+            .border(1.dp, cardEdge(palette.background), CardShape)
+            .then(pressable(onClick)),
+    ) {
+        HalftoneDots(color = palette.onBackground)
+        Column(Modifier.fillMaxSize().padding(12.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.onBackgroundVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontSize = 44.sp,
+                    lineHeight = 46.sp,
+                    fontWeight = FontWeight.W800,
+                    letterSpacing = (-0.02).em,
+                ),
+                color = palette.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(12.dp))
+            ArtistHoneycomb(urls = blobs)
+            Spacer(Modifier.weight(1f))
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.onBackgroundVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The top artists as a honeycomb: hexagon faces nested in two staggered rows
+ * of three and two, edge to edge, with only the comb's own seams between
+ * them. No rings — the hexagons carry the structure on their own.
+ */
+@Composable
+private fun ArtistHoneycomb(urls: List<String>) {
+    val faces = urls.take(HoneySlots.size)
+    if (faces.isEmpty()) return
+    Box(Modifier.fillMaxWidth().height(HoneycombHeight)) {
+        faces.forEachIndexed { index, url ->
+            val slot = HoneySlots[index]
+            AsyncImage(
+                model = url.artworkAt(ROW_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .offset(x = slot.x, y = slot.y)
+                    .width(HoneyCell)
+                    .aspectRatio(HoneyRatio)
+                    .clip(HexagonShape),
+            )
+        }
+    }
+}
+
+/**
+ * A regular pointy-top hexagon with rounded corners, the honeycomb's cell:
+ * peaks top and bottom, vertical edges left and right, so staggered rows nest
+ * into each other's notches and lock into a grid.
+ */
+private object HexagonShape : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val w = size.width
+        val h = size.height
+        val r = with(density) { 7.dp.toPx() }
+        val v = arrayOf(
+            Offset(w * 0.5f, 0f),
+            Offset(w, h * 0.25f),
+            Offset(w, h * 0.75f),
+            Offset(w * 0.5f, h),
+            Offset(0f, h * 0.75f),
+            Offset(0f, h * 0.25f),
+        )
+        fun toward(from: Offset, to: Offset, dist: Float): Offset {
+            val d = to - from
+            return from + d * (dist / d.getDistance())
+        }
+        return Outline.Generic(Path().apply {
+            v.forEachIndexed { i, vertex ->
+                val a = toward(vertex, v[(i + v.size - 1) % v.size], r)
+                val b = toward(vertex, v[(i + 1) % v.size], r)
+                if (i == 0) moveTo(a.x, a.y) else lineTo(a.x, a.y)
+                quadraticTo(vertex.x, vertex.y, b.x, b.y)
+            }
+            close()
+        })
+    }
+}
+
+/** Honeycomb slots: three cells up top, two nested under their seams. */
+private data class HoneySlot(val x: Dp, val y: Dp)
+
+private val HoneyCell = 48.dp
+
+/** Width over height of a regular hexagon. */
+private const val HoneyRatio = 0.866f
+
+private val HoneySlots = listOf(
+    HoneySlot(x = 0.dp, y = 0.dp),
+    HoneySlot(x = 52.dp, y = 0.dp),
+    HoneySlot(x = 104.dp, y = 0.dp),
+    HoneySlot(x = 26.dp, y = 45.dp),
+    HoneySlot(x = 78.dp, y = 45.dp),
+)
+
+private val HoneycombHeight = 102.dp
+
+/** Instant press answer: settle to 0.97 on the way down, back on release. */
+@Composable
+private fun pressable(onClick: () -> Unit): Modifier {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = tween(100),
+        label = "press",
     )
+    return Modifier
+        .graphicsLayer(scaleX = scale, scaleY = scale)
+        .clickable(interactionSource = interaction, onClick = onClick)
+}
+
+/** A hairline that keeps the card's edge defined on loud gradients. */
+private fun cardEdge(background: Color): Color =
+    if (background.luminance() < 0.5f) Color.White.copy(alpha = 0.25f)
+    else Color.Black.copy(alpha = 0.12f)
+
+/**
+ * A halftone dot screen over the card's gradient: staggered rows whose opacity
+ * falls off toward the foot, like ink running out down a printed poster. The
+ * grain gathers behind the artwork and clears where the text sits. One pass,
+ * no animation — it is paper, not an effect.
+ */
+@Composable
+private fun HalftoneDots(color: Color) {
+    Canvas(Modifier.fillMaxSize()) {
+        val step = 9.dp.toPx()
+        val radius = 1.3.dp.toPx()
+        var y = step / 2f
+        var row = 0
+        while (y < size.height) {
+            // Offset every other row by half a step: the stagger is what reads
+            // as print rather than as a grid.
+            var x = step / 2f + if (row % 2 == 1) step / 2f else 0f
+            // Opacity decreases down the card, fading to nothing at the foot.
+            val alpha = 0.22f * (1f - y / size.height)
+            while (x < size.width) {
+                drawCircle(color = color.copy(alpha = alpha), radius = radius, center = Offset(x, y))
+                x += step
+            }
+            y += step
+            row++
+        }
+    }
+}
+
+/** The letter a coverless card stands in for, on its own word's colour. */
+@Composable
+private fun StatInitialFallback(value: String) {
+    val hue = (value.hashCode().toFloat() % 360f + 360f) % 360f
+    val color = Color.hsl(hue, 0.55f, 0.45f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(ArtShape)
+            .background(Brush.linearGradient(listOf(color, color.copy(alpha = 0.55f)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = value.take(1).uppercase(Locale.ROOT),
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.W800,
+            color = Color.White,
+        )
+    }
 }
 
 /**
@@ -292,21 +418,11 @@ fun InitialTile(text: String, size: Dp, shape: Shape) {
     }
 }
 
-/** The fill on every raised line: bright along the top edge, cooler below. */
-private val PolishedInk = Brush.verticalGradient(
-    listOf(Color(0xFFFFFFFF), Color(0xFFF3F4F8), Color(0xFFC9CCD6)),
-)
+/** Stat tile width: two read side by side with a third peeking. */
+val ReplayStatCardWidth = 176.dp
 
-/** What makes the fill above read as raised rather than merely pale. */
-private val EmbossShadow = Shadow(
-    color = Color(0x99000000),
-    offset = Offset(0f, 2.5f),
-    blurRadius = 4f,
-)
+/** Fixed with [ReplayStatCardWidth]: every card is exactly the same size. */
+val ReplayStatCardHeight = 280.dp
 
-private val CardShape = RoundedCornerShape(20.dp)
-
-/** Whose card it is when there is no signed-in account to name. */
-
-/** 85.6mm × 54mm, which is what makes the shape read as a card. */
-private const val CARD_RATIO = 1.586f
+private val CardShape = RoundedCornerShape(16.dp)
+private val ArtShape = RoundedCornerShape(12.dp)
