@@ -218,7 +218,8 @@ fun TvNowPlayingScreen(
                         MusicVideoEngine.retry(other.videoId)
                         // Swapping back returns to this very track, not to whatever a search finds.
                         if (song.isVideo) YtMusicRepository.rememberVideoVersion(other.videoId, song)
-                        else YtMusicRepository.rememberAudioVersion(other.videoId, song)
+                        // A video listed as a song finds itself, and is not its own song.
+                        else if (other.videoId != song.videoId) YtMusicRepository.rememberAudioVersion(other.videoId, song)
                         mediaController.swapToVersion(
                             other.copy(
                                 isVideoOrigin = true,
