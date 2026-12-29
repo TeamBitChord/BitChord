@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -122,12 +123,17 @@ import kotlin.math.floor
 
 private val LiftSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 420f)
 private val LiftDpSpring = spring<Dp>(dampingRatio = 1f, stiffness = 420f)
+private const val PLATTER_MS = 140
 
 /**
  * tvOS focus: the focused element lifts towards the viewer — it grows and casts
  * a soft shadow — and is never outlined. Scale and shadow live on one render
  * layer and are read in the draw phase, so focus moves cost no recomposition of
  * anything beneath this modifier.
+ *
+ * Only something [solid] at rest, such as a cover, hides its own shadow. Around a
+ * platter that is fading it shows as a dark frame, so there it comes once the
+ * platter is white and goes before it fades.
  */
 @Composable
 fun Modifier.tvLift(
@@ -135,6 +141,7 @@ fun Modifier.tvLift(
     shape: Shape,
     focusedScale: Float = 1.08f,
     elevation: Dp = 14.dp,
+    solid: Boolean = false,
 ): Modifier {
     val focused by interactionSource.collectIsFocusedAsState()
     val pressed by interactionSource.collectIsPressedAsState()
@@ -152,7 +159,11 @@ fun Modifier.tvLift(
     )
     val shadow = animateDpAsState(
         targetValue = if (focused && !pressed) elevation else 0.dp,
-        animationSpec = LiftDpSpring,
+        animationSpec = when {
+            solid || pressed -> LiftDpSpring
+            focused -> tween(160, delayMillis = PLATTER_MS)
+            else -> snap()
+        },
         label = "tvLiftShadow",
     )
     return this
@@ -212,8 +223,9 @@ fun Modifier.tvPlatter(
 ): Modifier {
     val isFocused by interactionSource.collectIsFocusedAsState()
     val color = animateColorAsState(
-        targetValue = if (isFocused) focused else resting,
-        animationSpec = tween(140),
+        // Clear is black with no alpha: fading to it would pass through grey.
+        targetValue = if (isFocused) focused else if (resting == Color.Transparent) focused.copy(alpha = 0f) else resting,
+        animationSpec = tween(PLATTER_MS),
         label = "tvPlatter",
     )
     return drawBehind { drawRect(color.value) }
@@ -532,7 +544,7 @@ fun TvLockup(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .tvLift(interaction, shape)
+                .tvLift(interaction, shape, solid = true)
                 .tvClick(interaction, onLongClick = onLongClick, onClick = onClick)
                 // The caption sits outside the focus target, so TalkBack needs it here.
                 .semantics { contentDescription = listOfNotNull(title, subtitle?.takeIf { it.isNotBlank() }).joinToString() },
@@ -959,7 +971,7 @@ fun TvMoodCard(
         titleStyle = TvType.Body.copy(shadow = Shadow(Color.Black.copy(alpha = 0.55f), blurRadius = 10f)),
         modifier = modifier
             .aspectRatio(MOOD_CARD_ASPECT)
-            .tvLift(interaction, RoundedCornerShape(13.dp), focusedScale = 1.07f)
+            .tvLift(interaction, RoundedCornerShape(13.dp), focusedScale = 1.07f, solid = true)
             .tvClick(interaction, onClick = onClick),
     )
 }

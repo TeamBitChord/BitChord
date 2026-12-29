@@ -512,9 +512,8 @@ fun TvNowPlayingScreen(
                 onSelectOnScrubber = {
                     if (scrubTarget != null) commitScrub() else togglePlay()
                 },
-                onOpenUpNext = {
-                    if (upNextOpen) runCatching { upNextFocus.requestFocus() } else upNextOpen = true
-                },
+                onOpenUpNext = { upNextOpen = true },
+                onScrubberFocused = { upNextOpen = false },
                 onToggleLike = if (signedIn) ({ viewModel.toggleLike(song.videoId) }) else null,
                 onToggleLyrics = { TvSettings.setTvLyrics(!lyricsWanted) },
                 // The player keeps its version while another device has the sound.

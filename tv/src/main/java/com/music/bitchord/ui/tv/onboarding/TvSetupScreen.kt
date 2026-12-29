@@ -303,7 +303,7 @@ private fun TvThemeSwatch(
                 .aspectRatio(16f / 10f)
                 .semantics { contentDescription = name }
                 .tvInitialFocus(initialFocus)
-                .tvLift(interaction, RoundedCornerShape(11.dp), focusedScale = 1.08f, elevation = 18.dp)
+                .tvLift(interaction, RoundedCornerShape(11.dp), focusedScale = 1.08f, elevation = 18.dp, solid = true)
                 .tvClick(interaction, onClick = onClick)
                 .background(
                     Brush.verticalGradient(

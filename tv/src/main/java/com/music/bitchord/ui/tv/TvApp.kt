@@ -786,7 +786,7 @@ private fun TvAvatarButton(
         modifier = modifier
             .size(32.dp)
             .semantics { contentDescription = label }
-            .tvLift(interaction, CircleShape, focusedScale = 1.15f, elevation = 8.dp)
+            .tvLift(interaction, CircleShape, focusedScale = 1.15f, elevation = 8.dp, solid = !imageUrl.isNullOrBlank())
             .tvClick(interaction, onClick = onClick)
             .background(TvGlass.Fill),
         contentAlignment = Alignment.Center,

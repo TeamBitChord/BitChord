@@ -450,6 +450,8 @@ internal fun TvTransport(
     onScrub: (Long) -> Unit,
     onSelectOnScrubber: () -> Unit,
     onOpenUpNext: () -> Unit,
+    /** The seek bar is above Up next: arriving there leaves it. */
+    onScrubberFocused: () -> Unit,
     /** Null for a guest, who has no Liked Music. */
     onToggleLike: (() -> Unit)?,
     onToggleLyrics: () -> Unit,
@@ -600,7 +602,7 @@ internal fun TvTransport(
         Box(modifier = Modifier.padding(horizontal = PlayerMargin)) {
             TvScrubber(
                 // The bar is as wide as the screen; Up from it goes to play, not to whichever button is nearest.
-                modifier = Modifier.focusProperties { up = playFocus },
+                modifier = Modifier.focusProperties { up = playFocus }.onFocusChanged { if (it.isFocused) onScrubberFocused() },
                 position = position,
                 durationMs = durationMs,
                 isPlaying = isPlaying,
@@ -617,7 +619,8 @@ internal fun TvTransport(
             enter = expandVertically(tween(300)) + fadeIn(tween(240)),
             exit = shrinkVertically(tween(260)) + fadeOut(tween(180)),
         ) {
-            Column {
+            // Up from Shuffle, Repeat and Autoplay too: the buttons above the bar are nearer to them.
+            Column(modifier = Modifier.focusProperties { up = scrubberFocus }) {
                 Spacer(modifier = Modifier.height(18.dp))
                 upNext()
             }
