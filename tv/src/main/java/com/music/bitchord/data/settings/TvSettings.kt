@@ -33,7 +33,9 @@ object TvSettings {
     val tvTheme = MutableStateFlow("dynamic_artwork")
     val tvSetupVersionCompleted = MutableStateFlow(0)
     val tvBurnInProtection = MutableStateFlow(false)
-    /** Lyrics over a music video; apart from the lyrics beside a cover, which start on. */
+    /** Lyrics beside a song's cover. */
+    val tvSongLyrics = MutableStateFlow(true)
+    /** Lyrics over a music video; apart from [tvSongLyrics], as they cover the picture. */
     val tvVideoLyrics = MutableStateFlow(false)
     val tvPlayerStyle = MutableStateFlow(TvPlayerStyle.DEFAULT)
 
@@ -48,6 +50,7 @@ object TvSettings {
         tvSetupVersionCompleted.value = prefs.getInt(KEY_TV_SETUP_VERSION, 0)
         tvUiScale.value = prefs.getFloat(KEY_TV_UI_SCALE, 1.0f).coerceIn(0.8f, 1.4f)
         tvBurnInProtection.value = prefs.getBoolean(KEY_TV_BURN_IN_PROTECTION, false)
+        tvSongLyrics.value = prefs.getBoolean(KEY_TV_SONG_LYRICS, true)
         tvVideoLyrics.value = prefs.getBoolean(KEY_TV_VIDEO_LYRICS, false)
         tvPlayerStyle.value = runCatching {
             TvPlayerStyle.valueOf(prefs.getString(KEY_TV_PLAYER_STYLE, null) ?: TvPlayerStyle.DEFAULT.name)
@@ -71,6 +74,11 @@ object TvSettings {
     fun setTvBurnInProtection(enabled: Boolean) {
         tvBurnInProtection.value = enabled
         save { putBoolean(KEY_TV_BURN_IN_PROTECTION, enabled) }
+    }
+
+    fun setTvSongLyrics(show: Boolean) {
+        tvSongLyrics.value = show
+        save { putBoolean(KEY_TV_SONG_LYRICS, show) }
     }
 
     fun setTvVideoLyrics(show: Boolean) {
@@ -230,6 +238,7 @@ object TvSettings {
     private const val KEY_TV_SETUP_VERSION = "tv_setup_version"
     private const val KEY_TV_UI_SCALE = "tv_ui_scale"
     private const val KEY_TV_BURN_IN_PROTECTION = "tv_burn_in_protection"
+    private const val KEY_TV_SONG_LYRICS = "tv_song_lyrics"
     private const val KEY_TV_VIDEO_LYRICS = "tv_video_lyrics"
     private const val KEY_TV_PLAYER_STYLE = "tv_player_style"
 }

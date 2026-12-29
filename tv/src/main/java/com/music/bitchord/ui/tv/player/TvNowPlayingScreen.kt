@@ -27,7 +27,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -153,8 +152,10 @@ fun TvNowPlayingScreen(
     val position = playerState.position
     val durationMs = playerState.durationMs
 
-    val lyrics by viewModel.lyrics.collectAsState()
+    val loadedLyrics by viewModel.lyrics.collectAsState()
     val lyricsChecked by viewModel.lyricsChecked.collectAsState()
+    // The last song's words never stand beside this one.
+    val lyrics = loadedLyrics.takeIf { viewModel.lyricsVideoId == song.videoId }
     val likeOverrides by LikeState.overrides.collectAsState()
     val signedIn by viewModel.signedIn.collectAsState()
     val isLiked = likeOverrides[song.videoId] == LikeStatus.LIKE
@@ -245,11 +246,17 @@ fun TvNowPlayingScreen(
         }
     }
 
-    var lyricsHidden by rememberSaveable { mutableStateOf(false) }
+    val songLyrics by TvSettings.tvSongLyrics.collectAsState()
     val hasLyrics = !lyrics.isNullOrEmpty()
-    val showLyrics = hasLyrics && !lyricsHidden
+    val findingLyrics = !hasLyrics && (!lyricsChecked || !loadedLyrics.isNullOrEmpty())
+    // The cover keeps its place until the next song's lyrics are found or not,
+    // rather than cross the screen and back at every song.
+    var lyricsBeside by remember { mutableStateOf(!loadedLyrics.isNullOrEmpty()) }
+    LaunchedEffect(hasLyrics, findingLyrics) { if (!findingLyrics) lyricsBeside = hasLyrics }
+    val showLyrics = songLyrics && (hasLyrics || findingLyrics && lyricsBeside)
     val videoLyrics by TvSettings.tvVideoLyrics.collectAsState()
     val hasVideoLyrics = lyrics?.let(EmbeddedLyrics::isSynced) == true
+    val lyricsAvailable = findingLyrics || if (videoShown) hasVideoLyrics else hasLyrics
 
     var controlsVisible by remember { mutableStateOf(true) }
     var upNextOpen by remember { mutableStateOf(false) }
@@ -432,7 +439,6 @@ fun TvNowPlayingScreen(
             position = position,
             lyrics = lyrics.orEmpty(),
             showLyrics = showLyrics,
-            lyricsLoading = !lyricsChecked && lyrics == null && !lyricsHidden,
             controlsVisible = controlsVisible,
             onSeek = { mediaController?.seekTo(it) },
             modifier = Modifier.graphicsLayer {
@@ -493,8 +499,8 @@ fun TvNowPlayingScreen(
                 durationMs = durationMs,
                 scrubTarget = scrubTarget,
                 isLiked = isLiked,
-                lyricsAvailable = if (videoShown) hasVideoLyrics else hasLyrics,
-                lyricsOn = if (videoShown) videoLyrics && hasVideoLyrics else showLyrics,
+                lyricsAvailable = lyricsAvailable,
+                lyricsOn = lyricsAvailable && if (videoShown) videoLyrics else songLyrics,
                 videoOn = song.isVideo,
                 playingOn = outputs.firstOrNull { it.id == speaker },
                 upNextOpen = upNextOpen,
@@ -512,7 +518,7 @@ fun TvNowPlayingScreen(
                 },
                 onToggleLike = if (signedIn) ({ viewModel.toggleLike(song.videoId) }) else null,
                 onToggleLyrics = {
-                    if (videoShown) TvSettings.setTvVideoLyrics(!videoLyrics) else lyricsHidden = !lyricsHidden
+                    if (videoShown) TvSettings.setTvVideoLyrics(!videoLyrics) else TvSettings.setTvSongLyrics(!songLyrics)
                 },
                 // The player keeps its version while another device has the sound.
                 onToggleVideo = toggleVideo.takeIf { speaker == null && song.localUri == null && isPortable(song.videoId) },

@@ -393,6 +393,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     private var currentLyricsRequest: LyricsRequest? = null
+
+    /** The track [lyrics] were looked up for: the last one until [loadLyrics] has the next one's length. */
+    val lyricsVideoId: String? get() = currentLyricsRequest?.videoId
     private var lyricsGeneration = 0L
     private var selectedLyricsSource: LyricsSource? = null
 
