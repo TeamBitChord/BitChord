@@ -835,6 +835,9 @@ object Downloads {
             ?.path?.let(::File)?.parentFile
             ?.listFiles()?.firstOrNull { it.nameWithoutExtension == "cover" }
             ?.let(Uri::fromFile)?.toString()
+        val existingArtwork = ids.firstNotNullOfOrNull {
+            _savedMetadata.value[it]?.thumbnailUrl?.takeIf(::isLocalArtwork)
+        }
         // Either row may be the one that knew the release: a music video is
         // swapped for the catalogue track before this, and it is the catalogue
         // row that usually carries the album — but a search hit tapped directly
@@ -845,7 +848,7 @@ object Downloads {
             videoId = asked.videoId,
             title = asked.title,
             artist = asked.artist,
-            thumbnailUrl = savedArtwork ?: artworkUri ?: asked.thumbnailUrl,
+            thumbnailUrl = resolvedDownloadArtwork(savedArtwork, artworkUri, existingArtwork, asked.thumbnailUrl),
             durationText = asked.durationText,
             albumName = album,
             uri = uri.toString(),
@@ -856,7 +859,7 @@ object Downloads {
             videoId = fetched.videoId,
             title = fetched.title,
             artist = fetched.artist,
-            thumbnailUrl = savedArtwork ?: artworkUri ?: fetched.thumbnailUrl,
+            thumbnailUrl = resolvedDownloadArtwork(savedArtwork, artworkUri, existingArtwork, fetched.thumbnailUrl),
             durationText = fetched.durationText,
             albumName = album,
             uri = uri.toString(),
@@ -1346,8 +1349,12 @@ object Downloads {
                 // download it was only meant to decorate.
                 // HLS has no tag container, but its private offline package has
                 // sidecars for exactly the same lyrics and full-resolution cover.
-                if (route.taggable && (route.offlineHls != null || MediaTagger.carriesTags(route.extension))) {
-                    lyrics = async { LyricsTag.forTrack(track) }
+                // Non-taggable audio containers (e.g. MP3/WAV/OGG) still get a
+                // full-resolution artwork sidecar persisted for offline playback.
+                if (route.taggable) {
+                    if (route.offlineHls != null || MediaTagger.carriesTags(route.extension)) {
+                        lyrics = async { LyricsTag.forTrack(track) }
+                    }
                     artwork = async { MediaTagger.artworkFor(context, track) }
                 }
 
@@ -1924,6 +1931,18 @@ internal data class SavedSongMetadata(
     /** Stable creation time for downloads that MediaStore does not index. */
     val dateAddedSeconds: Long? = null,
 )
+
+/**
+ * Chooses the artwork URL to store for a download, preferring durable local
+ * copies over remote URLs and retaining an existing local sidecar when an
+ * already-downloaded file is adopted without re-fetching its cover.
+ */
+internal fun resolvedDownloadArtwork(
+    packageArtwork: String?,
+    sidecarArtwork: String?,
+    existingLocalArtwork: String?,
+    remoteArtwork: String?,
+): String? = packageArtwork ?: sidecarArtwork ?: existingLocalArtwork ?: remoteArtwork
 
 /**
  * Dates for a downloaded file-backed row.

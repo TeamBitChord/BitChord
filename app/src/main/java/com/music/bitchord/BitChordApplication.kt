@@ -19,6 +19,7 @@ import okhttp3.OkHttpClient
 import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.Http
+import com.music.bitchord.data.LocalTrackArtworkFetcher
 import com.music.bitchord.data.YouTubeThumbnailFallback
 import com.music.bitchord.data.lyrics.LyricsTranslation
 import androidx.appcompat.app.AppCompatDelegate
@@ -307,6 +308,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
                 // A larger YouTube cover than the video has 404s; this
                 // falls back to the size every video has. See the class.
                 add(YouTubeThumbnailFallback())
+                // Full-resolution embedded cover art for local MediaStore tracks
+                // before MediaProvider downscales `/albumart` into a thumbnail.
+                add(LocalTrackArtworkFetcher.Factory())
                 // Covers filed on the SMB share; anything else falls
                 // through to Coil's own fetchers. See SmbCoverFetcher.
                 add(SmbCoverFetcher.Factory())
