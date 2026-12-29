@@ -629,6 +629,32 @@ object Downloads {
             )
             current + (target.id to record)
         }
+        backfillExplicit(songs)
+    }
+
+    /**
+     * Explicit-content states already known for saved downloads, keyed by their
+     * file URI so Local Music can restore the badge for exported downloads.
+     */
+    internal fun savedExplicitByUri(
+        metadata: Map<String, SavedSongMetadata> = _savedMetadata.value,
+    ): Map<String, Boolean> = buildMap {
+        metadata.values.forEach { meta ->
+            meta.isExplicit?.let { put(meta.uri, it) }
+        }
+    }
+
+    /**
+     * Backfills [SavedSongMetadata.isExplicit] on downloads saved before that
+     * field was persisted whenever an online row for the same track supplies it.
+     */
+    internal fun backfillExplicit(songs: Collection<Song>) {
+        if (songs.isEmpty() || _savedMetadata.value.isEmpty()) return
+        if (backfillExplicitMetadata(_savedMetadata.value, songs) == null) return
+        record(
+            saved = { it },
+            meta = { current -> backfillExplicitMetadata(current, songs) ?: current },
+        )
     }
 
     /** Replace a collection's remote artwork URL with its durable local copy. */
@@ -841,6 +867,8 @@ object Downloads {
         // is both, and an album page's rows are neither.
         val album = fetched.albumName?.takeIf { it.isNotBlank() }
             ?: asked.albumName?.takeIf { it.isNotBlank() }
+        val existingExplicit = ids.firstNotNullOfOrNull { _savedMetadata.value[it]?.isExplicit }
+        val explicit = fetched.isExplicit ?: asked.isExplicit ?: existingExplicit
         val metaAsked = SavedSongMetadata(
             videoId = asked.videoId,
             title = asked.title,
@@ -851,6 +879,7 @@ object Downloads {
             uri = uri.toString(),
             downloadFormat = downloadFormat,
             dateAddedSeconds = dateAddedSeconds,
+            isExplicit = explicit,
         )
         val metaFetched = SavedSongMetadata(
             videoId = fetched.videoId,
@@ -862,6 +891,7 @@ object Downloads {
             uri = uri.toString(),
             downloadFormat = downloadFormat,
             dateAddedSeconds = dateAddedSeconds,
+            isExplicit = explicit,
         )
         record(
             saved = { it + ids.associateWith { id -> uri.toString() } },
@@ -930,18 +960,11 @@ object Downloads {
                         migratedFormatByUri[meta.uri] = it
                     }
                 result.add(
-                    Song(
-                        videoId = meta.videoId,
-                        title = meta.title,
-                        artist = meta.artist,
-                        thumbnailUrl = meta.thumbnailUrl,
-                        durationText = meta.durationText,
-                        albumName = meta.albumName,
-                        localUri = meta.uri,
+                    meta.toSong(
                         downloadFormat = downloadFormat,
-                        localDateAddedSeconds = dateAddedSeconds,
-                        localDateModifiedSeconds = dateModifiedSeconds,
-                    )
+                        dateAddedSeconds = dateAddedSeconds,
+                        dateModifiedSeconds = dateModifiedSeconds,
+                    ),
                 )
             } else {
                 // Clear every id for the shared file. Leaving its second alias
@@ -1009,17 +1032,12 @@ object Downloads {
                     persistedAddedSeconds = meta.dateAddedSeconds,
                     fileModifiedMillis = fileModifiedMillis,
                 )
-                Song(
+                meta.toSong(
                     videoId = videoId,
-                    title = meta.title,
-                    artist = meta.artist,
-                    thumbnailUrl = meta.thumbnailUrl,
-                    durationText = meta.durationText,
-                    albumName = meta.albumName,
                     localUri = uriString,
                     downloadFormat = meta.downloadFormat ?: legacyYoutubeDownloadBadge(context, uri),
-                    localDateAddedSeconds = dateAddedSeconds,
-                    localDateModifiedSeconds = dateModifiedSeconds,
+                    dateAddedSeconds = dateAddedSeconds,
+                    dateModifiedSeconds = dateModifiedSeconds,
                 )
             }
         }
@@ -1923,7 +1941,56 @@ internal data class SavedSongMetadata(
     val downloadFormat: String? = null,
     /** Stable creation time for downloads that MediaStore does not index. */
     val dateAddedSeconds: Long? = null,
-)
+    /**
+     * Explicit-content state from the catalogue row when the track was
+     * downloaded. Defaulted so records written before this field still decode.
+     */
+    val isExplicit: Boolean? = null,
+) {
+    internal fun toSong(
+        videoId: String = this.videoId,
+        localUri: String = this.uri,
+        downloadFormat: String? = this.downloadFormat,
+        dateAddedSeconds: Long? = this.dateAddedSeconds,
+        dateModifiedSeconds: Long? = null,
+    ): Song = Song(
+        videoId = videoId,
+        title = title,
+        artist = artist,
+        thumbnailUrl = thumbnailUrl,
+        durationText = durationText,
+        albumName = albumName,
+        localUri = localUri,
+        downloadFormat = downloadFormat,
+        localDateAddedSeconds = dateAddedSeconds,
+        localDateModifiedSeconds = dateModifiedSeconds,
+        isExplicit = isExplicit,
+    )
+}
+
+/**
+ * Pure update behind [Downloads.backfillExplicit]: returns an updated metadata
+ * map when at least one pre-existing record with a null `isExplicit` matches a
+ * song carrying a known flag (propagating across all aliases sharing the same
+ * file URI), or null when nothing would change.
+ */
+internal fun backfillExplicitMetadata(
+    current: Map<String, SavedSongMetadata>,
+    songs: Collection<Song>,
+): Map<String, SavedSongMetadata>? {
+    if (current.isEmpty() || songs.isEmpty()) return null
+    val updatesByUri = HashMap<String, Boolean>()
+    for (song in songs) {
+        val explicit = song.isExplicit ?: continue
+        val existing = current[song.videoId] ?: continue
+        if (existing.isExplicit == null) updatesByUri.putIfAbsent(existing.uri, explicit)
+    }
+    if (updatesByUri.isEmpty()) return null
+    return current.mapValues { (_, saved) ->
+        if (saved.isExplicit != null) saved
+        else updatesByUri[saved.uri]?.let { saved.copy(isExplicit = it) } ?: saved
+    }
+}
 
 /**
  * Dates for a downloaded file-backed row.

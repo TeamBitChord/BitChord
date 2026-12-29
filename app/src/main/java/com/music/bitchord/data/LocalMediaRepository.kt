@@ -209,6 +209,7 @@ object LocalMediaRepository {
         // for — a content URI fails its id check on purpose, since most rows
         // here really are just local files with nothing to sync.
         val videoIdByUri = Downloads.saved.value.entries.associate { (id, uri) -> uri to id }
+        val explicitByUri = Downloads.savedExplicitByUri()
 
         val filterNonMusic = AppSettings.filterNonMusicAudio.value
         val selection = if (filterNonMusic) {
@@ -261,7 +262,7 @@ object LocalMediaRepository {
                     if (filterNonMusic && !isEligibleLocalMusic(durationMs, displayName, path)) continue
                     if (treeUri.isNotBlank() && !isInFolder(path, chosen)) continue
 
-                    songs.add(columns.song(cursor, videoIdByUri))
+                    songs.add(columns.song(cursor, videoIdByUri, explicitByUri))
                 }
             }
         }.onFailure { Log.w(TAG, "Failed scanning device local music: ${it.message}") }
@@ -301,7 +302,11 @@ object LocalMediaRepository {
         val dateModified = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
         val track = cursor.getColumnIndex(MediaStore.Audio.Media.TRACK)
 
-        fun song(cursor: Cursor, videoIdByUri: Map<String, String>): Song {
+        fun song(
+            cursor: Cursor,
+            videoIdByUri: Map<String, String>,
+            explicitByUri: Map<String, Boolean> = emptyMap(),
+        ): Song {
             val rowId = cursor.getLong(id)
             val name = cursor.getString(displayName).orEmpty()
             val durationMs = cursor.getLong(duration)
@@ -326,6 +331,7 @@ object LocalMediaRepository {
                 localDateAddedSeconds = cursor.getLong(dateAdded),
                 localDateModifiedSeconds = cursor.getLong(dateModified),
                 trackNumber = trackNumber,
+                isExplicit = explicitByUri[contentUri],
             )
         }
     }
@@ -427,7 +433,7 @@ object LocalMediaRepository {
         resolver.query(target, AUDIO_PROJECTION, selection, args, null)?.use { cursor ->
             if (!cursor.moveToFirst()) return@use null
             val videoIdByUri = Downloads.saved.value.entries.associate { (id, saved) -> saved to id }
-            AudioColumns(cursor).song(cursor, videoIdByUri)
+            AudioColumns(cursor).song(cursor, videoIdByUri, Downloads.savedExplicitByUri())
         }
     }.getOrNull()
 

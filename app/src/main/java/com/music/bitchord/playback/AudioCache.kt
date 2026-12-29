@@ -711,7 +711,8 @@ object AudioCache {
                         val meta = cache.getContentMetadata(key)
                         if (meta.get(META_ORIGIN, null as String?) == null) return@runCatching
                         if (meta.get(META_TITLE, null as String?) != null &&
-                            meta.get(META_ART, null as String?) != null
+                            meta.get(META_ART, null as String?) != null &&
+                            (song.isExplicit == null || meta.get(META_EXPLICIT, null as String?) != null)
                         ) {
                             return@runCatching
                         }
@@ -793,7 +794,13 @@ object AudioCache {
                 has(META_PLAYED) == played
             // Every re-open — a seek, a continuation fetch — passes through
             // here. Only write when something would actually change.
-            if (tagged && (song == null || has(META_TITLE))) return
+            val explicitFromSpec = song?.isExplicit ?: parseExplicitFlag(spec.uri.getQueryParameter("e"))
+            if (tagged &&
+                (song == null || has(META_TITLE)) &&
+                (explicitFromSpec == null || has(META_EXPLICIT))
+            ) {
+                return
+            }
             cache.applyContentMetadataMutations(
                 key,
                 ContentMetadataMutations().also { mutations ->
@@ -840,11 +847,13 @@ object AudioCache {
         val album = song?.albumName?.takeIf { it.isNotBlank() } ?: uri?.getQueryParameter("l")
         val duration = song?.durationText
             ?: uri?.getQueryParameter("d")?.toIntOrNull()?.let { "%d:%02d".format(Locale.ROOT, it / 60, it % 60) }
+        val explicit = song?.isExplicit ?: parseExplicitFlag(uri?.getQueryParameter("e"))
         title?.takeIf { it.isNotBlank() }?.let { mutations.set(META_TITLE, it) }
         artist?.takeIf { it.isNotBlank() }?.let { mutations.set(META_ARTIST, it) }
         album?.takeIf { it.isNotBlank() }?.let { mutations.set(META_ALBUM, it) }
         duration?.takeIf { it.isNotBlank() }?.let { mutations.set(META_DURATION, it) }
         song?.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { mutations.set(META_ART, it) }
+        explicit?.let { mutations.set(META_EXPLICIT, if (it) "1" else "0") }
     }
 
     /**
@@ -893,6 +902,7 @@ object AudioCache {
             val art = field(META_ART) ?: noted?.thumbnailUrl
                 ?: mediaId.takeIf { SourceRegistry.parseTrackKey(it) == null }
                     ?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
+            val explicit = parseExplicitFlag(field(META_EXPLICIT)) ?: noted?.isExplicit
             CachedSong(
                 song = Song(
                     videoId = mediaId,
@@ -901,6 +911,7 @@ object AudioCache {
                     thumbnailUrl = art,
                     durationText = field(META_DURATION) ?: noted?.durationText,
                     albumName = field(META_ALBUM) ?: noted?.albumName,
+                    isExplicit = explicit,
                     // The row's second line: where the copy came from, what
                     // it costs on disk, and — when only part of it is there —
                     // that it will need a connection to play to the end.
@@ -1163,6 +1174,14 @@ object AudioCache {
     private const val META_ALBUM = "bc_album"
     private const val META_DURATION = "bc_duration"
     private const val META_ART = "bc_art"
+    private const val META_EXPLICIT = "bc_explicit"
+
+    /** Decodes the `1`/`0` explicit flag shared between playback URIs and cache metadata. */
+    internal fun parseExplicitFlag(raw: String?): Boolean? = when (raw) {
+        "1" -> true
+        "0" -> false
+        else -> null
+    }
 
     /** Set once a non-analysis request — the player or its read-ahead — has read this entry. */
     private const val META_PLAYBACK = "bc_playback"
