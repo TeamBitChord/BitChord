@@ -406,6 +406,8 @@ data class ReplayHeroCard(
     val value: String,
     val detail: String?,
     val artworkUrl: String?,
+    /** Faces for the minutes card's row of top artists; empty elsewhere. */
+    val blobs: List<String> = emptyList(),
     val page: ReplayStoryPage,
 )
 
@@ -419,13 +421,18 @@ data class ReplayHeroCard(
  * than three cards.
  */
 fun ReplaySummary.cards(context: Context): List<ReplayHeroCard> = buildList {
+    // The minutes card is tinted by the median artist — the middle of the
+    // whole chart, not whoever happens to top it — so its colour stands for
+    // the listening as a whole rather than a single favourite.
+    val medianArtwork = artists.getOrNull(artists.size / 2)?.artworkUrl
     add(
         ReplayHeroCard(
             label = context.getString(R.string.minutes_listened),
             value = formatMinutes(totalMs),
             detail = "${context.replayCount(totalPlays, R.plurals.replay_play_count)} · " +
                 localizedLabel(context),
-            artworkUrl = songs.firstOrNull()?.song?.thumbnailUrl,
+            artworkUrl = medianArtwork ?: songs.firstOrNull()?.song?.thumbnailUrl,
+            blobs = artists.take(5).mapNotNull { it.artworkUrl },
             page = ReplayStoryPage.MINUTES,
         ),
     )
