@@ -255,7 +255,7 @@ fun TvNowPlayingScreen(
     LaunchedEffect(hasLyrics, findingLyrics) { if (!findingLyrics) lyricsBeside = hasLyrics }
     val showLyrics = lyricsWanted && (hasLyrics || findingLyrics && lyricsBeside)
     val hasVideoLyrics = lyrics?.let(EmbeddedLyrics::isSynced) == true
-    val lyricsAvailable = findingLyrics || if (videoShown) hasVideoLyrics else hasLyrics
+    val lyricsAvailable = findingLyrics && lyricsBeside || if (videoShown) hasVideoLyrics else hasLyrics
 
     var controlsVisible by remember { mutableStateOf(true) }
     var upNextOpen by remember { mutableStateOf(false) }
