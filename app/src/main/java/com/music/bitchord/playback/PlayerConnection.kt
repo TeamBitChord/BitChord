@@ -21,6 +21,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.util.Util
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
@@ -87,6 +88,8 @@ data class PlayerState(
     val error: String? = null,
     /** True while ExoPlayer is buffering — including our own stream-URL resolution. */
     val isLoading: Boolean = false,
+    /** What play/pause does next is pause: playing, or meant to once the song has loaded. */
+    val pausable: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val queue: List<Song> = emptyList(),
     val queueIndex: Int = 0,
@@ -499,6 +502,7 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
                 durationMs = player.duration.coerceAtLeast(0L),
                 error = error,
                 isLoading = player.playbackState == Player.STATE_BUFFERING,
+                pausable = !Util.shouldShowPlayButton(player),
                 repeatMode = player.repeatMode,
                 queueRepeatMode = queueRepeat,
                 queuePresentationPending = queuePending,

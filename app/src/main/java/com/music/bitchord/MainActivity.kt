@@ -328,6 +328,7 @@ import com.music.bitchord.ui.components.WebDavConflictAlert
 import com.music.bitchord.ui.components.FieldConfig
 import com.music.bitchord.ui.icons.BitChordIcons
 import androidx.media3.common.Player
+import androidx.media3.common.util.Util
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.model.TopPick
@@ -1186,7 +1187,8 @@ private fun BitChordApp(
     // Folded into the buffering flag every play button already answers to, since
     // to a listener the two are the same fact: it is coming, wait.
     val awaitingPartyStart by ListenTogether.awaitingStart.collectAsStateWithLifecycle()
-    val playPauseBusy = player.isLoading || awaitingPartyStart
+    // Not for a song paused while it loads: that one waits for play.
+    val playPauseBusy = (player.isLoading && player.pausable) || awaitingPartyStart
     // Listening in a party whose host has taken the controls. Read once here
     // and handed to every surface, so the player, the mini player and the glass
     // bar can never disagree about whether this device may drive the music.
@@ -1245,10 +1247,9 @@ private fun BitChordApp(
             val party = ListenTogether.state.value
             if (party.controlsLocked && !party.playback.isPlaying && !c.isPlaying) {
                 showHostOnlyNotice()
-            } else if (c.isPlaying) {
-                c.pause()
             } else {
-                c.play()
+                // Also stops a song that is still loading.
+                Util.handlePlayPauseButtonAction(c)
             }
         }
     }

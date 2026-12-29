@@ -702,7 +702,18 @@ internal fun TransportRow(
         if (isLoading) {
             // Same footprint as the play/pause target — a smaller box here
             // would shunt everything below it on every load.
-            Box(Modifier.size(playTouch), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(playTouch)
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClickLabel = stringResource(Res.string.pause),
+                        role = Role.Button,
+                        onClick = onPlayPause,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
                 CircularProgressIndicator(
                     color = Color.White,
                     strokeWidth = 3.dp,
