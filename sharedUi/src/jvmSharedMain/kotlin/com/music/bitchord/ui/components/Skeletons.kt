@@ -228,8 +228,8 @@ fun LazyListScope.feedMoreSkeleton() {
 
 /**
  * The Library page's row of Replay cards while the listening history is still
- * being read — two cards at the real ones' 300dp width, credit-card ratio and
- * corner, so the row lands in place rather than pushing the shelves down.
+ * being read — three cards at the real ones' width, height and corner,
+ * so the row lands in place rather than pushing the shelves down.
  */
 @Composable
 fun ReplayCardRowSkeleton(modifier: Modifier = Modifier) {
@@ -239,10 +239,10 @@ fun ReplayCardRowSkeleton(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         userScrollEnabled = false,
     ) {
-        items(2) {
+        items(3) {
             ShimmerBox(
-                modifier = Modifier.width(300.dp).aspectRatio(1.586f),
-                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.width(176.dp).height(280.dp),
+                shape = RoundedCornerShape(16.dp),
             )
         }
     }
