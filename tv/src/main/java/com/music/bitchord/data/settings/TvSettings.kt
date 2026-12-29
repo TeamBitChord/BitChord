@@ -33,10 +33,8 @@ object TvSettings {
     val tvTheme = MutableStateFlow("dynamic_artwork")
     val tvSetupVersionCompleted = MutableStateFlow(0)
     val tvBurnInProtection = MutableStateFlow(false)
-    /** Lyrics beside a song's cover. */
-    val tvSongLyrics = MutableStateFlow(true)
-    /** Lyrics over a music video; apart from [tvSongLyrics], as they cover the picture. */
-    val tvVideoLyrics = MutableStateFlow(false)
+    /** Lyrics in the player: beside a song's cover, and over a music video. */
+    val tvLyrics = MutableStateFlow(true)
     val tvPlayerStyle = MutableStateFlow(TvPlayerStyle.DEFAULT)
 
     /** UI density/scale multiplier for the TV layout: 0.8 (Small) → 1.0 (Normal) → 1.2 (Large) → 1.4 (XL). */
@@ -50,8 +48,7 @@ object TvSettings {
         tvSetupVersionCompleted.value = prefs.getInt(KEY_TV_SETUP_VERSION, 0)
         tvUiScale.value = prefs.getFloat(KEY_TV_UI_SCALE, 1.0f).coerceIn(0.8f, 1.4f)
         tvBurnInProtection.value = prefs.getBoolean(KEY_TV_BURN_IN_PROTECTION, false)
-        tvSongLyrics.value = prefs.getBoolean(KEY_TV_SONG_LYRICS, true)
-        tvVideoLyrics.value = prefs.getBoolean(KEY_TV_VIDEO_LYRICS, false)
+        tvLyrics.value = prefs.getBoolean(KEY_TV_LYRICS, true)
         tvPlayerStyle.value = runCatching {
             TvPlayerStyle.valueOf(prefs.getString(KEY_TV_PLAYER_STYLE, null) ?: TvPlayerStyle.DEFAULT.name)
         }.getOrDefault(TvPlayerStyle.DEFAULT)
@@ -76,14 +73,9 @@ object TvSettings {
         save { putBoolean(KEY_TV_BURN_IN_PROTECTION, enabled) }
     }
 
-    fun setTvSongLyrics(show: Boolean) {
-        tvSongLyrics.value = show
-        save { putBoolean(KEY_TV_SONG_LYRICS, show) }
-    }
-
-    fun setTvVideoLyrics(show: Boolean) {
-        tvVideoLyrics.value = show
-        save { putBoolean(KEY_TV_VIDEO_LYRICS, show) }
+    fun setTvLyrics(show: Boolean) {
+        tvLyrics.value = show
+        save { putBoolean(KEY_TV_LYRICS, show) }
     }
 
     fun setTvRefreshRate(value: String) {
@@ -238,7 +230,6 @@ object TvSettings {
     private const val KEY_TV_SETUP_VERSION = "tv_setup_version"
     private const val KEY_TV_UI_SCALE = "tv_ui_scale"
     private const val KEY_TV_BURN_IN_PROTECTION = "tv_burn_in_protection"
-    private const val KEY_TV_SONG_LYRICS = "tv_song_lyrics"
-    private const val KEY_TV_VIDEO_LYRICS = "tv_video_lyrics"
+    private const val KEY_TV_LYRICS = "tv_lyrics"
     private const val KEY_TV_PLAYER_STYLE = "tv_player_style"
 }

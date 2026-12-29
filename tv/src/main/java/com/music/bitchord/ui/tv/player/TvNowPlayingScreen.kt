@@ -246,15 +246,14 @@ fun TvNowPlayingScreen(
         }
     }
 
-    val songLyrics by TvSettings.tvSongLyrics.collectAsState()
+    val lyricsWanted by TvSettings.tvLyrics.collectAsState()
     val hasLyrics = !lyrics.isNullOrEmpty()
     val findingLyrics = !hasLyrics && (!lyricsChecked || !loadedLyrics.isNullOrEmpty())
     // The cover keeps its place until the next song's lyrics are found or not,
     // rather than cross the screen and back at every song.
     var lyricsBeside by remember { mutableStateOf(!loadedLyrics.isNullOrEmpty()) }
     LaunchedEffect(hasLyrics, findingLyrics) { if (!findingLyrics) lyricsBeside = hasLyrics }
-    val showLyrics = songLyrics && (hasLyrics || findingLyrics && lyricsBeside)
-    val videoLyrics by TvSettings.tvVideoLyrics.collectAsState()
+    val showLyrics = lyricsWanted && (hasLyrics || findingLyrics && lyricsBeside)
     val hasVideoLyrics = lyrics?.let(EmbeddedLyrics::isSynced) == true
     val lyricsAvailable = findingLyrics || if (videoShown) hasVideoLyrics else hasLyrics
 
@@ -462,7 +461,7 @@ fun TvNowPlayingScreen(
         }
 
         AnimatedVisibility(
-            visible = videoShown && videoLyrics && hasVideoLyrics && !upNextOpen,
+            visible = videoShown && lyricsWanted && hasVideoLyrics && !upNextOpen,
             enter = fadeIn(tween(320)),
             exit = fadeOut(tween(240)),
         ) {
@@ -500,7 +499,7 @@ fun TvNowPlayingScreen(
                 scrubTarget = scrubTarget,
                 isLiked = isLiked,
                 lyricsAvailable = lyricsAvailable,
-                lyricsOn = lyricsAvailable && if (videoShown) videoLyrics else songLyrics,
+                lyricsOn = lyricsAvailable && lyricsWanted,
                 videoOn = song.isVideo,
                 playingOn = outputs.firstOrNull { it.id == speaker },
                 upNextOpen = upNextOpen,
@@ -517,9 +516,7 @@ fun TvNowPlayingScreen(
                     if (upNextOpen) runCatching { upNextFocus.requestFocus() } else upNextOpen = true
                 },
                 onToggleLike = if (signedIn) ({ viewModel.toggleLike(song.videoId) }) else null,
-                onToggleLyrics = {
-                    if (videoShown) TvSettings.setTvVideoLyrics(!videoLyrics) else TvSettings.setTvSongLyrics(!songLyrics)
-                },
+                onToggleLyrics = { TvSettings.setTvLyrics(!lyricsWanted) },
                 // The player keeps its version while another device has the sound.
                 onToggleVideo = toggleVideo.takeIf { speaker == null && song.localUri == null && isPortable(song.videoId) },
                 onChooseOutput = { choosingOutput = true },
