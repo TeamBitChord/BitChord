@@ -2759,14 +2759,6 @@ private fun BitChordApp(
                         it.memberId == playback.startedBy
                     }?.displayName?.takeIf(String::isNotBlank)
             }
-        val nowSpeed by AppSettings.playbackSpeed.collectAsStateWithLifecycle()
-        val castState by CastController.state.collectAsStateWithLifecycle()
-        val bitPerfectOut by BitPerfectOutput.ready.collectAsStateWithLifecycle()
-        // Episodes only, and only where a speed is heard: not in a party (one speed
-        // for everyone), on Cast or bit-perfect output (both ignore the setting).
-        val episodeSpeed = nowSpeed.takeIf {
-            displayedSong.isPodcast && !partyState.inParty && !castState.casting && !bitPerfectOut
-        }
         NowPlayingScreen(
             song = displayedSong,
             playedBy = playedBy,
@@ -2788,7 +2780,7 @@ private fun BitChordApp(
             },
             onNext = { controller?.seekToNextMediaItem() },
             onPrevious = { controller?.seekToPrevious() },
-            episodeSpeed = episodeSpeed,
+            episodeSpeed = rememberEpisodeSpeed(displayedSong, partyState.inParty),
             onCycleSpeed = {
                 showKey(displayedSong.artist)?.let { show ->
                     val next = nextSpeed(AppSettings.playbackSpeed.value)
@@ -7129,3 +7121,20 @@ private fun homeSectionsFor(
         add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, moodsTitle))
     }
 }.distinctBy { it.key }
+
+/**
+ * The speed the player's button shows for [song], or null for no button. Episodes only, and
+ * only where a speed is heard: not in a party (one speed for everyone), nor on Cast, a PC,
+ * the watch or bit-perfect output, which all ignore the setting.
+ */
+@Composable
+private fun rememberEpisodeSpeed(song: Song, inParty: Boolean): Float? {
+    val speed by AppSettings.playbackSpeed.collectAsStateWithLifecycle()
+    val cast by CastController.state.collectAsStateWithLifecycle()
+    val pc by com.music.bitchord.connect.LanConnect.speakerPeer.collectAsStateWithLifecycle()
+    val watch by com.music.bitchord.wear.WearBridge.watchOutput.collectAsStateWithLifecycle()
+    val bitPerfect by BitPerfectOutput.ready.collectAsStateWithLifecycle()
+    return speed.takeIf {
+        song.isPodcast && !inParty && !cast.casting && pc == null && !watch.active && !bitPerfect
+    }
+}
