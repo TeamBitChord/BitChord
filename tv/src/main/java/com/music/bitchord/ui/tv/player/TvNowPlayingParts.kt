@@ -619,8 +619,7 @@ internal fun TvTransport(
             enter = expandVertically(tween(300)) + fadeIn(tween(240)),
             exit = shrinkVertically(tween(260)) + fadeOut(tween(180)),
         ) {
-            // Up from Shuffle, Repeat and Autoplay too: the buttons above the bar are nearer to them.
-            Column(modifier = Modifier.focusProperties { up = scrubberFocus }) {
+            Column {
                 Spacer(modifier = Modifier.height(18.dp))
                 upNext()
             }
@@ -917,6 +916,7 @@ internal fun TvUpNext(
     repeatMode: Int,
     autoplay: Boolean,
     rowFocus: FocusRequester,
+    scrubberFocus: FocusRequester,
     onJump: (Int) -> Unit,
     onMenu: (Int) -> Unit,
     onToggleShuffle: () -> Unit,
@@ -941,20 +941,27 @@ internal fun TvUpNext(
         movedAt = SystemClock.uptimeMillis()
         runCatching { rowFocus.requestFocus() }
     }
+    // Up from any card, or from the note, goes to the buttons, however few songs there are.
+    val buttons = remember { FocusRequester() }
     Column {
-        Row(modifier = Modifier.padding(horizontal = PlayerMargin), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = sharedString(Res.string.up_next),
-                style = TvType.Headline,
-                color = TvGlass.TextPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.padding(horizontal = PlayerMargin),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Text(text = sharedString(Res.string.up_next), style = TvType.Headline, color = TvGlass.TextPrimary)
+            // Up is the seek bar, though the player's buttons can be nearer.
+            Row(
+                modifier = Modifier.focusProperties { up = scrubberFocus },
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 TvTransportButton(
                     icon = BitChordIcons.Shuffle,
                     contentDescription = stringResource(R.string.shuffle),
                     active = shuffle,
                     size = 32.dp,
+                    // Past either end is a card or a player button, up or down a row.
+                    modifier = Modifier.focusRequester(buttons).focusProperties { start = FocusRequester.Cancel },
                     onClick = onToggleShuffle,
                 )
                 TvTransportButton(
@@ -974,6 +981,7 @@ internal fun TvUpNext(
                     contentDescription = sharedString(Res.string.autoplay),
                     active = autoplay,
                     size = 32.dp,
+                    modifier = Modifier.focusProperties { end = FocusRequester.Cancel },
                     onClick = onToggleAutoplay,
                 )
             }
@@ -986,6 +994,7 @@ internal fun TvUpNext(
                 modifier = Modifier
                     .padding(horizontal = PlayerMargin, vertical = 21.dp)
                     .focusRequester(rowFocus)
+                    .focusProperties { up = buttons }
                     .onFocusChanged { onFocus(NothingNext, it.isFocused) }
                     .focusable(),
             )
@@ -1008,7 +1017,9 @@ internal fun TvUpNext(
                     width = 99.dp,
                     onClick = { onJump(currentIndex + 1 + entry.index) },
                     onLongClick = { onMenu(currentIndex + 1 + entry.index) },
-                    modifier = Modifier.onFocusChanged { onFocus(shown[entry.index], it.hasFocus) },
+                    modifier = Modifier
+                        .focusProperties { up = buttons }
+                        .onFocusChanged { onFocus(shown[entry.index], it.hasFocus) },
                 )
             }
         }

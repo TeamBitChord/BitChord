@@ -531,6 +531,7 @@ fun TvNowPlayingScreen(
                         repeatMode = playerState.repeatMode,
                         autoplay = autoplayOn,
                         rowFocus = upNextFocus,
+                        scrubberFocus = scrubberFocus,
                         onJump = { index ->
                             mediaController?.seekToDefaultPosition(index)
                             mediaController?.play()
