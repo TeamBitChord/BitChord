@@ -237,9 +237,21 @@ object LanConnect {
         _speakerVolume.value = null
     }
 
+    /**
+     * Whether the music has to stay on this device, saying so if it does. A party follows this device's own
+     * player, which is held paused while another has the sound: the next seek or skip here would pause the
+     * party for everyone, and the party's own pauses would not reach the other device.
+     */
+    internal fun refusedInParty(): Boolean {
+        if (!com.music.bitchord.data.listentogether.ListenTogether.state.value.inParty) return false
+        toast(app.getString(R.string.direct_source_stream_in_party))
+        return true
+    }
+
     /** The output drawer's row for a desktop. Main thread. */
     fun selectPeer(id: String) {
         if (speaker?.peerId == id && speaker?.active == true) return
+        if (refusedInParty()) return
         // One speaker at a time: a receiver lets go first, and the desktop
         // picks the queue up from where the phone's player is.
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
