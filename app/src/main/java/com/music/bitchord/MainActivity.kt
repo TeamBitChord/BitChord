@@ -459,10 +459,14 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time BitChordApp first reads it.
-        PlayerDeepLink.consume(intent)
-        JamInviteLink.consume(intent)
-        // Likewise for a link tapped or shared from another app — see [MusicLink].
-        MusicLink.consume(intent)
+        // Only on a real start: coming back, from Recents or after the system
+        // closed the app, hands over the old request again.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            PlayerDeepLink.consume(intent)
+            JamInviteLink.consume(intent)
+            // Likewise for a link tapped or shared from another app — see [MusicLink].
+            MusicLink.consume(intent)
+        }
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
