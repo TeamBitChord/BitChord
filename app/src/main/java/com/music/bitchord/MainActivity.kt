@@ -3283,7 +3283,6 @@ private fun BitChordApp(
                             } else if (pageRoute == AppRoute.Replay) {
                                 ReplayScreen(
                                     state = replay,
-                                    holder = account?.name.orEmpty(),
                                     onPeriodChange = setReplayPeriod,
                                     onOpenStory = { replayStory = it },
                                     // A track tapped on a chart is one the user already
@@ -4041,8 +4040,6 @@ private fun BitChordApp(
                                         LibraryReplayEntry(
                                             cards = replayCards,
                                             loading = replay.loading,
-                                            holder = account?.name.orEmpty(),
-                                            memberSince = replay.memberSince,
                                             onOpenReplay = { page ->
                                                 replayLandingPage = page
                                                 navigator.push(AppRoute.Replay)
