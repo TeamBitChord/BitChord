@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.music.bitchord.R
+import com.music.bitchord.data.PlaylistRecency
 import com.music.bitchord.data.model.PlaylistPrivacy
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
@@ -237,7 +238,13 @@ fun PlaylistPickerSheet(
 
                     else -> {
                         PlaylistSearchField(query = query, onQueryChange = { query = it })
-                        val shown = remember(playlists, query) { filterPlaylists(playlists, query) { it.title } }
+                        // Most recently added to first: the playlist someone
+                        // keeps filing tracks into is the one they came back
+                        // for, and it was buried wherever the feed put it.
+                        val recency by PlaylistRecency.times.collectAsState()
+                        val shown = remember(playlists, query, recency) {
+                            filterPlaylists(PlaylistRecency.order(playlists, recency), query) { it.title }
+                        }
                         if (shown.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.no_playlists_match, query.trim()),
