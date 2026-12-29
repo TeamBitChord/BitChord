@@ -7099,12 +7099,15 @@ private fun HomeLayoutEditorHost(
 /** Continue listening's episodes, from this device's progress, as playable episodes. */
 @Composable
 private fun rememberContinueListening(): List<Song> {
-    val all by EpisodeProgressStore.changes.collectAsStateWithLifecycle()
-    return remember(all) {
-        continueListening(all).map { (id, p) ->
-            Song(videoId = id, title = p.title.orEmpty(), artist = p.show.orEmpty(), thumbnailUrl = p.artworkUrl, isPodcast = true)
+    val all = EpisodeProgressStore.changes.collectAsStateWithLifecycle()
+    // Derived, so a playing episode's save every 10 s redraws nothing unless the row changes.
+    return remember {
+        derivedStateOf {
+            continueListening(all.value).map { (id, p) ->
+                Song(videoId = id, title = p.title.orEmpty(), artist = p.show.orEmpty(), thumbnailUrl = p.artworkUrl, isPodcast = true)
+            }
         }
-    }
+    }.value
 }
 
 /**
