@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">在下一首歌淡入時淡出目前歌曲。選取即可變更長度。</string>
     <string name="tv_autoplay_blurb">佇列結束後，繼續播放類似的音樂。</string>
     <string name="tv_equalizer_blurb">使用預設或自訂七個頻段來調整聲音。</string>
-    <string name="tv_usb_dac_blurb">將音訊原封不動直接傳送到已連接的 USB DAC。</string>
+    <string name="tv_usb_dac_blurb">透過已連接的 USB DAC 播放，不使用電視本身的音訊輸出。</string>
+    <string name="tv_music_only_blurb">播放音樂影片的音訊版本，而不播放影片。</string>
+    <string name="tv_blur_blurb">顯示歌詞時不使用模糊與光暈效果。</string>
+    <string name="tv_clear_songs_message">所有已快取的歌曲都將被刪除。下次播放時會重新線上播放。</string>
     <string name="tv_sources_on">已開啟 %1$d 個</string>
     <string name="tv_lyrics_sources_blurb">選擇要使用的歌詞來源及其順序。</string>
     <string name="tv_theme_blurb">BitChord 頁面的背景。</string>

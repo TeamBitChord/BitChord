@@ -38,9 +38,11 @@ import androidx.media3.session.MediaController
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.MoodGenre
 import com.music.bitchord.data.model.MoodGenreSection
+import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UiState
-import com.music.bitchord.playback.playSongs
+import com.music.bitchord.playback.QueueSource
+import com.music.bitchord.ui.tv.playFrom
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.screens.MOOD_CARD_ASPECT
 import com.music.bitchord.ui.tv.components.TvChromeScrollEffect
@@ -190,7 +192,7 @@ private fun TvMoodPage(
         is UiState.Success -> TvShelfFeed(
             shelves = state.data,
             onPlaySong = { song ->
-                scope.launch { mediaController?.playSongs(listOf(song), 0) }
+                scope.launch { mediaController?.playFrom(listOf(song), 0, QueueSource(mood.title, PlaybackSourceType.EXPLORE, mood.browseId)) }
                 onNavigateToNowPlaying()
             },
             onSongMenu = { menuSong = it },

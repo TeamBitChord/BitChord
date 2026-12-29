@@ -47,16 +47,12 @@ data class TvDisplayMode(
 
 @Immutable
 data class TvDisplayCapabilities(
-    val displayId: Int = 0,
-    val currentModeId: Int = 0,
     val currentPhysicalWidth: Int = 1920,
     val currentPhysicalHeight: Int = 1080,
     val actualRefreshRateHz: Float = 60.0f,
     val supportedModes: List<TvDisplayMode> = emptyList(),
     val compatible60ModeId: Int? = null,
     val compatible120ModeId: Int? = null,
-    val canSwitchTo120Seamlessly: Boolean = false,
-    val hasAdaptiveRefreshRateSupport: Boolean? = null,
 ) {
     val is120HzSupported: Boolean
         get() = compatible120ModeId != null ||

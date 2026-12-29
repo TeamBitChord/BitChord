@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -46,10 +47,12 @@ import com.music.bitchord.data.model.EntityType
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchHistoryEntity
 import com.music.bitchord.data.model.SearchResult
+import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.toSong
 import com.music.bitchord.data.model.UiState
-import com.music.bitchord.playback.playSongs
+import com.music.bitchord.playback.QueueSource
+import com.music.bitchord.ui.tv.playFrom
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
 import com.music.bitchord.ui.tv.components.TvButton
@@ -67,6 +70,7 @@ import com.music.bitchord.ui.tv.components.TvTextField
 import com.music.bitchord.ui.tv.components.TvVoiceSearchAction
 import com.music.bitchord.ui.tv.dialogs.TvSongMenu
 import com.music.bitchord.ui.tv.theme.TvDimensions
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val SearchFilters = listOf(
@@ -99,8 +103,9 @@ fun TvSearchScreen(
     val listState = rememberLazyListState()
     TvChromeScrollEffect(listState)
 
+    val searchLabel = stringResource(R.string.search)
     val playSong: (Song) -> Unit = { song ->
-        scope.launch { mediaController?.playSongs(listOf(song), 0) }
+        scope.launch { mediaController?.playFrom(listOf(song), 0, QueueSource(searchLabel, PlaybackSourceType.SEARCH)) }
         onNavigateToNowPlaying()
     }
     // Whatever is played or opened from here is remembered, as the phone does,
@@ -141,10 +146,16 @@ fun TvSearchScreen(
         val nearEnd by remember(listState) {
             derivedStateOf {
                 val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                last >= listState.layoutInfo.totalItemsCount - 3
+                last >= listState.layoutInfo.totalItemsCount - 4
             }
         }
-        LaunchedEffect(nearEnd, results.size) { if (nearEnd) viewModel.loadMoreSearchResults() }
+        LaunchedEffect(nearEnd, results.size) {
+            while (nearEnd) {
+                withFrameNanos { }
+                viewModel.loadMoreSearchResults()
+                delay(NEAR_END_RETRY_MS)
+            }
+        }
     }
 
     LazyColumn(
@@ -254,8 +265,9 @@ fun TvSearchScreen(
                 groupedResults(deduped, playResult, openBrowse, onSongMenu = { menuSong = it })
             } else {
                 filteredResults(deduped, playResult, openBrowse, onSongMenu = { menuSong = it })
-                if (loadingMore) {
-                    item(key = "more") {
+                // Always there, as on Home.
+                item(key = "more") {
+                    if (loadingMore) {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                             TvActivityIndicator()
                         }

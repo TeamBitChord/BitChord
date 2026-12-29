@@ -12,7 +12,7 @@ data and playback layers, resources, native code — is built straight from
 | --- | --- |
 | `src/main/java/.../ui/tv/**`, `TvActivity.kt` | The TV interface |
 | `src/main/java/...` (same path as a file under `app/`) | A phone-app class TV patches; it replaces the `app/` one at build time |
-| `src/main/res` | TV-only resources: banner, fonts, TV theme, strings (translated like the phone app) |
+| `src/main/res` | TV-only resources: banner, TV theme, strings (translated like the phone app) |
 | `src/main/AndroidManifest.xml` | TV's own manifest (`LEANBACK_LAUNCHER`, `TvActivity`) |
 
 ## Build

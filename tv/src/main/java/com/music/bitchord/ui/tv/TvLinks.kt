@@ -13,12 +13,13 @@ import com.music.bitchord.R
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.model.BrowseType
+import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.playback.LinkRequest
 import com.music.bitchord.playback.MusicLink
 import com.music.bitchord.playback.PlayerDeepLink
-import com.music.bitchord.playback.playSongs
+import com.music.bitchord.playback.QueueSource
 
 /**
  * Answers what other apps ask of this one: "play X" from the remote's
@@ -54,7 +55,7 @@ internal fun TvLinkHandler(
             is LinkRequest.Track -> {
                 val song = YtMusicRepository.trackLinks(request.videoId).getOrNull()
                 if (song != null) {
-                    player.playSongs(listOf(song), 0)
+                    player.playFrom(listOf(song), 0, QueueSource(context.getString(R.string.shared_link), PlaybackSourceType.SHARED_LINK, song.videoId))
                     onOpenNowPlaying()
                 } else {
                     Toast.makeText(context, R.string.couldnt_open_link, Toast.LENGTH_SHORT).show()
@@ -68,7 +69,7 @@ internal fun TvLinkHandler(
                         ?.firstNotNullOfOrNull { (it as? SearchResult.Track)?.song }
                 }
                 if (top != null) {
-                    player.playSongs(listOf(top), 0)
+                    player.playFrom(listOf(top), 0, QueueSource(context.getString(R.string.search), PlaybackSourceType.SEARCH))
                     onOpenNowPlaying()
                 } else {
                     onSearch(request.query)
@@ -80,7 +81,8 @@ internal fun TvLinkHandler(
             }
             is LinkRequest.LocalFile -> {
                 context.keepReadAccess(request)
-                player.playSongs(listOf(LocalMediaRepository.songFromUri(context, request.uri)), 0)
+                val song = LocalMediaRepository.songFromUri(context, request.uri)
+                player.playFrom(listOf(song), 0, QueueSource(context.getString(R.string.opened_file), PlaybackSourceType.SHARED_LINK, song.localUri))
                 onOpenNowPlaying()
             }
         }

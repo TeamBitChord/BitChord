@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">次の曲がフェードインする間に今の曲をフェードアウトします。選択すると長さを変更できます。</string>
     <string name="tv_autoplay_blurb">キューが終わると、似た音楽の再生を続けます。</string>
     <string name="tv_equalizer_blurb">プリセットまたは7つのバンドで音を調整します。</string>
-    <string name="tv_usb_dac_blurb">接続したUSB DACに音声をそのまま直接送ります。</string>
+    <string name="tv_usb_dac_blurb">テレビ本体の出力ではなく、接続したUSB DACから再生します。</string>
+    <string name="tv_music_only_blurb">ミュージックビデオの代わりに音声版を再生します。</string>
+    <string name="tv_blur_blurb">歌詞をぼかしや光彩なしで表示します。</string>
+    <string name="tv_clear_songs_message">キャッシュ済みの曲はすべて削除されます。次回再生時に再びストリーミングされます。</string>
     <string name="tv_sources_on">%1$d件オン</string>
     <string name="tv_lyrics_sources_blurb">使用する歌詞のソースと順番を選びます。</string>
     <string name="tv_theme_blurb">BitChordの画面の背景です。</string>

@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">Baisse chaque titre pendant que le suivant démarre. Sélectionnez pour changer la durée.</string>
     <string name="tv_autoplay_blurb">À la fin de la file d\'attente, continue avec de la musique similaire.</string>
     <string name="tv_equalizer_blurb">Façonnez le son avec des préréglages ou vos sept bandes.</string>
-    <string name="tv_usb_dac_blurb">Envoie l\'audio tel quel directement à un DAC USB connecté.</string>
+    <string name="tv_usb_dac_blurb">Lit la musique via un DAC USB connecté plutôt que par la sortie du téléviseur.</string>
+    <string name="tv_music_only_blurb">Lit la piste audio d\'un clip au lieu de la vidéo.</string>
+    <string name="tv_blur_blurb">Affiche les paroles sans flou ni halo.</string>
+    <string name="tv_clear_songs_message">Tous les titres en cache seront supprimés. Ils seront à nouveau diffusés en streaming à la prochaine lecture.</string>
     <string name="tv_sources_on">%1$d activées</string>
     <string name="tv_lyrics_sources_blurb">Choisissez les sources de paroles à interroger et leur ordre.</string>
     <string name="tv_theme_blurb">L\'arrière-plan des pages de BitChord.</string>

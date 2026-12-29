@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.google.zxing.qrcode.encoder.Encoder
 
 @Composable
 fun TvQrCodeView(
@@ -25,11 +27,7 @@ fun TvQrCodeView(
     quietZone: Int = 3,
 ) {
     val matrix = remember(content) {
-        try {
-            QrCodeGenerator.encode(content)
-        } catch (e: Exception) {
-            emptyArray()
-        }
+        runCatching { Encoder.encode(content, ErrorCorrectionLevel.M).matrix }.getOrNull()
     }
 
     Box(
@@ -40,14 +38,14 @@ fun TvQrCodeView(
             .padding(10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (matrix.isNotEmpty()) {
+        if (matrix != null) {
             Canvas(modifier = Modifier.size(size - 19.dp)) {
-                val matrixSize = matrix.size
+                val matrixSize = matrix.width
                 val cellSize = this.size.width / (matrixSize + quietZone * 2)
 
                 for (r in 0 until matrixSize) {
                     for (c in 0 until matrixSize) {
-                        if (matrix[r][c]) {
+                        if (matrix.get(c, r).toInt() == 1) {
                             val x = (c + quietZone) * cellSize
                             val y = (r + quietZone) * cellSize
                             drawRect(

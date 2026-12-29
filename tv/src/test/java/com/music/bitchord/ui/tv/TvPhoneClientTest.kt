@@ -3,6 +3,7 @@ package com.music.bitchord.ui.tv
 import com.music.bitchord.ui.tv.auth.phoneClient
 import io.ktor.client.plugins.websocket.webSocketSession
 import java.net.ServerSocket
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertTrue
@@ -16,7 +17,7 @@ class TvPhoneClientTest {
                 val call = runCatching {
                     withTimeout(10_000) { client.webSocketSession(host = "127.0.0.1", port = silent.localPort) }
                 }
-                assertTrue(call.isFailure)
+                assertTrue("$call", call.isFailure && call.exceptionOrNull() !is TimeoutCancellationException)
             }
             silent.accept().use { socket ->
                 socket.soTimeout = 5_000

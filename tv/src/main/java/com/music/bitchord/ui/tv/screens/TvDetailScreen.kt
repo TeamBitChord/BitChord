@@ -2,11 +2,10 @@ package com.music.bitchord.ui.tv.screens
 
 import android.Manifest
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,12 +46,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.session.MediaController
 import com.music.bitchord.R
+import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.DetailPage
+import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UiState
+import com.music.bitchord.inPageOrder
 import com.music.bitchord.playback.PlayerState
-import com.music.bitchord.playback.playSongs
+import com.music.bitchord.playback.QueueShuffle
+import com.music.bitchord.playback.QueueSource
+import com.music.bitchord.playback.contextEntryKey
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.tv.components.ProvideTvComfortScrolling
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
@@ -67,7 +71,10 @@ import com.music.bitchord.ui.tv.components.TvShelf
 import com.music.bitchord.ui.tv.components.TvShelfTitle
 import com.music.bitchord.ui.tv.components.TvSongRow
 import com.music.bitchord.ui.tv.components.rememberDominantCardColor
+import com.music.bitchord.ui.tv.components.rememberTvPermission
+import com.music.bitchord.ui.tv.components.tvTakesFocus
 import com.music.bitchord.ui.tv.dialogs.TvSongMenu
+import com.music.bitchord.ui.tv.playFrom
 import com.music.bitchord.ui.tv.theme.TvDimensions
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
@@ -85,7 +92,6 @@ fun TvDetailScreen(
     playerState: PlayerState,
     onNavigateToDetail: (browseId: String, title: String, subtitle: String, thumbnailUrl: String?, type: BrowseType) -> Unit,
     onNavigateToNowPlaying: () -> Unit,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val detailStack by viewModel.detailStack.collectAsState()
@@ -94,23 +100,52 @@ fun TvDetailScreen(
     val scope = rememberCoroutineScope()
     var menuSong by remember { mutableStateOf<Song?>(null) }
 
-    val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        arrayOf(Manifest.permission.READ_MEDIA_AUDIO)
-    } else {
-        arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    val reopen = {
+        // In the failed page's place: left under the new one, it would be what the next Back closes.
+        val top = viewModel.detailStack.value.lastOrNull()
+        if (top?.browseId == browseId && top.songs is UiState.Error) viewModel.closeDetail()
+        viewModel.openDetail(browseId, initialTitle, initialSubtitle, initialThumbnailUrl, type)
     }
-    val reopen = { viewModel.openDetail(browseId, initialTitle, initialSubtitle, initialThumbnailUrl, type) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        reopen()
-    }
+    val requestPermission = rememberTvPermission(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO
+        else Manifest.permission.READ_EXTERNAL_STORAGE,
+        onGranted = reopen,
+    )
 
-    LaunchedEffect(browseId) { if (page == null) reopen() }
+    // An error left from an earlier visit is asked again, not shown again.
+    LaunchedEffect(browseId) { if (page == null || page.songs is UiState.Error) reopen() }
 
     val play: (List<Song>, Int) -> Unit = { songs, index ->
-        scope.launch { mediaController?.playSongs(songs, index) }
+        val source = QueueSource(page?.title ?: initialTitle, PlaybackSourceType.BROWSE, browseId)
+        val picked = songs.getOrNull(index)?.contextEntryKey()
+        // An album or playlist may still be loading: it starts from the newest page there is.
+        val latest = viewModel.takePlaybackContext(browseId)
+            ?.takeIf { it.type == BrowseType.ALBUM || it.type == BrowseType.PLAYLIST }
+        val all = (latest?.songs as? UiState.Success)?.data.orEmpty()
+        val keys = all.map { it.contextEntryKey() }
+        // An album's own rows leave out its name.
+        val album = page?.title?.takeIf { page.type == BrowseType.ALBUM }
+        fun List<Song>.named() = if (album == null) this else map { it.copy(albumName = it.albumName ?: album) }
+        scope.launch {
+            if (picked in keys && inPageOrder(songs.map { it.contextEntryKey() }, keys)) {
+                mediaController?.playFrom(all.named(), keys.indexOf(picked), source, loadsRest = true, latest?.continuation)
+            } else {
+                mediaController?.playFrom(songs.named(), index, source)
+            }
+        }
         onNavigateToNowPlaying()
     }
-    val shuffle: (List<Song>) -> Unit = { songs -> if (songs.isNotEmpty()) play(songs.shuffled(), 0) }
+    // The page's own two buttons set Shuffle for the queue they start. A guest who may not start one leaves it alone.
+    val playAll: (List<Song>) -> Unit = { songs ->
+        if (!ListenTogether.state.value.controlsLocked) QueueShuffle.disableForNextQueue()
+        play(songs, 0)
+    }
+    val shuffle: (List<Song>) -> Unit = { songs ->
+        if (songs.isNotEmpty()) {
+            if (!ListenTogether.state.value.controlsLocked) QueueShuffle.enableForNextQueue()
+            play(songs, songs.indices.random())
+        }
+    }
 
     if ((page?.type ?: type) == BrowseType.ARTIST) {
         TvArtistContent(
@@ -121,6 +156,7 @@ fun TvDetailScreen(
             playingId = playerState.song?.videoId,
             isPlaying = playerState.isPlaying,
             onPlay = play,
+            onPlayAll = playAll,
             onShuffle = shuffle,
             onSongMenu = { menuSong = it },
             onToggleSubscription = { viewModel.toggleSubscription(browseId) },
@@ -138,10 +174,11 @@ fun TvDetailScreen(
             playingId = playerState.song?.videoId,
             isPlaying = playerState.isPlaying,
             onPlay = play,
+            onPlayAll = playAll,
             onShuffle = shuffle,
             onSongMenu = { menuSong = it },
             onRetry = reopen,
-            onRequestPermission = { permissionLauncher.launch(permissions) },
+            onRequestPermission = requestPermission,
             onNavigateToDetail = onNavigateToDetail,
             modifier = modifier,
         )
@@ -175,6 +212,7 @@ private fun TvReleaseContent(
     playingId: String?,
     isPlaying: Boolean,
     onPlay: (List<Song>, Int) -> Unit,
+    onPlayAll: (List<Song>) -> Unit,
     onShuffle: (List<Song>) -> Unit,
     onSongMenu: (Song) -> Unit,
     onRetry: () -> Unit,
@@ -222,7 +260,7 @@ private fun TvReleaseContent(
                     description = page?.description,
                     canPlay = songs.isNotEmpty(),
                     showActions = songsState !is UiState.Error,
-                    onPlay = { onPlay(songs, 0) },
+                    onPlay = { onPlayAll(songs) },
                     onShuffle = { onShuffle(songs) },
                     onActionsFocused = { scope.launch { listState.animateScrollToItem(0) } },
                 )
@@ -230,7 +268,8 @@ private fun TvReleaseContent(
 
             when (songsState) {
                 null, UiState.Loading -> item(key = "loading") {
-                    Box(Modifier.fillMaxWidth().padding(top = 32.dp), contentAlignment = Alignment.Center) {
+                    // Takes focus, or the remote would go on moving around the page underneath.
+                    Box(Modifier.tvTakesFocus().focusable().fillMaxWidth().padding(top = 32.dp), contentAlignment = Alignment.Center) {
                         TvActivityIndicator()
                     }
                 }
@@ -240,13 +279,18 @@ private fun TvReleaseContent(
                             title = stringResource(R.string.tv_allow_access_title),
                             message = stringResource(R.string.tv_allow_access_message),
                             modifier = Modifier.height(224.dp),
-                            action = { TvButton(text = stringResource(R.string.lock_screen_player_permission), onClick = onRequestPermission) },
+                            action = { TvButton(
+                                    text = stringResource(R.string.lock_screen_player_permission),
+                                    onClick = onRequestPermission,
+                                    modifier = Modifier.tvTakesFocus(),
+                                ) },
                         )
                     } else {
                         TvErrorState(
                             message = songsState.message,
                             onRetry = onRetry,
                             modifier = if (title.isBlank()) Modifier.fillParentMaxHeight(0.8f) else Modifier.height(224.dp),
+                            retryModifier = Modifier.tvTakesFocus(),
                         )
                     }
                 }

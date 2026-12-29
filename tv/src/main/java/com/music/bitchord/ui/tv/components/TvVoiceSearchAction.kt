@@ -2,15 +2,12 @@ package com.music.bitchord.ui.tv.components
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Mic
@@ -26,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -99,9 +95,7 @@ internal fun TvVoiceSearchAction(onQuery: (String) -> Unit, modifier: Modifier =
         }
     }
 
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startRecognition() else showUnavailable()
-    }
+    val requestMicrophone = rememberTvPermission(Manifest.permission.RECORD_AUDIO, onGranted = ::startRecognition)
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) stopRecognition()
@@ -131,13 +125,8 @@ internal fun TvVoiceSearchAction(onQuery: (String) -> Unit, modifier: Modifier =
                 stopRecognition()
             } else {
                 keyboard?.hide()
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                    PackageManager.PERMISSION_GRANTED
-                ) {
-                    startRecognition()
-                } else {
-                    permission.launch(Manifest.permission.RECORD_AUDIO)
-                }
+                // Answers at once when it is already allowed.
+                requestMicrophone()
             }
         },
     )

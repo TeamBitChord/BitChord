@@ -1804,7 +1804,6 @@
     <string name="connect_visible">Виден вашему ПК</string>
     <string name="connect_visible_subtitle">Позволяет BitChord на ПК в этой сети найти этот телефон. Управлять им могут только сопряжённые ПК.</string>
     <string name="connect_this_phone">Имя</string>
-    <string name="connect_your_pcs">Ваши ПК</string>
     <string name="connect_no_pcs">Пока нет сопряжённых ПК</string>
     <string name="connect_how_to_pair">На ПК откройте BitChord → Devices → Pair a phone, затем примите код здесь.</string>
     <string name="connect_peer_connected">Подключено</string>

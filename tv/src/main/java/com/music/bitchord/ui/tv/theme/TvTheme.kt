@@ -3,7 +3,6 @@ package com.music.bitchord.ui.tv.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -18,120 +17,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.ColorScheme
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Typography
-import androidx.tv.material3.darkColorScheme
 import com.music.bitchord.R
-import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TvSettings
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Immutable palette data class — one instance per theme variant
-// ─────────────────────────────────────────────────────────────────────────────
-
+/** A theme: the screen-filling background gradient, and whether it picks up a tint from the playing song's artwork. */
 @Immutable
 data class TvColorPalette(
-    // Accents
-    val accentRed: Color,
-    val accentPink: Color,
-
-    // Canvas & surfaces
-    val background: Color,
-    val surface: Color,
-    val surfaceVariant: Color,
-
-    // Text hierarchy
-    val textPrimary: Color,
-    val textSecondary: Color,
-    val textMuted: Color,
-
-    // Borders
-    val borderSubtle: Color,
-
-    // tvOS canvas: the two ends of the screen-filling background gradient
-    val canvasTop: Color = Color(0xFF26272C),
-    val canvasBottom: Color = Color(0xFF101012),
-    // Whether the canvas picks up a tint from the playing song's artwork
+    val canvasTop: Color,
+    val canvasBottom: Color,
     val tintsCanvas: Boolean = true,
 )
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 1. Dark Palette (Dynamic Artwork luxury dark canvas)
-// ─────────────────────────────────────────────────────────────────────────────
+val TvDarkPalette = TvColorPalette(canvasTop = Color(0xFF26272C), canvasBottom = Color(0xFF101012))
 
-val TvDarkPalette = TvColorPalette(
-    accentRed = Color(0xFFFFFFFF),
-    accentPink = Color(0xFFE5E5EA),
+/** True black, which switches an OLED panel's pixels off. */
+val TvOledPalette = TvColorPalette(canvasTop = Color.Black, canvasBottom = Color.Black, tintsCanvas = false)
 
-    background = Color(0xFF08080B),
-    surface = Color(0xFF17171E),
-    surfaceVariant = Color(0xFF22222C),
-
-    textPrimary = Color(0xFFFFFFFF),
-    textSecondary = Color(0xFFA0A0AB),
-    textMuted = Color(0xFF6E6E7A),
-
-    borderSubtle = Color(0xFF282834),
-)
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 2. Pure Black OLED Palette (True #000000 Canvas for 100% OLED Pixel Shutdown)
-// ─────────────────────────────────────────────────────────────────────────────
-
-val TvOledPalette = TvColorPalette(
-    accentRed = Color(0xFFFFFFFF),
-    accentPink = Color(0xFFE5E5EA),
-
-    background = Color(0xFF000000),
-    surface = Color(0xFF0E0E0E),
-    surfaceVariant = Color(0xFF161616),
-
-    textPrimary = Color(0xFFFFFFFF),
-    textSecondary = Color(0xFFA5A5B0),
-    textMuted = Color(0xFF666670),
-
-    borderSubtle = Color(0xFF1A1A1A),
-
-    canvasTop = Color(0xFF000000),
-    canvasBottom = Color(0xFF000000),
-    tintsCanvas = false,
-)
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 3. Midnight Palette (Deep Navy / Sapphire Dark Canvas)
-// ─────────────────────────────────────────────────────────────────────────────
-
-val TvMidnightPalette = TvColorPalette(
-    accentRed = Color(0xFF0A84FF),
-    accentPink = Color(0xFF5E5CE6),
-
-    background = Color(0xFF070B14),
-    surface = Color(0xFF121B30),
-    surfaceVariant = Color(0xFF1B2844),
-
-    textPrimary = Color(0xFFFFFFFF),
-    textSecondary = Color(0xFFA0B0CB),
-    textMuted = Color(0xFF657595),
-
-    borderSubtle = Color(0xFF1E2E50),
-
-    canvasTop = Color(0xFF18213A),
-    canvasBottom = Color(0xFF070A12),
-)
-
-// ─────────────────────────────────────────────────────────────────────────────
-// CompositionLocal & Static Accessors
-// ─────────────────────────────────────────────────────────────────────────────
+val TvMidnightPalette = TvColorPalette(canvasTop = Color(0xFF18213A), canvasBottom = Color(0xFF070A12))
 
 val LocalTvColors = compositionLocalOf { TvDarkPalette }
-
-object TvThemeColors {
-    val current: TvColorPalette
-        @Composable
-        @ReadOnlyComposable
-        get() = LocalTvColors.current
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Font family
@@ -143,121 +47,6 @@ val TvSFProDisplay = FontFamily(
     Font(R.font.sf_pro_display_semibold, FontWeight.W600),
     Font(R.font.sf_pro_display_bold, FontWeight.W700),
     Font(R.font.sf_pro_display_heavy, FontWeight.W800),
-)
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 10-foot TV typography scale
-// ─────────────────────────────────────────────────────────────────────────────
-
-fun createTvTypography(palette: TvColorPalette): Typography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W800,
-        fontSize = 37.sp,
-        lineHeight = 44.sp,
-        letterSpacing = (-0.7).sp,
-        color = palette.textPrimary,
-    ),
-    displayMedium = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W800,
-        fontSize = 31.sp,
-        lineHeight = 37.sp,
-        letterSpacing = (-0.5).sp,
-        color = palette.textPrimary,
-    ),
-    displaySmall = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W700,
-        fontSize = 24.sp,
-        lineHeight = 31.sp,
-        letterSpacing = (-0.3).sp,
-        color = palette.textPrimary,
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W700,
-        fontSize = 20.sp,
-        lineHeight = 27.sp,
-        color = palette.textPrimary,
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W700,
-        fontSize = 17.sp,
-        lineHeight = 24.sp,
-        color = palette.textPrimary,
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W600,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        color = palette.textPrimary,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W600,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        color = palette.textPrimary,
-    ),
-    titleMedium = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W600,
-        fontSize = 14.sp,
-        lineHeight = 19.sp,
-        color = palette.textPrimary,
-    ),
-    titleSmall = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W500,
-        fontSize = 12.sp,
-        lineHeight = 17.sp,
-        color = palette.textSecondary,
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W400,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        color = palette.textPrimary,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W400,
-        fontSize = 12.sp,
-        lineHeight = 17.sp,
-        color = palette.textSecondary,
-    ),
-    bodySmall = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W400,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        color = palette.textMuted,
-    ),
-    labelLarge = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W600,
-        fontSize = 13.sp,
-        lineHeight = 17.sp,
-        color = palette.textPrimary,
-    ),
-    labelMedium = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W600,
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-        color = palette.textSecondary,
-    ),
-    labelSmall = TextStyle(
-        fontFamily = TvSFProDisplay,
-        fontWeight = FontWeight.W600,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        color = palette.textMuted,
-    ),
 )
 
 object TvDimensions {
@@ -337,26 +126,6 @@ fun BitChordTvTheme(
         else -> TvDarkPalette // Dynamic Artwork (default) — light/white mode removed
     }
 
-    val colorScheme = darkColorScheme(
-        primary = palette.accentRed,
-        onPrimary = Color.Black,
-        primaryContainer = palette.surfaceVariant,
-        onPrimaryContainer = palette.textPrimary,
-        secondary = palette.accentPink,
-        onSecondary = Color.Black,
-        background = palette.background,
-        onBackground = palette.textPrimary,
-        surface = palette.surface,
-        onSurface = palette.textPrimary,
-        surfaceVariant = palette.surfaceVariant,
-        onSurfaceVariant = palette.textSecondary,
-        border = palette.borderSubtle,
-    )
-
-    val typography = remember(palette) {
-        createTvTypography(palette)
-    }
-
     // Apply user DPI scale by overriding LocalDensity for the entire TV UI tree
     val baseDensity = LocalDensity.current
     val screen = LocalResources.current.displayMetrics
@@ -368,11 +137,6 @@ fun BitChordTvTheme(
     CompositionLocalProvider(
         LocalTvColors provides palette,
         LocalDensity provides scaledDensity,
-    ) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = typography,
-            content = content,
-        )
-    }
+        content = content,
+    )
 }

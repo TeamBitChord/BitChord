@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.tv.components
 
+import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -22,7 +23,6 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -219,19 +219,18 @@ fun Modifier.tvPlatter(
     return drawBehind { drawRect(color.value) }
 }
 
-/**
- * Ignores the rest of the press that opened a dialog. Holding select opens a menu
- * while the button is still down, so its repeats and its release land on the
- * menu's first row and choose it. Nothing counts until select is pressed afresh.
- */
-internal class TvFreshPress {
-    private var armed = false
+/** As long as Android allows between the two halves of a double press. */
+private const val DOUBLE_PRESS_MS = 300L
 
-    /** Whether a select key event belongs to the old press and must be dropped. */
-    fun swallows(isDown: Boolean, repeatCount: Int): Boolean {
-        if (isDown && repeatCount == 0) armed = true
-        return !armed
-    }
+/**
+ * Whether a press that went down at [pressedAt] was meant for what was here before focus came at [focusedAt]:
+ * the hold that opened this menu, or the second half of a double press.
+ */
+internal fun isStrayPress(pressedAt: Long, focusedAt: Long): Boolean = pressedAt < focusedAt + DOUBLE_PRESS_MS
+
+/** Drops select's stray presses; see [isStrayPress]. */
+internal fun Modifier.tvDropStrayPress(focusedAt: () -> Long): Modifier = onPreviewKeyEvent { event ->
+    isSelectKey(event.nativeKeyEvent.keyCode) && isStrayPress(event.nativeKeyEvent.downTime, focusedAt())
 }
 
 /** Whether this key is the remote's select button, in any of its spellings. */
@@ -240,26 +239,28 @@ internal fun isSelectKey(keyCode: Int): Boolean =
         keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
         keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
 
-/** Goes on a dialog's root; see [TvFreshPress]. */
-@Composable
-fun Modifier.tvFreshPressOnly(): Modifier {
-    val press = remember { TvFreshPress() }
-    return onPreviewKeyEvent { event ->
-        isSelectKey(event.nativeKeyEvent.keyCode) &&
-            press.swallows(event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown, event.nativeKeyEvent.repeatCount)
-    }
-}
-
-/** Puts focus here once: not again when a list drops this and scrolls back to it. */
+/** Puts focus here once, not again when a list drops this and scrolls back to it. A stray press doesn't choose it. */
 @Composable
 fun Modifier.tvInitialFocus(enabled: Boolean = true): Modifier {
     if (!enabled) return this
     val requester = remember { FocusRequester() }
     var given by rememberSaveable { mutableStateOf(false) }
+    val shownAt = remember { if (given) 0L else SystemClock.uptimeMillis() }
     LaunchedEffect(requester) {
         if (!given) runCatching { requester.requestFocus() }
         given = true
     }
+    return focusRequester(requester).tvDropStrayPress { shownAt }
+}
+
+/**
+ * Puts focus here each time this appears. For the one control of a page that didn't load:
+ * the remote would otherwise still be moving around the page underneath.
+ */
+@Composable
+fun Modifier.tvTakesFocus(): Modifier {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(requester) { runCatching { requester.requestFocus() } }
     return focusRequester(requester)
 }
 
@@ -358,7 +359,6 @@ fun <T> TvRow(
     spacing: Dp = TvDimensions.CardSpacing,
     top: Dp = 11.dp,
     bottom: Dp = 14.dp,
-    contentType: (T) -> Any? = { null },
     itemContent: @Composable (index: Int, item: T) -> Unit,
 ) {
     // YouTube can repeat an item within a shelf, and a repeated key crashes the row.
@@ -402,7 +402,7 @@ fun <T> TvRow(
                 }
                 .focusGroup(),
         ) {
-            itemsIndexed(items = unique, key = { _, item -> key(item) }, contentType = { _, item -> contentType(item) }) { index, item ->
+            itemsIndexed(items = unique, key = { _, item -> key(item) }) { index, item ->
                 Box(
                     modifier = Modifier
                         .then(if (index == first) Modifier.focusRequester(entry) else Modifier)
@@ -516,9 +516,7 @@ fun TvLockup(
     modifier: Modifier = Modifier,
     width: Dp = 128.dp,
     circle: Boolean = false,
-    aspectRatio: Float = 1f,
     onLongClick: (() -> Unit)? = null,
-    overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -533,7 +531,7 @@ fun TvLockup(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(aspectRatio)
+                .aspectRatio(1f)
                 .tvLift(interaction, shape)
                 .tvClick(interaction, onLongClick = onLongClick, onClick = onClick)
                 // The caption sits outside the focus target, so TalkBack needs it here.
@@ -545,7 +543,6 @@ fun TvLockup(
                 shape = RectangleShape,
                 modifier = Modifier.fillMaxSize(),
             )
-            overlay?.invoke(this)
         }
         Column(
             modifier = Modifier
@@ -636,21 +633,11 @@ fun <T> TvShelf(
     key: (T) -> Any,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    spacing: Dp = TvDimensions.CardSpacing,
-    contentType: (T) -> Any? = { null },
-    trailing: (@Composable RowScope.() -> Unit)? = null,
     itemContent: @Composable (T) -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        TvShelfTitle(title = title, subtitle = subtitle, trailing = trailing)
-        TvRow(
-            items = items,
-            key = key,
-            spacing = spacing,
-            contentType = contentType,
-        ) { _, item ->
-            itemContent(item)
-        }
+        TvShelfTitle(title = title, subtitle = subtitle)
+        TvRow(items = items, key = key) { _, item -> itemContent(item) }
     }
 }
 

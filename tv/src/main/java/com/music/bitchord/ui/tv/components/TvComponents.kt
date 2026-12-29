@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -40,7 +39,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -161,27 +159,9 @@ fun TvCard(
     artworkUrl: String?,
     modifier: Modifier = Modifier,
     cardWidth: Dp = 160.dp,
-    categoryLabel: String? = null,
-    aspectRatio: Float = 1.0f,
-    isCircle: Boolean = false,
-    isPlaying: Boolean = false,
-    badge: String? = null,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
 ) {
-    if (isCircle) {
-        TvLockup(
-            title = title,
-            subtitle = subtitle,
-            artworkUrl = artworkUrl,
-            onClick = onClick,
-            onLongClick = onLongClick,
-            width = cardWidth,
-            circle = true,
-            modifier = modifier,
-        )
-        return
-    }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val footer = animateColorAsState(
@@ -191,16 +171,6 @@ fun TvCard(
     )
 
     Column(modifier = modifier.width(cardWidth)) {
-        if (!categoryLabel.isNullOrBlank()) {
-            Text(
-                text = categoryLabel,
-                style = TvType.Caption,
-                color = if (focused) TvGlass.TextPrimary else TvGlass.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
-        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -208,26 +178,7 @@ fun TvCard(
                 .tvClick(interaction, onLongClick = onLongClick, onClick = onClick)
                 .drawBehind { drawRect(footer.value) },
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(aspectRatio),
-            ) {
-                TvArtwork(url = artworkUrl, shape = RectangleShape, modifier = Modifier.fillMaxSize())
-                if (isPlaying) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(8.dp)
-                            .size(21.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.55f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        TvMiniEqualizer(isPlaying = true, barColor = Color.White, maxHeight = 9.dp)
-                    }
-                }
-            }
+            TvArtwork(url = artworkUrl, shape = RectangleShape, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -324,11 +275,18 @@ fun TvButton(
 // States
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** What the shared pages say, as an error, about a list with nothing in it. */
+private val EmptyMessages = listOf(
+    R.string.no_results, R.string.no_tracks_here, R.string.history_empty, R.string.nothing_to_explore,
+    R.string.no_local_audio_found, R.string.cached_songs_empty, R.string.downloaded_playlist_empty,
+)
+
 @Composable
 fun TvErrorState(
     message: String,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    retryModifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
@@ -337,17 +295,20 @@ fun TvErrorState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(text = stringResource(R.string.tv_couldnt_load), style = TvType.Title.copy(fontSize = 19.sp), color = TvGlass.TextPrimary)
-        Spacer(modifier = Modifier.height(6.dp))
+        val empty = EmptyMessages.map { stringResource(it) }.contains(message)
+        if (!empty) {
+            Text(text = stringResource(R.string.tv_couldnt_load), style = TvType.Title.copy(fontSize = 19.sp), color = TvGlass.TextPrimary)
+            Spacer(modifier = Modifier.height(6.dp))
+        }
         Text(
             text = message,
-            style = TvType.Callout,
-            color = TvGlass.TextSecondary,
+            style = if (empty) TvType.Title.copy(fontSize = 19.sp) else TvType.Callout,
+            color = if (empty) TvGlass.TextPrimary else TvGlass.TextSecondary,
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 416.dp),
         )
         Spacer(modifier = Modifier.height(19.dp))
-        TvButton(text = stringResource(R.string.try_again), onClick = onRetry)
+        TvButton(text = stringResource(R.string.try_again), onClick = onRetry, modifier = retryModifier)
     }
 }
 
@@ -403,7 +364,12 @@ internal fun TvDialogWindow(onDismissRequest: () -> Unit, content: @Composable (
             decorFitsSystemWindows = false,
         ),
     ) {
-        CompositionLocalProvider(LocalDensity provides density, content = content)
+        // A chrome of its own too: the page's remembers which card to go back to, not a row in here.
+        CompositionLocalProvider(
+            LocalDensity provides density,
+            LocalTvChrome provides remember { TvChrome() },
+            content = content,
+        )
     }
 }
 
@@ -433,7 +399,6 @@ fun TvDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .tvFreshPressOnly()
                 .graphicsLayer { alpha = progress }
                 .background(Color(0xF2111113)),
             contentAlignment = Alignment.Center,

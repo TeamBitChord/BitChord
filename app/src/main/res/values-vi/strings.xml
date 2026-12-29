@@ -1671,7 +1671,6 @@
     <string name="connect_visible">Hiển thị với máy tính</string>
     <string name="connect_visible_subtitle">Cho phép BitChord trên máy tính trong mạng này tìm thấy điện thoại. Chỉ máy tính đã ghép đôi mới điều khiển được.</string>
     <string name="connect_this_phone">Tên</string>
-    <string name="connect_your_pcs">Máy tính của bạn</string>
     <string name="connect_no_pcs">Chưa ghép đôi máy tính nào</string>
     <string name="connect_how_to_pair">Trên máy tính, mở BitChord → Devices → Pair a phone, rồi chấp nhận mã tại đây.</string>
     <string name="connect_peer_connected">Đã kết nối</string>

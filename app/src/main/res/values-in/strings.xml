@@ -1731,7 +1731,6 @@
     <string name="connect_visible">Terlihat oleh PC Anda</string>
     <string name="connect_visible_subtitle">Memungkinkan BitChord di PC pada jaringan ini menemukan ponsel ini. Hanya PC yang Anda sambungkan yang dapat mengontrolnya.</string>
     <string name="connect_this_phone">Nama</string>
-    <string name="connect_your_pcs">PC Anda</string>
     <string name="connect_no_pcs">Belum ada PC yang tersambung</string>
     <string name="connect_how_to_pair">Di PC, buka BitChord → Devices → Pair a phone, lalu terima kodenya di sini.</string>
     <string name="connect_peer_connected">Terhubung</string>

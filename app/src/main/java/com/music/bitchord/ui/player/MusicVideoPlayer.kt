@@ -276,6 +276,11 @@ object MusicVideoEngine {
         refresh()
     }
 
+    /** Lets go of [controller], unless a newer screen has brought its own: the old one can close after it. */
+    fun detach(controller: Player?) {
+        if (this.controller === controller) attach(null)
+    }
+
     /**
      * Puts the picture on [view] until the returned release is called, unless
      * a surface of higher [priority] holds it — the full player's outranks the
@@ -329,9 +334,9 @@ object MusicVideoEngine {
         }
         .also { player = it }
 
-    /** Asks again for a picture that wasn't found: somebody pressed the button for it. */
-    internal fun retry() {
-        _missingVideoId.value?.let { noPicture -= it }
+    /** Asks again for [videoId]'s picture if it wasn't found before: somebody pressed the button for it. */
+    internal fun retry(videoId: String) {
+        noPicture -= videoId
         _missingVideoId.value = null
         refresh()
     }

@@ -1760,7 +1760,6 @@
     <string name="connect_visible">आपके PC को दिखाई देगा</string>
     <string name="connect_visible_subtitle">इससे इस नेटवर्क के किसी PC पर मौजूद BitChord इस फ़ोन को ढूँढ सकता है। सिर्फ़ पेयर किए गए PC ही इसे कंट्रोल कर सकते हैं।</string>
     <string name="connect_this_phone">नाम</string>
-    <string name="connect_your_pcs">आपके PC</string>
     <string name="connect_no_pcs">अभी कोई PC पेयर नहीं है</string>
     <string name="connect_how_to_pair">अपने PC पर BitChord → Devices → Pair a phone खोलें, फिर यहाँ कोड स्वीकार करें।</string>
     <string name="connect_peer_connected">कनेक्टेड</string>

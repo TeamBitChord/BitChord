@@ -14,7 +14,6 @@ class TvPinThrottleTest {
     fun setUp() {
         fakePrefs = FakeSharedPreferences()
         TvSettings.init(fakePrefs)
-        TvPinThrottle.resetAll()
     }
 
     @Test
@@ -107,17 +106,6 @@ class TvPinThrottleTest {
         assertEquals(2, TvPinThrottle.getFailedAttempts(profileA))
         assertEquals(0, TvPinThrottle.getFailedAttempts(profileB))
         assertEquals(0L, TvPinThrottle.getDelayRemainingMs(profileB, now = now))
-    }
-
-    @Test
-    fun testTvSettingsWipeAllPinsResetsThrottle() {
-        val profileA = "profile_wipe_a"
-        TvPinThrottle.recordFailure(profileA, now = 10_000L)
-        assertEquals(1, TvPinThrottle.getFailedAttempts(profileA))
-
-        TvSettings.wipeAllPins()
-        assertEquals(0, TvPinThrottle.getFailedAttempts(profileA))
-        assertEquals(0L, TvPinThrottle.getDelayRemainingMs(profileA, now = 10_000L))
     }
 
     @Test

@@ -1704,7 +1704,6 @@
     <string name="connect_visible">Visibile al tuo PC</string>
     <string name="connect_visible_subtitle">Consente a BitChord su un PC di questa rete di trovare questo telefono. Solo i PC associati possono controllarlo.</string>
     <string name="connect_this_phone">Nome</string>
-    <string name="connect_your_pcs">I tuoi PC</string>
     <string name="connect_no_pcs">Nessun PC associato</string>
     <string name="connect_how_to_pair">Sul PC apri BitChord → Devices → Pair a phone, poi accetta il codice qui.</string>
     <string name="connect_peer_connected">Connesso</string>

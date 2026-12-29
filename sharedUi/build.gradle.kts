@@ -110,7 +110,17 @@ android {
     }
 }
 
+/** Android 14 and older call Hebrew and Indonesian "iw" and "in", and would show English: each is there under both names. */
+val composeResources = tasks.register<Sync>("composeResources") {
+    val source = "src/commonMain/composeResources"
+    from(source)
+    from("$source/values-he") { into("values-iw") }
+    from("$source/values-id") { into("values-in") }
+    into(layout.buildDirectory.dir("composeResources"))
+}
+
 compose.resources {
+    customDirectory("commonMain", composeResources.map { layout.projectDirectory.dir(it.destinationDir.path) })
     publicResClass = true
     packageOfResClass = "com.music.bitchord.sharedui.resources"
     generateResClass = always

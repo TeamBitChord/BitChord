@@ -22,6 +22,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -29,6 +32,8 @@ import kotlinx.coroutines.withContext
  * a link the app already opens. A home screen that shows no app rows ignores it.
  */
 object TvHomeRow {
+    private val writing = Mutex()
+
     /** Puts [shelf] there in place of what was; null takes the cards away. */
     suspend fun publish(context: Context, shelf: HomeShelf?) = withContext(Dispatchers.IO) {
         runCatching {
@@ -37,25 +42,33 @@ object TvHomeRow {
             val covers = coroutineScope {
                 items.map { async { (if (it.isVideo) it.toSong()?.let { song -> TvCovers.find(song) } else null) ?: it.thumbnailUrl } }.awaitAll()
             }
-            val resolver = context.contentResolver
-            val existing = resolver.query(Channels.CONTENT_URI, arrayOf(Channels._ID), null, null, null)
-                ?.use { if (it.moveToFirst()) it.getLong(0) else null }
-            existing?.let { resolver.delete(TvContract.buildPreviewProgramsUriForChannel(it), null, null) }
-            if (shelf == null) return@runCatching
-            val channel = ContentValues().apply {
-                put(Channels.COLUMN_TYPE, Channels.TYPE_PREVIEW)
-                put(Channels.COLUMN_DISPLAY_NAME, shelf.title)
-                put(Channels.COLUMN_APP_LINK_INTENT_URI, Intent().setComponent(entry(context)).toUri(Intent.URI_INTENT_SCHEME))
+            // One at a time, and never a shelf that has been replaced since: its cards would stay beside the new ones.
+            writing.withLock {
+                ensureActive()
+                write(context, shelf, items.zip(covers))
             }
-            val id = existing?.also { resolver.update(TvContract.buildChannelUri(it), channel, null, null) }
-                ?: ContentUris.parseId(resolver.insert(Channels.CONTENT_URI, channel) ?: return@runCatching).also {
-                    writeLogo(context, it)
-                    TvContract.requestChannelBrowsable(context, it)
-                }
-            val cards = items.zip(covers).mapNotNull { (item, cover) -> item.card(context, id, cover) }
-            resolver.bulkInsert(PreviewPrograms.CONTENT_URI, cards.toTypedArray())
         }.onFailure { Log.d("TvHomeRow", "no home screen rows here: ${it.message}") }
         Unit
+    }
+
+    private fun write(context: Context, shelf: HomeShelf?, items: List<Pair<ShelfItem, String?>>) {
+        val resolver = context.contentResolver
+        val existing = resolver.query(Channels.CONTENT_URI, arrayOf(Channels._ID), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getLong(0) else null }
+        existing?.let { resolver.delete(TvContract.buildPreviewProgramsUriForChannel(it), null, null) }
+        if (shelf == null) return
+        val channel = ContentValues().apply {
+            put(Channels.COLUMN_TYPE, Channels.TYPE_PREVIEW)
+            put(Channels.COLUMN_DISPLAY_NAME, shelf.title)
+            put(Channels.COLUMN_APP_LINK_INTENT_URI, Intent().setComponent(entry(context)).toUri(Intent.URI_INTENT_SCHEME))
+        }
+        val id = existing?.also { resolver.update(TvContract.buildChannelUri(it), channel, null, null) }
+            ?: ContentUris.parseId(resolver.insert(Channels.CONTENT_URI, channel) ?: return).also {
+                writeLogo(context, it)
+                TvContract.requestChannelBrowsable(context, it)
+            }
+        val cards = items.mapNotNull { (item, cover) -> item.card(context, id, cover) }
+        resolver.bulkInsert(PreviewPrograms.CONTENT_URI, cards.toTypedArray())
     }
 
     private fun ShelfItem.card(context: Context, channel: Long, cover: String?): ContentValues? {

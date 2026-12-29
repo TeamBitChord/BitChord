@@ -24,7 +24,10 @@
     <string name="tv_crossfade_blurb">Fades each song out as the next one fades in. Select to change the length.</string>
     <string name="tv_autoplay_blurb">When the queue ends, keeps playing similar music.</string>
     <string name="tv_equalizer_blurb">Shape the sound with presets or seven bands of your own.</string>
-    <string name="tv_usb_dac_blurb">Sends audio straight to a connected USB DAC, unchanged.</string>
+    <string name="tv_usb_dac_blurb">Plays through a connected USB DAC instead of the TV\'s own output.</string>
+    <string name="tv_music_only_blurb">Plays a music video\'s audio track instead of the video.</string>
+    <string name="tv_blur_blurb">Shows lyrics without blur or glow.</string>
+    <string name="tv_clear_songs_message">All cached songs will be deleted. They will stream again the next time you play them.</string>
     <string name="tv_sources_on">%1$d on</string>
     <string name="tv_lyrics_sources_blurb">Choose which lyrics sources to ask, and in what order.</string>
     <string name="tv_theme_blurb">The background behind BitChord\'s pages.</string>

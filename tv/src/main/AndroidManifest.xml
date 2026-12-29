@@ -152,24 +152,6 @@
             android:resource="@xml/automotive_app_desc" />
 
         <!--
-          No android:screenOrientation here, deliberately: the app follows the
-          system's own auto-rotate setting on every device, phones included.
-
-          [android:configChanges] is the other half of that: without it, a
-          rotation the system now allows is still a full Activity restart,
-          which throws away every bit of in-memory Compose state along with
-          it — the sheet showing Now Playing, whether the lyrics or queue
-          panel was open, mid-scrub position, all of it — before any of this
-          screen's own responsive layout logic ever gets a chance to run.
-          Declaring these configurations here is what turns a rotation back
-          into an ordinary recomposition: the same Activity keeps running,
-          the same state survives, and the width- and height-aware branches
-          in NowPlayingScreen.kt decide the new layout.
-
-          uiMode is deliberately *not* in the list: a day/night change should
-          still recreate the Activity so the theme is rebuilt from resources.
-        -->
-        <!--
           MainActivity is still what the shared code names — the playback
           notification, the widgets — so on TV that name is the TV interface.
           Every entry point the phone declares is kept.
@@ -298,6 +280,18 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <!-- "Open with" for an audio file, from a file manager or a USB stick, as in the phone app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+                <data android:mimeType="application/x-ogg" />
+                <data android:mimeType="application/x-flac" />
             </intent-filter>
         </activity-alias>
 

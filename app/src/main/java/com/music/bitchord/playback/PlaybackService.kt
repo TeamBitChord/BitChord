@@ -15,6 +15,7 @@ import android.widget.Toast
 import android.os.Bundle
 import android.os.Handler
 import android.os.SystemClock
+import com.music.bitchord.connect.LanConnect
 import com.music.bitchord.data.TelemetryProvenance
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -2505,6 +2506,7 @@ class PlaybackService : MediaLibraryService() {
         crossfade,
         onUserIntent = { invalidateQueueUndo(); partySync?.onLocalIntent() },
         onQueueUndoRouteChanged = { queueUndoRouteRevision++; invalidateQueueUndo() },
+        onRemoteQueue = ::clearBoundedContext,
         onManualPlaybackState = { playing -> manuallyPaused = !playing },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
@@ -3953,6 +3955,7 @@ class PlaybackService : MediaLibraryService() {
             reportPartyLocked()
             return
         }
+        if (pcSpeaker.toggleShuffle()) return
         crossfade?.cancelAutoMixVisual()
         val window = boundedContextWindow
         if (window != null && !ListenTogether.state.value.inParty) {
@@ -3962,6 +3965,7 @@ class PlaybackService : MediaLibraryService() {
                 desiredShuffle = target,
             )
             if (crossfade?.isTransitioning() != true) applyDeferredBoundedQueueEdit()
+            pcSpeaker.onLocalQueueChanged()
             return
         }
         // A party's queue is the server's, not the album last played here.
@@ -3970,6 +3974,8 @@ class PlaybackService : MediaLibraryService() {
         if (ListenTogether.state.value.inParty) QueueShuffle.clearCanonicalContext()
         player?.let(QueueShuffle::toggle)
         refreshCustomLayouts()
+        // With nothing to put in another order the queue doesn't change, and the other device must still hear of it.
+        pcSpeaker.onLocalQueueChanged()
     }
 
     /**
@@ -4399,7 +4405,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun loadAutoplayForCurrentTrack() {
         val exoPlayer = player ?: return
-        if (isQueueUndoRestoring(exoPlayer)) return
+        if (isQueueUndoRestoring(exoPlayer) || pcSpeaker.holdsPeerQueue) return
         val party = ListenTogether.state.value
         if (!autoplayEnabled(party) ||
             exoPlayer.repeatMode == Player.REPEAT_MODE_ALL ||
@@ -5518,6 +5524,8 @@ class PlaybackService : MediaLibraryService() {
      * starting over.
      */
     private fun recoverFrom(error: PlaybackException, player: ExoPlayer) {
+        // The receiver may well play what this phone can't load: it keeps its song.
+        if (speakers.active) return
         val item = player.currentMediaItem ?: return
         val mediaId = item.mediaId
         val uri = item.localConfiguration?.uri
@@ -8038,7 +8046,7 @@ class PlaybackService : MediaLibraryService() {
      * player. Both end in [onTrackBecameCurrent], which comes back here.
      */
     private fun convertVideosAround(exoPlayer: ExoPlayer) {
-        if (!MusicOnlyPlayback.isActive()) return
+        if (!MusicOnlyPlayback.isActive() || pcSpeaker.holdsPeerQueue) return
         if (crossfade?.isTransitioning() == true || versionSwapJob?.isActive == true) return
         val rows = listOf(exoPlayer.currentMediaItemIndex, exoPlayer.nextMediaItemIndex)
             .filter { it in 0 until exoPlayer.mediaItemCount }
@@ -9982,6 +9990,8 @@ class PlaybackService : MediaLibraryService() {
         /** Cast or the watch, whichever is the speaker — its clock is what this reports. */
         private val cast: RemoteSpeaker,
         private val onQueueUndoRouteChanged: () -> Unit,
+        /** The list played here before would otherwise go on filling the receiver's queue. */
+        private val onRemoteQueue: () -> Unit,
         /** Flips the app's own shuffle — the queue edit in [QueueShuffle]. */
         private val onShuffleRequest: () -> Unit,
         /** A locked listener's action was refused here; tell them why. */
@@ -10078,6 +10088,9 @@ class PlaybackService : MediaLibraryService() {
         override fun isPlaying() = if (cast.active) cast.isPlaying else super.isPlaying()
 
         override fun getPlaybackState() = if (cast.active) cast.playbackState else super.getPlaybackState()
+
+        // This phone failing to load what the receiver plays: an error beside a playing state closes the app.
+        override fun getPlayerError() = if (cast.active) null else super.getPlayerError()
 
         override fun getCurrentPosition() =
             if (cast.active) cast.positionMs else super.getCurrentPosition()
@@ -10235,6 +10248,10 @@ class PlaybackService : MediaLibraryService() {
             listeners.forEach { it.onEvents(this, events) }
             onRemoteVolumeChanged()
         }
+
+        override fun onRemoteQueueTaken() = onRemoteQueue()
+
+        override fun onRemoteShuffle() = onShuffleRequest()
 
         override fun onRemoteVolumeChanged() {
             val volume = getDeviceVolume()
@@ -10699,7 +10716,9 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
                 ACTION_START_BOUNDED_CONTEXT -> startBoundedContext(args)
-                ACTION_CLEAR_BOUNDED_CONTEXT -> clearBoundedContext()
+                // The way every queue started in the app begins; a guest the host has locked out keeps their own.
+                ACTION_CLEAR_BOUNDED_CONTEXT ->
+                    if (ListenTogether.state.value.controlsLocked) reportPartyLocked() else clearBoundedContext()
                 ACTION_TOGGLE_AUTOPLAY -> toggleAutoplayFromNotification()
                 ACTION_TOGGLE_SHUFFLE -> toggleShuffleFromSession()
                 ACTION_START_STATION -> startStationFromSession()
@@ -10707,7 +10726,8 @@ class PlaybackService : MediaLibraryService() {
                 ACTION_PARTY_LEAVE -> leavePartyFromCar()
                 ACTION_REVERT_TO_ORIGINAL -> revertCurrentToOriginal()
                 ACTION_SWAP_TO_VERSION -> swapCurrentToVersion(args)
-                ACTION_BEGIN_RADIO_QUEUE -> beginRadioQueue()
+                ACTION_BEGIN_RADIO_QUEUE ->
+                    if (ListenTogether.state.value.controlsLocked) reportPartyLocked() else beginRadioQueue()
                 ACTION_COMMIT_RADIO_QUEUE -> player?.let(::saveQueueSnapshotImmediately)
                 ACTION_UPGRADE_QUALITY -> upgradeQualityNow()
                 ACTION_SWAP_VERSION -> {
@@ -12109,6 +12129,8 @@ class PlaybackService : MediaLibraryService() {
         if (now - lastPartyLockedReportAt < PARTY_LOCKED_REPORT_INTERVAL_MS) return
         lastPartyLockedReportAt = now
         reportCarError(getString(R.string.listen_together_host_only_notice))
+        // The phone's own screens say so before they ask.
+        if (LanConnect.isTv) LanConnect.toast(getString(R.string.listen_together_host_only_notice))
     }
 
     private var lastPartyLockedReportAt = Long.MIN_VALUE / 2

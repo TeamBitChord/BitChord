@@ -16,10 +16,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
@@ -93,24 +96,27 @@ fun TvOutputDialog(onDismiss: () -> Unit) {
                     onDismiss()
                 },
             )
+            // Keyed here and below: devices come and go, and the highlight has to stay on its own.
             peers.forEach { peer ->
                 val active = peer.id == speaker
-                TvListRow(
-                    title = peer.name,
-                    subtitle = when {
-                        active -> sharedString(Res.string.audio_output_playing)
-                        peer.state?.active == true && peer.state?.playing == true ->
-                            stringResource(R.string.connect_peer_playing, peer.state?.track?.title.orEmpty())
-                        else -> stringResource(R.string.connect_peer_connected)
-                    },
-                    leadingIcon = connectIcon(peer.form),
-                    trailingIcon = if (active) Icons.Rounded.Check else null,
-                    modifier = Modifier.tvInitialFocus(active),
-                    onClick = {
-                        LanConnect.selectPeer(peer.id)
-                        onDismiss()
-                    },
-                )
+                key(peer.id) {
+                    TvListRow(
+                        title = peer.name,
+                        subtitle = when {
+                            active -> sharedString(Res.string.audio_output_playing)
+                            peer.state?.active == true && peer.state?.playing == true ->
+                                stringResource(R.string.connect_peer_playing, peer.state?.track?.title.orEmpty())
+                            else -> stringResource(R.string.connect_peer_connected)
+                        },
+                        leadingIcon = connectIcon(peer.form),
+                        trailingIcon = if (active) Icons.Rounded.Check else null,
+                        modifier = Modifier.tvInitialFocus(active),
+                        onClick = {
+                            LanConnect.selectPeer(peer.id)
+                            onDismiss()
+                        },
+                    )
+                }
             }
             // The remote's own volume buttons only reach this TV.
             volume?.let { level ->
@@ -150,6 +156,7 @@ fun TvConnectDialog(onDismiss: () -> Unit) {
     var asking by remember { mutableStateOf<TvPhone?>(null) }
     var code by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
+    val done = remember { FocusRequester() }
 
     LaunchedEffect(asking) {
         val phone = asking ?: return@LaunchedEffect
@@ -185,24 +192,32 @@ fun TvConnectDialog(onDismiss: () -> Unit) {
                 onClick = { LanConnect.setEnabled(!enabled) },
             )
             unpaired.forEach { phone ->
-                TvListRow(
-                    title = phone.name,
-                    value = stringResource(R.string.connect_pair_accept),
-                    leadingIcon = Icons.Rounded.PhoneAndroid,
-                    onClick = { asking = phone },
-                )
+                key(phone.id) {
+                    TvListRow(
+                        title = phone.name,
+                        value = stringResource(R.string.connect_pair_accept),
+                        leadingIcon = Icons.Rounded.PhoneAndroid,
+                        onClick = { asking = phone },
+                    )
+                }
             }
             if (paired.isNotEmpty()) TvListHeader(stringResource(R.string.drive_devices_header))
             paired.forEach { device ->
-                TvListRow(
-                    title = device.name,
-                    subtitle = stringResource(
-                        if (peers.any { it.id == device.id }) R.string.connect_peer_connected else R.string.connect_peer_away,
-                    ),
-                    leadingIcon = connectIcon(device.form),
-                    value = stringResource(R.string.connect_forget),
-                    onClick = { LanConnect.forget(device.id) },
-                )
+                key(device.id) {
+                    TvListRow(
+                        title = device.name,
+                        subtitle = stringResource(
+                            if (peers.any { it.id == device.id }) R.string.connect_peer_connected else R.string.connect_peer_away,
+                        ),
+                        leadingIcon = connectIcon(device.form),
+                        value = stringResource(R.string.connect_forget),
+                        onClick = {
+                            // The row goes away with its device, and the highlight with it.
+                            done.requestFocus()
+                            LanConnect.forget(device.id)
+                        },
+                    )
+                }
             }
         }
         if (enabled) {
@@ -220,7 +235,7 @@ fun TvConnectDialog(onDismiss: () -> Unit) {
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
-        TvDialogButton(text = stringResource(R.string.done), onClick = onDismiss)
+        TvDialogButton(text = stringResource(R.string.done), onClick = onDismiss, modifier = Modifier.focusRequester(done))
     }
 }
 

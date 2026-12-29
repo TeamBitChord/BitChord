@@ -1731,7 +1731,6 @@
     <string name="connect_visible">讓電腦看得到</string>
     <string name="connect_visible_subtitle">允許此網路中電腦上的 BitChord 找到這支手機。只有已配對的電腦可以控制它。</string>
     <string name="connect_this_phone">名稱</string>
-    <string name="connect_your_pcs">你的電腦</string>
     <string name="connect_no_pcs">尚未配對任何電腦</string>
     <string name="connect_how_to_pair">在電腦上開啟 BitChord → Devices → Pair a phone，然後在此接受代碼。</string>
     <string name="connect_peer_connected">已連線</string>

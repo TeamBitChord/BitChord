@@ -238,6 +238,7 @@ import com.music.bitchord.playback.clearUserQueueWithUndo
 import com.music.bitchord.playback.undoQueueEdit
 import com.music.bitchord.playback.fromAutoplay
 import com.music.bitchord.playback.hasYouTubeOriginal
+import com.music.bitchord.playback.INITIAL_RADIO_TRACKS
 import com.music.bitchord.playback.loadAutoplayTracks
 import com.music.bitchord.playback.playSongs
 import com.music.bitchord.playback.BoundedQueuePlanner
@@ -418,7 +419,6 @@ private const val TOP_FADE_START = 0.55f
 /** How much of the header's height the fade takes to reach full strength. */
 private const val TOP_FADE_RAMP = 0.3f
 
-private const val INITIAL_RADIO_TRACKS = 24
 
 /** Duration of the smooth scroll-to-top animation in milliseconds. */
 private const val SCROLL_TO_TOP_DURATION_MS = 550
@@ -1178,7 +1178,7 @@ private fun BitChordApp(
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].
     DisposableEffect(controller) {
         MusicVideoEngine.attach(controller)
-        onDispose { MusicVideoEngine.attach(null) }
+        onDispose { MusicVideoEngine.detach(controller) }
     }
     // A resume in a party is performed on the instant the server schedules, not
     // when it was pressed, and nothing about the player moves in between — so

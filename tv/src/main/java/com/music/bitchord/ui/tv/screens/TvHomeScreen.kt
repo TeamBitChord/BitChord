@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,11 +32,12 @@ import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.innertube.InnertubeParser
+import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.withoutVideos
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.playback.playSongs
+import com.music.bitchord.playback.QueueSource
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
 import com.music.bitchord.ui.tv.components.TvCard
@@ -48,7 +50,9 @@ import com.music.bitchord.ui.tv.components.tvCover
 import com.music.bitchord.ui.tv.components.TvShelf
 import com.music.bitchord.ui.tv.components.TvShelfPlaceholder
 import com.music.bitchord.ui.tv.dialogs.TvSongMenu
+import com.music.bitchord.ui.tv.playFrom
 import com.music.bitchord.ui.tv.theme.TvDimensions
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -64,12 +68,13 @@ fun TvHomeScreen(
     val hideVideos by AppSettings.hideHomeVideos.collectAsState()
     val scope = rememberCoroutineScope()
     var menuSong by remember { mutableStateOf<Song?>(null) }
+    val home = stringResource(R.string.home)
 
     when (val state = homeState) {
         is UiState.Loading -> TvShelvesLoading(modifier)
         is UiState.Error -> TvErrorState(
             message = state.message,
-            onRetry = { viewModel.refresh(MainViewModel.Feed.HOME) },
+            onRetry = { viewModel.loadHome() },
             modifier = modifier,
         )
         is UiState.Success -> {
@@ -87,7 +92,7 @@ fun TvHomeScreen(
                     loadingMore = loadingMore,
                     onNearEnd = { viewModel.loadMoreHome() },
                     onPlaySong = { song ->
-                        scope.launch { mediaController?.playSongs(listOf(song), 0) }
+                        scope.launch { mediaController?.playFrom(listOf(song), 0, QueueSource(home, PlaybackSourceType.HOME)) }
                         onNavigateToNowPlaying()
                     },
                     onSongMenu = { menuSong = it },
@@ -124,6 +129,9 @@ internal fun TvShelvesLoading(modifier: Modifier = Modifier) {
     }
 }
 
+/** How often the end of a list asks for more while nothing comes. */
+internal const val NEAR_END_RETRY_MS = 15_000L
+
 /**
  * A vertical run of shelves under the tab bar — Home, an Explore category, an
  * artist's releases. With [picksFirst] the first shelf gets the large Top Picks
@@ -152,10 +160,18 @@ internal fun TvShelfFeed(
         val nearEnd by remember(listState) {
             derivedStateOf {
                 val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                last >= listState.layoutInfo.totalItemsCount - 3
+                last >= listState.layoutInfo.totalItemsCount - 4
             }
         }
-        LaunchedEffect(nearEnd, loaded) { if (nearEnd) onNearEnd() }
+        LaunchedEffect(nearEnd, loaded) {
+            // Again and again: without a connection the first ask comes to nothing.
+            while (nearEnd) {
+                // No frames, no asking: the app is not on screen.
+                withFrameNanos { }
+                onNearEnd()
+                delay(NEAR_END_RETRY_MS)
+            }
+        }
     }
 
     // The first shelf's cards rest just under its title: ContentTop, the title's
@@ -235,10 +251,13 @@ internal fun TvShelfFeed(
                 }
             }
         }
-        if (loadingMore) {
+        // Always there: coming and going, it would move the end of the list and ask again and again while offline.
+        if (onNearEnd != null) {
             item(key = "more", contentType = "more") {
-                Box(modifier = Modifier.fillMaxWidth().padding(19.dp), contentAlignment = Alignment.Center) {
-                    TvActivityIndicator()
+                if (loadingMore) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(19.dp), contentAlignment = Alignment.Center) {
+                        TvActivityIndicator()
+                    }
                 }
             }
         }

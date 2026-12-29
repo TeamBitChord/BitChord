@@ -38,8 +38,8 @@ data class SignInAccount(
  * It is a pairing used once and kept by neither side, with one step more: the
  * TV commits to its key before it sees the phone's. Six digits alone can be
  * matched by a device in the middle that tries keys until both screens agree;
- * having to commit first leaves it a single guess in a million, which is what
- * handing over an account calls for.
+ * having to commit first leaves it one guess in a million each time it asks,
+ * and [OwnerQuestion] keeps it from asking often.
  */
 internal object SignInHandoff {
     private const val STEP_MS = 10_000L

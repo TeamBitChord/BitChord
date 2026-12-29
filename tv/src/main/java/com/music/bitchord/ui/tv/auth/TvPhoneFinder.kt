@@ -21,6 +21,7 @@ import java.net.Inet4Address
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.NonCancellable
@@ -28,7 +29,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -89,16 +89,16 @@ object TvPhones {
     internal suspend fun signIn(phone: TvPhone, onCode: (String) -> Unit): ConnectMessage =
         call(phone) { SignInHandoff.ask(it, LanConnect.name.value.ifBlank { "BitChord TV" }, onCode) } ?: ConnectError("failed")
 
-    /** [talk] over a connection to [phone], closed after; null when that failed. */
-    private suspend fun <T> call(phone: TvPhone, talk: suspend (DefaultWebSocketSession) -> T): T? {
+    /** [talk] over a connection to [phone], closed after; null when that failed. Off the main thread: it seals and reads whole queues. */
+    private suspend fun <T> call(phone: TvPhone, talk: suspend (DefaultWebSocketSession) -> T): T? = withContext(Dispatchers.IO) {
         val client = phoneClient()
         var ws: DefaultWebSocketSession? = null
-        return try {
+        try {
             ws = client.webSocketSession(host = phone.host, port = phone.port, path = ConnectProtocol.PATH)
             talk(ws)
         } catch (cancelled: CancellationException) {
             // A socket that closes under a read is cancelled too; only this call's own end is passed on.
-            currentCoroutineContext().ensureActive()
+            ensureActive()
             null
         } catch (_: Exception) {
             null

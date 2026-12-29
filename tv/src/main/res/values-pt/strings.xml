@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">Diminui cada música enquanto a próxima entra. Selecione para mudar a duração.</string>
     <string name="tv_autoplay_blurb">Quando a fila termina, continua tocando músicas parecidas.</string>
     <string name="tv_equalizer_blurb">Ajuste o som com predefinições ou com sete bandas suas.</string>
-    <string name="tv_usb_dac_blurb">Envia o áudio sem alterações direto para um DAC USB conectado.</string>
+    <string name="tv_usb_dac_blurb">Reproduz por um DAC USB conectado em vez da saída da própria TV.</string>
+    <string name="tv_music_only_blurb">Reproduz a faixa de áudio de um videoclipe em vez do vídeo.</string>
+    <string name="tv_blur_blurb">Mostra as letras sem desfoque nem brilho.</string>
+    <string name="tv_clear_songs_message">Todas as músicas em cache serão excluídas. Elas serão transmitidas novamente na próxima vez que você tocar.</string>
     <string name="tv_sources_on">%1$d ativas</string>
     <string name="tv_lyrics_sources_blurb">Escolha quais fontes de letras consultar e em que ordem.</string>
     <string name="tv_theme_blurb">O fundo das páginas do BitChord.</string>

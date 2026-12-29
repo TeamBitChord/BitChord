@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">ค่อยๆ ลดเสียงเพลงขณะที่เพลงถัดไปดังขึ้น เลือกเพื่อเปลี่ยนระยะเวลา</string>
     <string name="tv_autoplay_blurb">เมื่อคิวจบ จะเล่นเพลงที่คล้ายกันต่อไป</string>
     <string name="tv_equalizer_blurb">ปรับแต่งเสียงด้วยค่าที่ตั้งไว้หรือย่านความถี่เจ็ดย่านของคุณเอง</string>
-    <string name="tv_usb_dac_blurb">ส่งเสียงตรงไปยัง USB DAC ที่เชื่อมต่อโดยไม่เปลี่ยนแปลง</string>
+    <string name="tv_usb_dac_blurb">เล่นผ่าน USB DAC ที่เชื่อมต่อแทนเอาต์พุตของทีวี</string>
+    <string name="tv_music_only_blurb">เล่นแทร็กเสียงของมิวสิกวิดีโอแทนวิดีโอ</string>
+    <string name="tv_blur_blurb">แสดงเนื้อเพลงโดยไม่มีเอฟเฟกต์เบลอหรือเรืองแสง</string>
+    <string name="tv_clear_songs_message">เพลงในแคชทั้งหมดจะถูกลบ เพลงจะสตรีมใหม่ในครั้งถัดไปที่เล่น</string>
     <string name="tv_sources_on">เปิดอยู่ %1$d</string>
     <string name="tv_lyrics_sources_blurb">เลือกแหล่งเนื้อเพลงที่จะใช้และลำดับ</string>
     <string name="tv_theme_blurb">พื้นหลังของหน้าต่างๆ ใน BitChord</string>

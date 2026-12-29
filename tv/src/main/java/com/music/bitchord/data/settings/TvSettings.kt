@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.StringRes
 import com.music.bitchord.R
+import com.music.bitchord.auth.GoogleAccountSession
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
@@ -101,6 +102,9 @@ object TvSettings {
         save { putString(KEY_TV_PLAYER_STYLE, style.name) }
     }
 
+    /** Counts the PINs set and cleared, for whoever shows something only while a profile has none. */
+    val pinChanges = MutableStateFlow(0)
+
     /**
      * Stores a PBKDF2-HMAC-SHA256 salted hash of the given PIN per profile, or clears it if null/blank.
      */
@@ -118,6 +122,7 @@ object TvSettings {
             }
         }
         TvPinThrottle.reset(profileId)
+        pinChanges.value++
     }
 
     /**
@@ -162,14 +167,22 @@ object TvSettings {
         return !stored.isNullOrBlank()
     }
 
-    fun wipeAllPins() {
-        if (!this::prefs.isInitialized) return
-        save {
-            prefs.all.keys
-                .filter { it.startsWith(KEY_PROFILE_PIN_PREFIX) }
-                .forEach { key -> remove(key) }
-        }
-        TvPinThrottle.resetAll()
+    /** Forgets [account]'s PINs, but not those of a channel that one of the [others] has too: that would open it there. */
+    fun clearPins(account: GoogleAccountSession, others: List<GoogleAccountSession>) {
+        val kept = others.flatMap { it.profiles }.map { it.profileId }
+        (account.profiles.map { it.profileId } + "default:${account.accountId}" - kept).forEach { setProfilePin(it, null) }
+    }
+
+    /**
+     * The profile in use, by the id its PIN is kept under. [profileId] can be a placeholder from before
+     * YouTube named the channel, which the account no longer lists.
+     */
+    fun activeProfile(accounts: List<GoogleAccountSession>, accountId: String?, profileId: String?): String? {
+        val account = accounts.firstOrNull { it.accountId == accountId } ?: accounts.firstOrNull() ?: return profileId
+        val known = account.profiles.map { it.profileId }
+        return listOf(profileId, account.activeProfileId).firstOrNull { it in known }
+            ?: (account.profiles.firstOrNull { !it.isBrandAccount } ?: account.profiles.firstOrNull())?.profileId
+            ?: "default:${account.accountId}"
     }
 
     private fun hashPin(pin: String, salt: ByteArray, iterations: Int = PIN_PBKDF2_ITERATIONS): ByteArray {

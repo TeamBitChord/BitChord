@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
@@ -70,7 +71,7 @@ private enum class SetupStep { Welcome, SignIn, Appearance, Preferences, Done }
 /**
  * First-run setup, in the manner of Apple TV's: one decision per screen, a
  * centred title and explanation, and the choices stacked at the bottom. Back
- * steps back; nothing is saved until the last screen.
+ * steps back.
  */
 @Composable
 fun TvSetupScreen(
@@ -89,8 +90,9 @@ fun TvSetupScreen(
         onComplete()
     }
 
-    BackHandler(enabled = step != SetupStep.Welcome) {
-        step = SetupStep.entries[step.ordinal - 1]
+    // Back on the first screen leaves the app the first time round, and only this when Settings opened it.
+    BackHandler(enabled = step != SetupStep.Welcome || TvSettings.tvSetupVersionCompleted.value != 0) {
+        if (step == SetupStep.Welcome) onComplete() else step = SetupStep.entries[step.ordinal - 1]
     }
 
     AnimatedContent(
@@ -213,14 +215,6 @@ private fun TvSignInStep(viewModel: MainViewModel, onContinue: () -> Unit) {
     val account by viewModel.account.collectAsState()
     var signingIn by remember { mutableStateOf(false) }
 
-    // Signing in from here moves on by itself once it lands.
-    LaunchedEffect(signedIn) {
-        if (signedIn && signingIn) {
-            signingIn = false
-            onContinue()
-        }
-    }
-
     TvSetupPage(
         title = if (signedIn) stringResource(R.string.signed_in) else stringResource(R.string.sign_in_youtube_music),
         message = if (signedIn) {
@@ -301,11 +295,13 @@ private fun TvThemeSwatch(
     }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val name = stringResource(option.title)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
                 .width(168.dp)
                 .aspectRatio(16f / 10f)
+                .semantics { contentDescription = name }
                 .tvInitialFocus(initialFocus)
                 .tvLift(interaction, RoundedCornerShape(11.dp), focusedScale = 1.08f, elevation = 18.dp)
                 .tvClick(interaction, onClick = onClick)
@@ -346,7 +342,7 @@ private fun TvThemeSwatch(
         }
         Spacer(modifier = Modifier.height(11.dp))
         Text(
-            text = stringResource(option.title),
+            text = name,
             style = TvType.CardTitle,
             color = if (focused || selected) TvGlass.TextPrimary else TvGlass.TextSecondary,
         )

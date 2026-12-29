@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">מעמעם כל שיר בזמן שהשיר הבא נכנס. בחרו כדי לשנות את המשך.</string>
     <string name="tv_autoplay_blurb">כשהתור מסתיים, ממשיך להשמיע מוזיקה דומה.</string>
     <string name="tv_equalizer_blurb">עצבו את הצליל עם הגדרות מוכנות או עם שבעה תחומים משלכם.</string>
-    <string name="tv_usb_dac_blurb">שולח את השמע ללא שינוי ישירות ל-USB DAC מחובר.</string>
+    <string name="tv_usb_dac_blurb">מנגן דרך USB DAC מחובר במקום דרך היציאה של הטלוויזיה.</string>
+    <string name="tv_music_only_blurb">מנגן את גרסת השמע של קליפ במקום הווידאו.</string>
+    <string name="tv_blur_blurb">מציג את מילות השיר ללא טשטוש או זוהר.</string>
+    <string name="tv_clear_songs_message">כל השירים במטמון יימחקו. הם יוזרמו שוב בפעם הבאה שתנגנו אותם.</string>
     <string name="tv_sources_on">%1$d פעילים</string>
     <string name="tv_lyrics_sources_blurb">בחרו באילו מקורות למילות שיר להשתמש ובאיזה סדר.</string>
     <string name="tv_theme_blurb">הרקע של הדפים ב-BitChord.</string>

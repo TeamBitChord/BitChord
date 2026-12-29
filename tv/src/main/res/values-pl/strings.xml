@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">Wycisza każdy utwór, gdy zaczyna się następny. Wybierz, aby zmienić długość.</string>
     <string name="tv_autoplay_blurb">Gdy kolejka się skończy, odtwarza dalej podobną muzykę.</string>
     <string name="tv_equalizer_blurb">Kształtuj dźwięk za pomocą presetów lub siedmiu własnych pasm.</string>
-    <string name="tv_usb_dac_blurb">Wysyła niezmieniony dźwięk prosto do podłączonego przetwornika USB DAC.</string>
+    <string name="tv_usb_dac_blurb">Odtwarza przez podłączony przetwornik USB DAC zamiast przez wyjście telewizora.</string>
+    <string name="tv_music_only_blurb">Odtwarza ścieżkę audio teledysku zamiast wideo.</string>
+    <string name="tv_blur_blurb">Pokazuje teksty utworów bez rozmycia i poświaty.</string>
+    <string name="tv_clear_songs_message">Wszystkie utwory z pamięci podręcznej zostaną usunięte. Przy następnym odtworzeniu zostaną ponownie przesłane strumieniowo.</string>
     <string name="tv_sources_on">Włączone: %1$d</string>
     <string name="tv_lyrics_sources_blurb">Wybierz, z których źródeł tekstów korzystać i w jakiej kolejności.</string>
     <string name="tv_theme_blurb">Tło stron BitChord.</string>

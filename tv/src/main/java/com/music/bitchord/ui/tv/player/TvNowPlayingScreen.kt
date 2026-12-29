@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.tv.player
 
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -44,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import androidx.media3.common.util.Util
 import androidx.media3.session.MediaController
 import com.music.bitchord.R
 import com.music.bitchord.connect.LanConnect
@@ -54,10 +56,12 @@ import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.lyrics.EmbeddedLyrics
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.playback.PlayerState
+import com.music.bitchord.playback.autoplayEnabledFor
 import com.music.bitchord.playback.swapToVersion
 import com.music.bitchord.playback.toggleAutoplay
 import com.music.bitchord.playback.toggleShuffle
@@ -65,6 +69,7 @@ import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.player.AndroidMusicVideo
 import com.music.bitchord.ui.player.MusicVideoEngine
 import com.music.bitchord.ui.tv.TvOpenDetail
+import com.music.bitchord.ui.tv.components.tvDropStrayPress
 import com.music.bitchord.ui.tv.dialogs.TvOutputDialog
 import com.music.bitchord.ui.tv.dialogs.TvSongMenu
 import kotlinx.coroutines.CancellationException
@@ -162,8 +167,10 @@ fun TvNowPlayingScreen(
             videoId = song.videoId,
             title = song.title,
             artist = song.artist,
-            durationMs = durationMs.coerceAtLeast(0L),
+            // Paused since the app started, the player has no length yet.
+            durationMs = durationMs.takeIf { it > 0L } ?: song.durationMillis(),
             album = song.albumName,
+            localUri = song.localUri,
         )
     }
 
@@ -173,8 +180,9 @@ fun TvNowPlayingScreen(
     var videoShown by remember { mutableStateOf(false) }
     val videoCover = animateFloatAsState(if (videoShown) 1f else 0f, tween(420), label = "videoCover")
     val stageCovered by remember { derivedStateOf { videoCover.value == 1f } }
-    var switching by remember { mutableStateOf(false) }
-    var videoAsked by remember { mutableStateOf(false) }
+    // Per song: a search still running for the last one is no business of this one.
+    var switching by remember(song.videoId) { mutableStateOf(false) }
+    var videoAsked by remember { mutableStateOf<String?>(null) }
     val missingVideo by MusicVideoEngine.missingVideoId.collectAsState()
     val videoLoading = hasPicture && !videoShown && missingVideo != song.videoId
     val aligningVideo by AppSettings.versionAlignmentInProgress.collectAsState()
@@ -206,8 +214,8 @@ fun TvNowPlayingScreen(
                         Toast.LENGTH_SHORT,
                     ).show()
                     else -> {
-                        videoAsked = !song.isVideo
-                        MusicVideoEngine.retry()
+                        videoAsked = other.videoId.takeIf { !song.isVideo }
+                        MusicVideoEngine.retry(other.videoId)
                         // Swapping back returns to this very track, not to whatever a search finds.
                         if (song.isVideo) YtMusicRepository.rememberVideoVersion(other.videoId, song)
                         else YtMusicRepository.rememberAudioVersion(other.videoId, song)
@@ -229,9 +237,9 @@ fun TvNowPlayingScreen(
     }
 
     LaunchedEffect(videoAsked, videoShown, missingVideo, song.videoId) {
-        if (videoShown) videoAsked = false
-        if (videoAsked && missingVideo == song.videoId) {
-            videoAsked = false
+        if (videoShown) videoAsked = null
+        if (videoAsked == song.videoId && missingVideo == song.videoId) {
+            videoAsked = null
             Toast.makeText(context, R.string.no_video_version, Toast.LENGTH_SHORT).show()
         }
     }
@@ -248,7 +256,9 @@ fun TvNowPlayingScreen(
     var choosingOutput by remember { mutableStateOf(false) }
     val outputs by LanConnect.peers.collectAsState()
     val speaker by LanConnect.speakerPeer.collectAsState()
-    val connectOn by LanConnect.enabled.collectAsState()
+    val party = ListenTogether.state.collectAsState()
+    val inParty by remember { derivedStateOf { party.value.inParty } }
+    val autoplayOn by remember { derivedStateOf { autoplayEnabledFor(party.value, autoplay) } }
     var lastInput by remember { mutableLongStateOf(0L) }
     var flash by remember { mutableStateOf<TvFlash?>(null) }
     var flashTick by remember { mutableIntStateOf(0) }
@@ -261,7 +271,8 @@ fun TvNowPlayingScreen(
     val upNextFocus = remember { FocusRequester() }
 
     val togglePlay: () -> Unit = {
-        mediaController?.let { if (it.isPlaying) it.pause() else it.play() }
+        // Also stops a song that is still loading.
+        mediaController?.let(Util::handlePlayPauseButtonAction)
     }
     val showFlash: (TvFlash) -> Unit = {
         flash = it
@@ -362,9 +373,11 @@ fun TvNowPlayingScreen(
         }
     }
 
+    val openedAt = remember { SystemClock.uptimeMillis() }
     Box(
         modifier = modifier
             .fillMaxSize()
+            .tvDropStrayPress { openedAt }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 lastInput = System.nanoTime()
@@ -373,8 +386,8 @@ fun TvNowPlayingScreen(
                 if (event.nativeKeyEvent.repeatCount > 0 && keyCode in PressOnceKeys) return@onPreviewKeyEvent true
                 when (keyCode) {
                     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> {
+                        if (!controlsVisible) showFlash(if (Util.shouldShowPlayButton(mediaController)) TvFlash.Play else TvFlash.Pause)
                         togglePlay()
-                        if (!controlsVisible) showFlash(if (isPlaying) TvFlash.Pause else TvFlash.Play)
                         true
                     }
                     KeyEvent.KEYCODE_MEDIA_PLAY -> { mediaController?.play(); true }
@@ -473,6 +486,7 @@ fun TvNowPlayingScreen(
                 song = song,
                 cover = cover.takeIf { videoShown },
                 isPlaying = isPlaying,
+                pausable = playerState.pausable,
                 isLoading = playerState.isLoading || videoPending,
                 position = position,
                 durationMs = durationMs,
@@ -492,14 +506,18 @@ fun TvNowPlayingScreen(
                 onSelectOnScrubber = {
                     if (scrubTarget != null) commitScrub() else togglePlay()
                 },
-                onOpenUpNext = { upNextOpen = true },
+                onOpenUpNext = {
+                    if (upNextOpen) runCatching { upNextFocus.requestFocus() } else upNextOpen = true
+                },
                 onToggleLike = if (signedIn) ({ viewModel.toggleLike(song.videoId) }) else null,
                 onToggleLyrics = {
                     if (videoShown) TvSettings.setTvVideoLyrics(!videoLyrics) else lyricsHidden = !lyricsHidden
                 },
                 // The player keeps its version while another device has the sound.
                 onToggleVideo = toggleVideo.takeIf { speaker == null && song.localUri == null && isPortable(song.videoId) },
-                onChooseOutput = { choosingOutput = true }.takeIf { connectOn },
+                onChooseOutput = { choosingOutput = true },
+                // A party follows this TV's own player, which is paused while another device has the sound.
+                outputEnabled = !inParty,
                 onToggleUpNext = { upNextOpen = !upNextOpen },
                 onMore = { sheet = PlayerMenu(song) },
                 upNext = {
@@ -508,8 +526,8 @@ fun TvNowPlayingScreen(
                         currentIndex = playerState.queueIndex,
                         shuffle = shuffle,
                         repeatMode = playerState.repeatMode,
-                        autoplay = autoplay,
-                        firstCardFocus = upNextFocus,
+                        autoplay = autoplayOn,
+                        rowFocus = upNextFocus,
                         onJump = { index ->
                             mediaController?.seekToDefaultPosition(index)
                             mediaController?.play()
@@ -557,11 +575,6 @@ fun TvNowPlayingScreen(
                     // The queue can have moved on while the menu was open.
                     mediaController?.takeIf { index < it.mediaItemCount && it.getMediaItemAt(index).mediaId == menu.song.videoId }
                         ?.removeMediaItem(index)
-                    // The focused card has gone with its song.
-                    scope.launch {
-                        delay(100)
-                        runCatching { upNextFocus.requestFocus() }
-                    }
                 }
             },
         )

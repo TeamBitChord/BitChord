@@ -117,23 +117,6 @@ object TvPinThrottle {
         }
     }
 
-    fun resetAll() {
-        memoryAttempts.clear()
-        memoryLockUntil.clear()
-        memoryLockSince.clear()
-        memoryLockDelay.clear()
-        prefs?.let { p ->
-            val editor = p.edit()
-            p.all.keys
-                .filter {
-                    it.startsWith(KEY_ATTEMPTS_PREFIX) || it.startsWith(KEY_LOCK_UNTIL_PREFIX) ||
-                        it.startsWith(KEY_LOCK_SINCE_PREFIX) || it.startsWith(KEY_LOCK_DELAY_PREFIX)
-                }
-                .forEach { editor.remove(it) }
-            editor.apply()
-        }
-    }
-
     private fun getAttempts(key: String): Int {
         val inMemory = memoryAttempts[key]
         if (inMemory != null) return inMemory

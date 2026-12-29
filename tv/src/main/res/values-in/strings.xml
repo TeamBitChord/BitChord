@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">Memudarkan setiap lagu saat lagu berikutnya masuk. Pilih untuk mengubah durasinya.</string>
     <string name="tv_autoplay_blurb">Saat antrean habis, terus memutar musik serupa.</string>
     <string name="tv_equalizer_blurb">Atur suara dengan preset atau tujuh pita Anda sendiri.</string>
-    <string name="tv_usb_dac_blurb">Mengirim audio langsung ke DAC USB yang terhubung tanpa diubah.</string>
+    <string name="tv_usb_dac_blurb">Memutar lewat DAC USB yang terhubung, bukan lewat keluaran TV.</string>
+    <string name="tv_music_only_blurb">Memutar trek audio video musik, bukan videonya.</string>
+    <string name="tv_blur_blurb">Menampilkan lirik tanpa blur atau efek cahaya.</string>
+    <string name="tv_clear_songs_message">Semua lagu dalam cache akan dihapus. Lagu akan di-streaming lagi saat diputar berikutnya.</string>
     <string name="tv_sources_on">%1$d aktif</string>
     <string name="tv_lyrics_sources_blurb">Pilih sumber lirik yang digunakan dan urutannya.</string>
     <string name="tv_theme_blurb">Latar belakang halaman BitChord.</string>

@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">अगला गाना शुरू होते समय मौजूदा गाने को धीमा करता है। अवधि बदलने के लिए चुनें।</string>
     <string name="tv_autoplay_blurb">कतार ख़त्म होने पर मिलता-जुलता संगीत चलाता रहता है।</string>
     <string name="tv_equalizer_blurb">प्रीसेट या अपने सात बैंड से साउंड को आकार दें।</string>
-    <string name="tv_usb_dac_blurb">ऑडियो को बिना बदले सीधे कनेक्ट किए गए USB DAC पर भेजता है।</string>
+    <string name="tv_usb_dac_blurb">टीवी के अपने आउटपुट के बजाय कनेक्ट किए गए USB DAC से चलाता है।</string>
+    <string name="tv_music_only_blurb">म्यूज़िक वीडियो की जगह उसका ऑडियो ट्रैक चलाता है।</string>
+    <string name="tv_blur_blurb">गाने के बोल बिना ब्लर या चमक के दिखाता है।</string>
+    <string name="tv_clear_songs_message">सभी कैश किए गए गाने हटा दिए जाएँगे। अगली बार चलाने पर वे फिर से स्ट्रीम होंगे।</string>
     <string name="tv_sources_on">%1$d चालू</string>
     <string name="tv_lyrics_sources_blurb">चुनें कि लिरिक्स के कौन से स्रोत किस क्रम में इस्तेमाल हों।</string>
     <string name="tv_theme_blurb">BitChord के पेजों के पीछे का बैकग्राउंड।</string>

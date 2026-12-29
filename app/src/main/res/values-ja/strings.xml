@@ -1732,7 +1732,6 @@
     <string name="connect_visible">PCに表示する</string>
     <string name="connect_visible_subtitle">このネットワーク上のPCのBitChordがこのスマートフォンを見つけられるようにします。操作できるのはペア設定したPCだけです。</string>
     <string name="connect_this_phone">名前</string>
-    <string name="connect_your_pcs">登録済みのPC</string>
     <string name="connect_no_pcs">ペア設定したPCはまだありません</string>
     <string name="connect_how_to_pair">PCでBitChordを開き、Devices → Pair a phone を選んでから、ここでコードを承認してください。</string>
     <string name="connect_peer_connected">接続済み</string>

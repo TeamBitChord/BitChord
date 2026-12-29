@@ -2,10 +2,10 @@ package com.music.bitchord.connect
 
 import android.content.ComponentName
 import android.content.Context
-import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
@@ -15,6 +15,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.R
@@ -26,12 +27,17 @@ import com.music.bitchord.data.lyrics.LyricsRepository
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.model.LikeStatus
+import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.playback.ACTION_CLEAR_BOUNDED_CONTEXT
 import com.music.bitchord.playback.PlaybackService
 import com.music.bitchord.playback.QueueShuffle
+import com.music.bitchord.playback.canonicalIndex
 import com.music.bitchord.playback.cast.CastController
-import com.music.bitchord.playback.cast.RemoteSpeaker
+import com.music.bitchord.playback.contextCycleId
 import com.music.bitchord.playback.playSongs
+import com.music.bitchord.playback.queueTier
+import com.music.bitchord.playback.toMediaItem
 import com.music.bitchord.playback.toSong
 import com.music.bitchord.playback.toggleAutoplay
 import com.music.bitchord.playback.toggleShuffle
@@ -97,6 +103,7 @@ object LanConnect {
 
     /** How long after a desktop is found playing before this phone follows it. */
     private const val FOLLOW_DELAY_MS = 400L
+    private const val REFUSED_MS = 3_000L
 
     /** A desktop that is connected right now. */
     data class Peer(
@@ -122,6 +129,9 @@ object LanConnect {
 
     private val _peers = MutableStateFlow<List<Peer>>(emptyList())
     val peers: StateFlow<List<Peer>> = _peers.asStateFlow()
+
+    /** Set by the TV app as it starts: not every TV box says that it is one. */
+    internal var isTv = false
 
     private val question = OwnerQuestion()
     val pairing: StateFlow<PairingRequest?> = question.shown
@@ -212,10 +222,10 @@ object LanConnect {
     // ---- The speaker: this phone driving a desktop ---------------------------------
 
     /** Built by the playback service alongside the Cast and watch speakers. */
-    fun createSpeaker(
+    internal fun createSpeaker(
         localPlayer: () -> ExoPlayer?,
         onChanged: () -> Unit,
-    ): RemoteSpeaker = PcSpeaker(
+    ): PcSpeaker = PcSpeaker(
         localPlayer = localPlayer,
         send = { peer, message -> sessions[peer]?.send(message) != null },
         notPortable = { peer ->
@@ -228,6 +238,7 @@ object LanConnect {
             _speakerVolume.value = active?.let { it.deviceVolume / 100f }
             onChanged()
         },
+        ordersItsQueue = { peer -> _peers.value.any { it.id == peer && it.platform == "android" } },
     ).also { speaker = it }
 
     fun releaseSpeaker() {
@@ -266,7 +277,7 @@ object LanConnect {
 
     private fun followPeer(id: String) {
         // A TV is the speaker of its room: a song picked on it plays on it, until its owner says otherwise.
-        if (isTv()) return
+        if (isTv) return
         val peer = _peers.value.firstOrNull { it.id == id } ?: return
         val state = peer.state?.takeIf { it.active && it.playing } ?: return
         if (speaker?.active == true) return
@@ -375,9 +386,16 @@ object LanConnect {
      */
     fun announceLike(videoId: String, status: LikeStatus) {
         if (!isPortable(videoId)) return
-        val message = Favorite(videoId, status == LikeStatus.LIKE)
+        val message = Favorite(videoId, status == LikeStatus.LIKE, accountMark())
         sessions.values.forEach { it.send(message) }
     }
+
+    /**
+     * Tells accounts apart without naming them: a TV and a phone are often signed in to different ones.
+     * Null when that can't be told, also for the stand-in id an account has until its channels are read.
+     */
+    private fun accountMark(): Int? =
+        AuthStore(app).activeSession?.activeProfileId?.takeUnless { it.startsWith("profile:") }?.hashCode()
 
     fun requestAddons(peerId: String) {
         sessions[peerId]?.send(AddonsRequest)
@@ -483,7 +501,7 @@ object LanConnect {
             setAttribute("v", ConnectProtocol.VERSION.toString())
             setAttribute("platform", "android")
             // What a TV looks for: a phone that can sign it in. See [SignInHandoff].
-            if (!isTv()) setAttribute("signin", "1")
+            if (!isTv) setAttribute("signin", "1")
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) {
@@ -512,8 +530,10 @@ object LanConnect {
 
     private suspend fun handle(ws: DefaultWebSocketServerSession) {
         val s = store ?: return ws.close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "off"))
-        val hello = (ws.incoming.receive() as? Frame.Text)?.let { decode(it.readText()) } as? Hello
+        val said = (ws.incoming.receive() as? Frame.Text)?.let { decode(it.readText()) } as? Hello
             ?: return ws.close(CloseReason(CloseReason.Codes.PROTOCOL_ERROR, "hello"))
+        // Anyone on the network picks this name, and the owner reads it in a question: one short line.
+        val hello = said.copy(name = said.name.replace(Regex("\\s+"), " ").trim().take(60))
         if (hello.v != ConnectProtocol.VERSION) {
             ws.sendText(ConnectError("version", "BitChord ${BuildConfig.VERSION_NAME} speaks Connect v${ConnectProtocol.VERSION}"))
             return ws.close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "version"))
@@ -597,6 +617,7 @@ object LanConnect {
             val transcript = ConnectCrypto.transcript(hello.id, s.deviceId, clientNonce, serverNonce, clientPub, ownPub)
             val accepted = question.ask(
                 PairingRequest(hello.name, hello.platform, hello.form, ConnectCrypto.pairingCode(shared, transcript)),
+                hungUp = ws.closeReason,
             )
             if (!accepted) {
                 ws.sendText(ConnectError("declined"))
@@ -629,21 +650,15 @@ object LanConnect {
         serverNonce: ByteArray,
         request: SignInRequest,
     ) {
-        val session = if (isTv()) null else AuthStore(app).activeSession
+        val session = if (isTv) null else AuthStore(app).activeSession
         if (session == null) return ws.sendText(ConnectError("signed-out"))
         if (!question.take()) return ws.sendText(ConnectError("busy"))
         try {
             SignInHandoff.answer(ws, hello, s.deviceId, serverNonce, request) { code ->
                 val asked = PairingRequest(hello.name, hello.platform, hello.form, code, signIn = true)
-                // The TV gave up: take the question down with it.
-                val hangUp = scope.launch {
-                    ws.closeReason.await()
-                    asked.decline()
-                }
                 val profile = session.profiles.firstOrNull { it.profileId == session.activeProfileId }
                 SignInAccount(session.cookie, profile?.pageId, profile?.dataSyncId, profile?.authUser)
-                    .takeIf { question.ask(asked) }
-                    .also { hangUp.cancel() }
+                    .takeIf { question.ask(asked, hungUp = ws.closeReason) }
             }
         } finally {
             question.release()
@@ -763,7 +778,7 @@ object LanConnect {
     }
 
     private fun dispatch(from: String, message: ConnectMessage) {
-        if (isLettingGo(message, from, speaker?.takeIf { it.active }?.peerId)) return
+        if (isLettingGo(message, from, speaker?.takeIf { it.active }?.peerId) || isLettingGo(message, from, refusedFrom)) return
         when (message) {
             is State -> {
                 val before = _peers.value.firstOrNull { it.id == from }?.state
@@ -778,6 +793,8 @@ object LanConnect {
             is Queue -> {
                 updatePeer(from) { it.copy(queue = message) }
                 speaker?.takeIf { it.peerId == from }?.onQueue(message)
+                    // From a device with nothing playing of its own, it is this one's queue, changed there.
+                    ?: if (_peers.value.any { it.id == from && it.state?.active == false }) receiveQueue(message) else Unit
             }
             is Load -> receiveLoad(from, message)
             is Control -> receiveControl(message)
@@ -794,15 +811,49 @@ object LanConnect {
             is Ping -> sessions[from]?.send(Pong(message.at))
             is LyricsRequest -> scope.launch { answerLyrics(from, message) }
             // The other device already told YouTube; this only repaints.
-            is Favorite -> if (isPortable(message.id)) {
+            is Favorite -> if (isPortable(message.id) && accountMark().let { it == null || message.account == null || it == message.account }) {
                 LikeState.set(message.id, if (message.liked) LikeStatus.LIKE else LikeStatus.INDIFFERENT)
             }
             else -> Unit
         }
     }
 
+    /** Whose music was refused a moment ago. A phone lets go of it next, and that must not pause what plays here. */
+    @Volatile private var refusedFrom: String? = null
+
+    /** Music being handed to this device, still being set up: what is asked of it meanwhile waits, or it would be undone. */
+    private var arriving: Job? = null
+
+    /** A device acting as this one's remote changed what comes next. */
+    private fun receiveQueue(queue: Queue) {
+        if (com.music.bitchord.data.listentogether.ListenTogether.state.value.controlsLocked) return
+        val playing = queue.tracks.getOrNull(queue.index)?.id ?: return
+        withController { c ->
+            scope.launch(Dispatchers.Main) {
+                arriving?.join()
+                if (c.currentMediaItem?.mediaId != playing) return@launch
+                // That device's own music, in its order: the "shuffle" that comes with it finds nothing left
+                // to do, and it sends what follows too, not the list this device was given at first.
+                queue.shuffle?.let {
+                    QueueShuffle.setEnabled(it)
+                    c.sendCustomCommand(SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY), Bundle.EMPTY)
+                }
+                c.takeUpcoming(queue)
+                // That device waits to hear its order was taken, also when it is the one here already.
+                publishSoon()
+            }
+        }
+    }
+
     /** A desktop handing its music to this phone. */
     private fun receiveLoad(from: String, load: Load) {
+        // Refused aloud: the sender has gone quiet, and takes its music back on this answer.
+        if (com.music.bitchord.data.listentogether.ListenTogether.state.value.controlsLocked) {
+            refusedFrom = from
+            main.postDelayed({ refusedFrom = null }, REFUSED_MS)
+            sessions[from]?.send(ConnectError("unplayable"))
+            return
+        }
         if (speaker?.active == true) speaker?.stop(resumeHere = false)
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
         if (WearBridge.watchOutput.value.active) WearBridge.leaveWatchOutput()
@@ -810,9 +861,13 @@ object LanConnect {
         if (songs.isEmpty()) return
         val name = _peers.value.firstOrNull { it.id == from }?.name
         withController { c ->
-            scope.launch(Dispatchers.Main) {
+            arriving?.cancel()
+            arriving = scope.launch(Dispatchers.Main) {
                 c.repeatMode = Repeat.toPlayer(load.repeat)
+                // In the order it came: shuffle left on here is not to shuffle it again.
+                if (load.shuffle != null) QueueShuffle.setEnabled(false)
                 c.playSongs(songs, load.index.coerceIn(songs.indices))
+                load.shuffle?.let(QueueShuffle::setEnabled)
                 c.seekTo(c.currentMediaItemIndex, load.positionMs.coerceAtLeast(0L))
                 if (!load.playing) c.pause()
                 _arrivals.tryEmit(Unit)
@@ -836,7 +891,8 @@ object LanConnect {
             if (AppSettings.autoplay.value != on) withController { it.toggleAutoplay() }
             return
         }
-        withController { c ->
+        withController { c -> scope.launch(Dispatchers.Main) {
+            arriving?.join()
             when (control.action) {
                 "play" -> {
                     if (c.playbackState == Player.STATE_IDLE) c.prepare()
@@ -857,7 +913,7 @@ object LanConnect {
                     val at = when {
                         wanted != null && wanted in 0 until c.mediaItemCount &&
                             c.getMediaItemAt(wanted).mediaId == control.id -> wanted
-                        else -> (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it).mediaId == control.id }
+                        else -> control.id?.let(c::indexOf)
                     }
                     if (at != null) {
                         c.seekTo(at, 0L)
@@ -866,7 +922,7 @@ object LanConnect {
                 }
             }
             main.postDelayed(::publishNow, 150)
-        }
+        } }
     }
 
     // ---- Publishing this phone's playback -------------------------------------------------
@@ -917,6 +973,9 @@ object LanConnect {
         ) = publishSoon()
 
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) = publishSoon()
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) publishSoon()
+        }
         override fun onIsPlayingChanged(isPlaying: Boolean) = publishSoon()
         override fun onPlaybackStateChanged(playbackState: Int) = publishSoon()
     }
@@ -1049,10 +1108,8 @@ object LanConnect {
 
     // ---- Helpers -------------------------------------------------------------------------
 
-    private fun isTv(): Boolean = app.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-
     private fun form(): String = when {
-        isTv() -> "tv"
+        isTv -> "tv"
         app.resources.configuration.smallestScreenWidthDp >= 600 -> "tablet"
         else -> "phone"
     }
@@ -1095,6 +1152,7 @@ internal fun Song.toConnect() = ConnectTrack(
     thumbnail = thumbnailUrl,
     explicit = isExplicit == true,
     video = isVideo,
+    tier = queueTier,
 )
 
 internal fun ConnectTrack.toSong() = Song(
@@ -1108,7 +1166,42 @@ internal fun ConnectTrack.toSong() = Song(
     albumName = album,
     isVideo = video,
     isExplicit = explicit,
+    queueTier = tier ?: QueueTier.CONTEXT,
 )
+
+/**
+ * What comes next becomes [queue]'s. A song already waiting here keeps its own entry,
+ * and with it its place in its album, which a long list needs to go on from there.
+ * One that stands in for it takes that place: its audio version, where videos are replaced.
+ */
+internal fun Player.takeUpcoming(queue: Queue) {
+    val next = currentMediaItemIndex + 1
+    val waiting = (next until mediaItemCount).map(::getMediaItemAt).toMutableList()
+    val here = waiting.toList()
+    val coming = queue.tracks.drop(queue.index + 1)
+    val another = startedThere(coming.map { it.id }, here.map { it.mediaId }, emptyList())
+    val items = coming.mapIndexed { i, track ->
+        val at = waiting.indexOfFirst { it.mediaId == track.id }
+        if (at < 0) {
+            val item = track.toSong().toMediaItem()
+            val before = here.getOrNull(i)?.takeIf { old -> !another && coming.none { it.id == old.mediaId } } ?: return@mapIndexed item
+            return@mapIndexed QueueShuffle.withQueueMetadata(
+                item, newCanonicalIndex = before.canonicalIndex, newContextCycleId = before.contextCycleId,
+            )
+        }
+        val kept = waiting.removeAt(at)
+        // Choosing one of AutoPlay's songs makes it a chosen one.
+        if (track.tier == null || track.tier == kept.queueTier) kept else QueueShuffle.withQueueMetadata(kept, newTier = track.tier)
+    }
+    QueueShuffle.replaceChanged(this, next, mediaItemCount, items)
+}
+
+/** Where [mediaId] is in the queue: its next turn, or else one that has been. */
+internal fun Player.indexOf(mediaId: String): Int? {
+    val from = currentMediaItemIndex.coerceAtLeast(0)
+    return (from until mediaItemCount).firstOrNull { getMediaItemAt(it).mediaId == mediaId }
+        ?: (0 until from).firstOrNull { getMediaItemAt(it).mediaId == mediaId }
+}
 
 /** "3:45" or "1:02:03" to milliseconds. */
 internal fun parseDurationMs(text: String): Long? {

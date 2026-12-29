@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">Tonar ut varje låt medan nästa tonas in. Välj för att ändra längden.</string>
     <string name="tv_autoplay_blurb">När kön tar slut fortsätter liknande musik att spelas.</string>
     <string name="tv_equalizer_blurb">Forma ljudet med förval eller sju egna band.</string>
-    <string name="tv_usb_dac_blurb">Skickar ljudet oförändrat direkt till en ansluten USB-DAC.</string>
+    <string name="tv_usb_dac_blurb">Spelar via en ansluten USB-DAC i stället för TV:ns egen utgång.</string>
+    <string name="tv_music_only_blurb">Spelar ljudspåret i stället för musikvideon.</string>
+    <string name="tv_blur_blurb">Visar låttexter utan oskärpa eller sken.</string>
+    <string name="tv_clear_songs_message">Alla cachade låtar raderas. De streamas igen nästa gång du spelar dem.</string>
     <string name="tv_sources_on">%1$d på</string>
     <string name="tv_lyrics_sources_blurb">Välj vilka textkällor som ska användas och i vilken ordning.</string>
     <string name="tv_theme_blurb">Bakgrunden bakom sidorna i BitChord.</string>

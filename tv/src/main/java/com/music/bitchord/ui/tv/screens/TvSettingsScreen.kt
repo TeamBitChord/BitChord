@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.tv.screens
 
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -23,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +44,7 @@ import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.playback.autoplayEnabledFor
 import com.music.bitchord.playback.toggleAutoplay
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.autoplay
@@ -50,6 +55,7 @@ import com.music.bitchord.ui.tv.components.TvDialog
 import com.music.bitchord.ui.tv.components.TvDialogButton
 import com.music.bitchord.ui.tv.components.TvListHeader
 import com.music.bitchord.ui.tv.components.TvListRow
+import com.music.bitchord.ui.tv.components.tvInitialFocus
 import com.music.bitchord.ui.tv.components.tvOnOff
 import com.music.bitchord.ui.tv.dialogs.TvAboutDialog
 import com.music.bitchord.ui.tv.dialogs.TvConnectDialog
@@ -68,9 +74,12 @@ import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource as sharedString
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // Discord Rich Presence is hidden on TV for now; TvDiscordDialog is kept for when it returns.
-private enum class SettingsSheet { Theme, RefreshRate, Equalizer, ClearSongs, Party, Connect, Scrobbling, LyricsSources, Update, About }
+private enum class SettingsSheet { Theme, RefreshRate, Equalizer, CacheLimit, ClearSongs, Party, Connect, Scrobbling, LyricsSources, Update, About }
 
 private val DefaultBlurb = R.string.tv_settings_blurb
 
@@ -109,6 +118,7 @@ fun TvSettingsScreen(
     val connectEnabled by LanConnect.enabled.collectAsState()
     val party by ListenTogether.state.collectAsState()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val nerdStats by AppSettings.showNerdStats.collectAsState()
     val themeId by TvSettings.tvTheme.collectAsState()
     val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
@@ -185,7 +195,8 @@ fun TvSettingsScreen(
                     onClick = { AppSettings.setSmartFadeEnabled(!automix) },
                 )
             }
-            item {
+            // Automix picks the length of each transition itself.
+            if (!automix) item {
                 TvListRow(
                     title = stringResource(R.string.crossfade),
                     value = if (crossfade > 0) stringResource(R.string.seconds_short, crossfade) else stringResource(R.string.off),
@@ -205,7 +216,7 @@ fun TvSettingsScreen(
             item {
                 TvListRow(
                     title = sharedString(Res.string.autoplay),
-                    value = tvOnOff(autoplay),
+                    value = tvOnOff(autoplayEnabledFor(party, autoplay)),
                     onFocused = { blurb = R.string.tv_autoplay_blurb },
                     // The player's own switch, which also adds or drops the suggested songs.
                     onClick = { mediaController?.toggleAutoplay() ?: AppSettings.setAutoplay(!autoplay) },
@@ -215,7 +226,7 @@ fun TvSettingsScreen(
                 TvListRow(
                     title = stringResource(R.string.prefer_music_only),
                     value = tvOnOff(musicOnly),
-                    onFocused = { blurb = R.string.prefer_music_only_subtitle },
+                    onFocused = { blurb = R.string.tv_music_only_blurb },
                     onClick = { AppSettings.setPreferMusicOnly(!musicOnly) },
                 )
             }
@@ -360,11 +371,12 @@ fun TvSettingsScreen(
                     onClick = { AppSettings.setReduceAnimation(!reduceMotion) },
                 )
             }
-            item {
+            // The TV blurs only its lyrics, which older versions of Android can't.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) item {
                 TvListRow(
                     title = stringResource(R.string.reduce_dynamic_blur),
                     value = tvOnOff(reduceTransparency),
-                    onFocused = { blurb = R.string.reduce_dynamic_blur_subtitle },
+                    onFocused = { blurb = R.string.tv_blur_blurb },
                     onClick = { AppSettings.setReduceDynamicBlur(!reduceTransparency) },
                 )
             }
@@ -373,10 +385,9 @@ fun TvSettingsScreen(
             item {
                 TvListRow(
                     title = stringResource(R.string.song_cache_limit),
-                    value = if (cacheLimit == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES) stringResource(R.string.song_cache_unlimited)
-                    else cacheLabel(cacheLimit),
+                    value = cacheLabel(cacheLimit),
                     onFocused = { blurb = R.string.song_cache_limit_subtitle },
-                    onClick = { AppSettings.setAudioCacheLimitBytes(nextCacheLimit(cacheLimit)) },
+                    onClick = { sheet = SettingsSheet.CacheLimit },
                 )
             }
             item {
@@ -393,8 +404,10 @@ fun TvSettingsScreen(
                     onClick = {
                         val loader = SingletonImageLoader.get(context)
                         loader.memoryCache?.clear()
-                        loader.diskCache?.clear()
-                        Toast.makeText(context, R.string.image_cache_cleared, Toast.LENGTH_SHORT).show()
+                        scope.launch {
+                            withContext(Dispatchers.IO) { loader.diskCache?.clear() }
+                            Toast.makeText(context, R.string.image_cache_cleared, Toast.LENGTH_SHORT).show()
+                        }
                     },
                 )
             }
@@ -457,9 +470,30 @@ fun TvSettingsScreen(
         SettingsSheet.Theme -> TvThemeDialog(onDismiss = { sheet = null })
         SettingsSheet.RefreshRate -> TvRefreshRateDialog(onDismiss = { sheet = null })
         SettingsSheet.Equalizer -> TvEqualizerDialog(onDismiss = { sheet = null })
+        // A list, not a step per press: a smaller limit deletes songs at once.
+        SettingsSheet.CacheLimit -> TvDialog(
+            title = stringResource(R.string.song_cache_limit),
+            message = stringResource(R.string.song_cache_limit_subtitle),
+            onDismissRequest = { sheet = null },
+        ) {
+            val current = CacheLimits.last { it <= cacheLimit }
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                CacheLimits.forEach { limit ->
+                    TvListRow(
+                        title = cacheLabel(limit),
+                        trailingIcon = if (limit == current) Icons.Rounded.Check else null,
+                        modifier = Modifier.tvInitialFocus(limit == current),
+                        onClick = {
+                            sheet = null
+                            if (limit != current) AppSettings.setAudioCacheLimitBytes(limit)
+                        },
+                    )
+                }
+            }
+        }
         SettingsSheet.ClearSongs -> TvDialog(
             title = stringResource(R.string.clear_song_cache_title),
-            message = stringResource(R.string.clear_song_cache_warning),
+            message = stringResource(R.string.tv_clear_songs_message),
             onDismissRequest = { sheet = null },
         ) {
             TvDialogButton(
@@ -492,11 +526,18 @@ fun TvSettingsScreen(
 
 private const val Gigabyte = 1024L * 1024 * 1024
 
-private fun cacheLabel(bytes: Long) = if (bytes < Gigabyte) "${bytes / (1024 * 1024)} MB" else "${bytes / Gigabyte} GB"
+private val CacheLimits = listOf(
+    AppSettings.DEFAULT_CACHE_LIMIT_BYTES,
+    Gigabyte,
+    2 * Gigabyte,
+    5 * Gigabyte,
+    10 * Gigabyte,
+    AppSettings.UNLIMITED_CACHE_LIMIT_BYTES,
+)
 
-/** 512 MB, 1, 2, 5 and 10 GB, unlimited, then round again. */
-internal fun nextCacheLimit(current: Long): Long {
-    if (current == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES) return AppSettings.DEFAULT_CACHE_LIMIT_BYTES
-    return listOf(1L, 2L, 5L, 10L).map { it * Gigabyte }.firstOrNull { it > current }
-        ?: AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
+@Composable
+private fun cacheLabel(bytes: Long) = when {
+    bytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES -> stringResource(R.string.song_cache_unlimited)
+    bytes < Gigabyte -> "${bytes / (1024 * 1024)} MB"
+    else -> "${bytes / Gigabyte} GB"
 }

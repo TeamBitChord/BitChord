@@ -1641,7 +1641,6 @@
     <string name="connect_visible">Visible to your PC</string>
     <string name="connect_visible_subtitle">Lets BitChord on a PC on this network find this phone. Only PCs you pair can control it.</string>
     <string name="connect_this_phone">Name</string>
-    <string name="connect_your_pcs">Your PCs</string>
     <string name="connect_no_pcs">No PCs paired yet</string>
     <string name="connect_how_to_pair">On your PC, open BitChord → Devices → Pair a phone, then accept the code here.</string>
     <string name="connect_peer_connected">Connected</string>

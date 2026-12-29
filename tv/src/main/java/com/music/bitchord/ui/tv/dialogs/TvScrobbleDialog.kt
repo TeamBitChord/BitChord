@@ -112,7 +112,8 @@ private fun TvLastFmSignIn(onDone: () -> Unit) {
                 AppSettings.setLastfmEnabled(true)
                 onDone()
             }
-            .onFailure { failure = it.message.orEmpty() }
+            // Its own words for running out of time are in English only.
+            .onFailure { failure = if ((it as? LastFM.LastFmException)?.code == LastFM.ERROR_TOKEN_EXPIRED) "" else it.message.orEmpty() }
     }
 
     TvDialog(

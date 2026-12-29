@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">Giảm dần bài hiện tại khi bài tiếp theo vào. Chọn để đổi thời lượng.</string>
     <string name="tv_autoplay_blurb">Khi hết hàng đợi, tiếp tục phát nhạc tương tự.</string>
     <string name="tv_equalizer_blurb">Tinh chỉnh âm thanh bằng cài đặt sẵn hoặc bảy dải tần của riêng bạn.</string>
-    <string name="tv_usb_dac_blurb">Gửi thẳng âm thanh nguyên bản đến USB DAC đang kết nối.</string>
+    <string name="tv_usb_dac_blurb">Phát qua USB DAC đang kết nối thay vì đầu ra của TV.</string>
+    <string name="tv_music_only_blurb">Phát bản âm thanh của video âm nhạc thay cho video.</string>
+    <string name="tv_blur_blurb">Hiển thị lời bài hát không có hiệu ứng mờ hay phát sáng.</string>
+    <string name="tv_clear_songs_message">Tất cả bài hát trong bộ nhớ đệm sẽ bị xóa. Chúng sẽ được phát trực tuyến lại vào lần phát tiếp theo.</string>
     <string name="tv_sources_on">%1$d đang bật</string>
     <string name="tv_lyrics_sources_blurb">Chọn nguồn lời bài hát cần dùng và thứ tự của chúng.</string>
     <string name="tv_theme_blurb">Nền phía sau các trang của BitChord.</string>

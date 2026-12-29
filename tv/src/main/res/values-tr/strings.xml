@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">Sonraki şarkı girerken çalan şarkıyı yavaşça kısar. Süreyi değiştirmek için seçin.</string>
     <string name="tv_autoplay_blurb">Sıra bittiğinde benzer müzikler çalmaya devam eder.</string>
     <string name="tv_equalizer_blurb">Sesi ön ayarlarla veya kendi yedi bandınızla şekillendirin.</string>
-    <string name="tv_usb_dac_blurb">Sesi bağlı bir USB DAC\'a değiştirmeden doğrudan gönderir.</string>
+    <string name="tv_usb_dac_blurb">TV\'nin kendi çıkışı yerine bağlı bir USB DAC üzerinden çalar.</string>
+    <string name="tv_music_only_blurb">Müzik videosu yerine ses parçasını çalar.</string>
+    <string name="tv_blur_blurb">Şarkı sözlerini bulanıklık ve parlama olmadan gösterir.</string>
+    <string name="tv_clear_songs_message">Önbellekteki tüm şarkılar silinecek. Bir sonraki çalışta yeniden akışla oynatılacaklar.</string>
     <string name="tv_sources_on">%1$d açık</string>
     <string name="tv_lyrics_sources_blurb">Hangi söz kaynaklarının hangi sırayla kullanılacağını seçin.</string>
     <string name="tv_theme_blurb">BitChord sayfalarının arka planı.</string>

@@ -2,16 +2,10 @@ package com.music.bitchord.ui.tv.dialogs
 
 import android.view.KeyEvent
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -29,19 +23,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -75,10 +66,7 @@ import com.music.bitchord.ui.tv.components.tvOnOff
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
 import androidx.compose.foundation.layout.heightIn
-import com.music.bitchord.ui.tv.theme.AppleSpringPreset
 import com.music.bitchord.ui.tv.theme.TvSFProDisplay
-import com.music.bitchord.ui.tv.theme.TvThemeColors
-import com.music.bitchord.ui.tv.theme.appleSpring
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -123,6 +111,10 @@ fun TvEqualizerDialog(
         )
     }
 
+    // Up and Down set a fader, so the way off them is past either end of the row.
+    val tabs = remember { FocusRequester() }
+    val reset = remember { FocusRequester() }
+
     TvDialog(title = stringResource(R.string.equalizer), width = 512.dp, onDismissRequest = onDismiss) {
         TvListRow(
             title = stringResource(R.string.equalizer),
@@ -135,6 +127,7 @@ fun TvEqualizerDialog(
             options = EqTab.entries.map { stringResource(it.label) },
             selectedIndex = tab.ordinal,
             onSelect = { tab = EqTab.entries[it] },
+            modifier = Modifier.focusRequester(tabs),
         )
         Spacer(modifier = Modifier.height(14.dp))
         when (tab) {
@@ -148,7 +141,6 @@ fun TvEqualizerDialog(
                         TvBandFader(
                             hz = hz,
                             gainDb = bands.getOrElse(index) { 0f },
-                            enabled = enabled,
                             onGainChange = { newDb ->
                                 val updated = bands.toMutableList().also {
                                     while (it.size <= index) it.add(0f)
@@ -163,6 +155,10 @@ fun TvEqualizerDialog(
                                 }
                                 AppSettings.setEqualizerBands(updated)
                             },
+                            modifier = Modifier.focusProperties {
+                                if (index == 0) start = tabs
+                                if (index == EqLayout.MANUAL_BANDS_HZ.lastIndex) end = reset
+                            },
                         )
                     }
                 }
@@ -175,6 +171,7 @@ fun TvEqualizerDialog(
                 Spacer(modifier = Modifier.height(14.dp))
                 TvButton(
                     text = stringResource(R.string.equalizer_reset),
+                    modifier = Modifier.focusRequester(reset),
                     onClick = {
                         AppSettings.setEqualizerBands(List(EqLayout.MANUAL_COUNT) { 0f })
                         AppSettings.setEqualizerPreset(EqualizerPreset.FLAT)
@@ -215,9 +212,9 @@ fun TvEqualizerDialog(
 private fun TvBandFader(
     hz: Float,
     gainDb: Float,
-    enabled: Boolean,
     onGainChange: (Float) -> Unit,
     onReset: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -230,7 +227,7 @@ private fun TvBandFader(
     }
     val faderScale by animateFloatAsState(
         targetValue = targetScale,
-        animationSpec = appleSpring(AppleSpringPreset.Snappy),
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 400f),
         label = "bandFaderScale",
     )
 
@@ -239,7 +236,7 @@ private fun TvBandFader(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier
+        modifier = modifier
             .graphicsLayer {
                 scaleX = faderScale
                 scaleY = faderScale

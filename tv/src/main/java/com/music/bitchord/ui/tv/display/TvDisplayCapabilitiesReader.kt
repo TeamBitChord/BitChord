@@ -61,31 +61,13 @@ object TvDisplayCapabilitiesReader {
                 mode.alternativeRefreshRates.any { it >= 119.0f }
             }
 
-        val canSwitchSeamlessly = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            currentMode.alternativeRefreshRates.any { it >= 119.0f } ||
-                (mode120 != null && currentMode.physicalWidth == mode120.physicalWidth && currentMode.physicalHeight == mode120.physicalHeight)
-        } else {
-            false
-        }
-
-        val hasAdaptiveSupport = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            // Android 14+ supports adaptive refresh rate queries
-            true
-        } else {
-            null
-        }
-
         return TvDisplayCapabilities(
-            displayId = display.displayId,
-            currentModeId = currentMode.modeId,
             currentPhysicalWidth = currentWidth,
             currentPhysicalHeight = currentHeight,
             actualRefreshRateHz = currentRefreshRate,
             supportedModes = supportedModes,
             compatible60ModeId = mode60?.id,
             compatible120ModeId = mode120?.id,
-            canSwitchTo120Seamlessly = canSwitchSeamlessly,
-            hasAdaptiveRefreshRateSupport = hasAdaptiveSupport,
         )
     }
 }

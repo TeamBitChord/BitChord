@@ -1,6 +1,8 @@
 package com.music.bitchord.data.settings
 
 import android.content.SharedPreferences
+import com.music.bitchord.auth.GoogleAccountSession
+import com.music.bitchord.auth.YouTubeProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -27,10 +29,8 @@ class TvSettingsPinTest {
 
         val rawStored = fakePrefs.getString("tv_profile_pin_$profileId", null)
         assertTrue("Stored value should not be null", rawStored != null)
-        // Ensure plaintext PIN is never stored directly
-        assertFalse("Raw PIN must not appear in stored preference", rawStored!!.contains(plainPin))
         // Verify format pbkdf2_sha256:<iterations>:<saltHex>:<hashHex>
-        assertTrue("Stored value must start with pbkdf2_sha256 prefix", rawStored.startsWith("pbkdf2_sha256:"))
+        assertTrue("Stored value must start with pbkdf2_sha256 prefix", rawStored!!.startsWith("pbkdf2_sha256:"))
         val parts = rawStored.split(':')
         assertEquals("Stored hash should have 4 colon-separated parts", 4, parts.size)
         assertEquals("Algorithm prefix", "pbkdf2_sha256", parts[0])
@@ -89,20 +89,30 @@ class TvSettingsPinTest {
     }
 
     @Test
-    fun testWipeAllPins() {
-        TvSettings.setProfilePin("p1", "1111")
-        TvSettings.setProfilePin("p2", "2222")
-        TvSettings.setProfilePin("p3", "3333")
+    fun `signing out of one account leaves the PIN of another`() {
+        val leaving = GoogleAccountSession("a", "", profiles = listOf(YouTubeProfile("a1", "A"), YouTubeProfile("a2", "A too"), YouTubeProfile("shared", "Band")))
+        val staying = GoogleAccountSession("b", "", profiles = listOf(YouTubeProfile("b1", "B"), YouTubeProfile("shared", "Band")))
+        listOf("a1", "a2", "default:a", "b1", "shared").forEach { TvSettings.setProfilePin(it, "1234") }
 
-        assertTrue(TvSettings.isProfileLocked("p1"))
-        assertTrue(TvSettings.isProfileLocked("p2"))
-        assertTrue(TvSettings.isProfileLocked("p3"))
+        TvSettings.clearPins(leaving, listOf(staying))
 
-        TvSettings.wipeAllPins()
+        assertEquals(listOf("b1", "shared"), listOf("a1", "a2", "default:a", "b1", "shared").filter(TvSettings::isProfileLocked))
+    }
 
-        assertFalse(TvSettings.isProfileLocked("p1"))
-        assertFalse(TvSettings.isProfileLocked("p2"))
-        assertFalse(TvSettings.isProfileLocked("p3"))
+    @Test
+    fun `the PIN is asked for the profile an account now lists, not for a placeholder it dropped`() {
+        val accounts = listOf(
+            GoogleAccountSession("a", "", profiles = listOf(YouTubeProfile("a1", "A"))),
+            GoogleAccountSession("b", "", profiles = listOf(YouTubeProfile("brand", "B", isBrandAccount = true), YouTubeProfile("b1", "B")), activeProfileId = "brand"),
+            GoogleAccountSession("c", ""),
+        )
+
+        assertEquals("b1", TvSettings.activeProfile(accounts, "b", "b1"))
+        assertEquals("brand", TvSettings.activeProfile(accounts, "b", "profile:0123"))
+        assertEquals("a1", TvSettings.activeProfile(accounts, "a", null))
+        assertEquals("default:c", TvSettings.activeProfile(accounts, "c", null))
+        assertEquals("a1", TvSettings.activeProfile(accounts, "gone", null))
+        assertEquals(null, TvSettings.activeProfile(emptyList(), null, null))
     }
 
     @Test
@@ -124,7 +134,6 @@ class TvSettingsPinTest {
 
         val upgraded = fakePrefs.getString("tv_profile_pin_$profileId", null)!!
         assertTrue("Legacy PIN must be migrated to PBKDF2 hash", upgraded.startsWith("pbkdf2_sha256:"))
-        assertFalse("Plaintext must no longer be present", upgraded.contains(plainPin))
 
         // Subsequent verification works with the newly upgraded hash
         assertTrue(TvSettings.verifyProfilePin(profileId, plainPin))

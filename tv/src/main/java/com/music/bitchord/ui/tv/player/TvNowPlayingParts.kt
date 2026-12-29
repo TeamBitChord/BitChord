@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.tv.player
 
+import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -11,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -18,7 +20,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,12 +27,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -49,7 +49,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -99,6 +101,7 @@ import com.music.bitchord.data.canvas.CanvasSource
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.usesDeviceLikes
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.PlaybackPosition
@@ -132,6 +135,7 @@ import com.music.bitchord.ui.tv.components.TvButton
 import com.music.bitchord.ui.tv.components.TvRow
 import com.music.bitchord.ui.tv.components.TvLockup
 import com.music.bitchord.ui.tv.components.tvClick
+import com.music.bitchord.ui.tv.components.tvDropStrayPress
 import com.music.bitchord.ui.tv.components.tvInitialFocus
 import com.music.bitchord.ui.tv.components.tvLift
 import com.music.bitchord.ui.tv.components.tvPlatter
@@ -249,7 +253,8 @@ private fun TvLyrics(
             isPlaying = isPlaying,
             onSeekToLine = onSeek,
             centerFocus = true,
-            modifier = modifier,
+            // Its lines can be tapped, so Up from the buttons went in among them and Down never came back out.
+            modifier = modifier.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup(),
         )
     }
 }
@@ -360,7 +365,8 @@ internal fun TvNowPlayingStage(
         if (showLyrics || side > 0f) {
             Box(
                 modifier = Modifier
-                    .padding(start = sideStart + sideSize + 51.dp, end = 38.dp)
+                    // The cover glides to the left in every language.
+                    .absolutePadding(left = sideStart + sideSize + 51.dp, right = 38.dp)
                     .fillMaxHeight()
                     .graphicsLayer {
                         alpha = side
@@ -427,6 +433,7 @@ internal fun TvTransport(
     /** Shown beside the title while a video has the screen; null while the stage shows it. */
     cover: String?,
     isPlaying: Boolean,
+    pausable: Boolean,
     isLoading: Boolean,
     position: PlaybackPosition,
     durationMs: Long,
@@ -451,8 +458,9 @@ internal fun TvTransport(
     onToggleLyrics: () -> Unit,
     /** Null for what can have no music video. */
     onToggleVideo: (() -> Unit)?,
-    /** Null while this TV keeps itself to itself. */
-    onChooseOutput: (() -> Unit)?,
+    onChooseOutput: () -> Unit,
+    /** Dimmed rather than gone: a button that goes away with the focus leaves the remote with nothing. */
+    outputEnabled: Boolean,
     onToggleUpNext: () -> Unit,
     onMore: () -> Unit,
     upNext: @Composable () -> Unit,
@@ -512,7 +520,8 @@ internal fun TvTransport(
             }
             Row(
                 modifier = Modifier.padding(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(11.dp),
+                // Never mirrored: the remote's Left is always the song before.
+                horizontalArrangement = Arrangement.Absolute.spacedBy(11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TvTransportButton(
@@ -521,8 +530,8 @@ internal fun TvTransport(
                     onClick = onPrevious,
                 )
                 TvTransportButton(
-                    painter = painterResource(if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play),
-                    contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                    painter = painterResource(if (pausable) Res.drawable.ic_player_pause else Res.drawable.ic_player_play),
+                    contentDescription = stringResource(if (pausable) R.string.pause else R.string.play),
                     size = 48.dp,
                     modifier = Modifier.focusRequester(playFocus),
                     onClick = onTogglePlay,
@@ -530,10 +539,7 @@ internal fun TvTransport(
                 TvTransportButton(
                     painter = painterResource(Res.drawable.ic_player_next),
                     contentDescription = stringResource(R.string.widget_next),
-                    // Dimmed on the last song but still focusable: disabling it would drop the focus it holds.
-                    modifier = Modifier
-                        .graphicsLayer { alpha = if (hasNext) 1f else 0.4f }
-                        .semantics { if (!hasNext) disabled() },
+                    enabled = hasNext,
                     onClick = onNext,
                 )
             }
@@ -547,15 +553,18 @@ internal fun TvTransport(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // First, so it is two presses from play. Shows what it turns this into.
-                if (onToggleVideo != null) TvTransportButton(
+                TvTransportButton(
                     icon = if (videoOn) SfIcons.MusicNote else SfIcons.Video,
                     contentDescription = stringResource(if (videoOn) R.string.convert_to_audio else R.string.convert_to_video),
+                    enabled = onToggleVideo != null,
                     size = buttonSize,
-                    onClick = onToggleVideo,
+                    onClick = onToggleVideo ?: {},
                 )
                 if (onToggleLike != null) TvTransportButton(
                     icon = if (isLiked) BitChordIcons.StarFilled else BitChordIcons.Star,
                     contentDescription = if (isLiked) stringResource(R.string.remove_from_liked) else stringResource(R.string.like),
+                    // The account can't rate a file that is only on this TV.
+                    enabled = !song.usesDeviceLikes(),
                     size = buttonSize,
                     onClick = onToggleLike,
                 )
@@ -567,10 +576,11 @@ internal fun TvTransport(
                     size = buttonSize,
                     onClick = onToggleLyrics,
                 )
-                if (onChooseOutput != null) TvTransportButton(
+                TvTransportButton(
                     icon = if (playingOn != null) connectIcon(playingOn.form) else BitChordIcons.AirPlay,
                     contentDescription = sharedString(Res.string.audio_output),
                     active = playingOn != null,
+                    enabled = outputEnabled,
                     size = buttonSize,
                     onClick = onChooseOutput,
                 )
@@ -618,7 +628,10 @@ internal fun TvTransport(
     }
 }
 
-/** A round glyph button on the transport; [active] keeps it lit while focus is elsewhere. */
+/**
+ * A round glyph button on the transport; [active] keeps it lit while focus is elsewhere.
+ * Off ([enabled]), it is dimmed but keeps the focus: a song change that took it away would leave the remote with nothing.
+ */
 @Composable
 private fun TvTransportButton(
     contentDescription: String,
@@ -639,7 +652,8 @@ private fun TvTransportButton(
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .tvLift(interaction, CircleShape, focusedScale = 1.1f, elevation = 10.dp)
             .tvPlatter(interaction, resting = if (active) TvGlass.FillSelected else TvGlass.Fill)
-            .tvClick(interaction, enabled = enabled, onClick = onClick),
+            .semantics { if (!enabled) disabled() }
+            .tvClick(interaction, onClick = { if (enabled) onClick() }),
         contentAlignment = Alignment.Center,
     ) {
         if (painter != null) {
@@ -715,7 +729,9 @@ private fun TvScrubber(
                 .focusable(interactionSource = interaction)
                 .semantics {
                     contentDescription = positionLabel
-                    if (durationMs > 0) stateDescription = context.getString(R.string.tv_position_of, formatClock(position.positionMs), formatClock(durationMs))
+                    // Read once: following the clock, TalkBack would say the time every second.
+                    val at = scrubTarget ?: Snapshot.withoutReadObservation { position.positionMs }
+                    if (durationMs > 0) stateDescription = context.getString(R.string.tv_position_of, formatClock(at), formatClock(durationMs))
                 }
                 .drawBehind {
                     val now = frame.longValue
@@ -773,16 +789,17 @@ private fun TvScrubTimes(
             text = formatClock(shownMs),
             style = TvType.Caption,
             color = if (scrubTarget != null) TvGlass.TextPrimary else TvGlass.TextSecondary,
-            modifier = Modifier.align(Alignment.CenterStart),
+            modifier = Modifier.align(AbsoluteAlignment.CenterLeft),
         )
         if (isLoading) {
             TvActivityIndicator(size = 13.dp, modifier = Modifier.align(Alignment.Center))
         }
         Text(
-            text = if (durationMs > 0) "-" + formatClock((durationMs - shownMs).coerceAtLeast(0L)) else "",
+            // The left-to-right mark keeps the minus in front in Hebrew and Persian.
+            text = if (durationMs > 0) "\u200E-" + formatClock((durationMs - shownMs).coerceAtLeast(0L)) else "",
             style = TvType.Caption,
             color = TvGlass.TextSecondary,
-            modifier = Modifier.align(Alignment.CenterEnd),
+            modifier = Modifier.align(AbsoluteAlignment.CenterRight),
         )
     }
 }
@@ -899,7 +916,7 @@ internal fun TvUpNext(
     shuffle: Boolean,
     repeatMode: Int,
     autoplay: Boolean,
-    firstCardFocus: FocusRequester,
+    rowFocus: FocusRequester,
     onJump: (Int) -> Unit,
     onMenu: (Int) -> Unit,
     onToggleShuffle: () -> Unit,
@@ -917,10 +934,11 @@ internal fun TvUpNext(
         if (focused) focusedKey = key else if (focusedKey == key && key in shownNow) focusedKey = null
     }
     // A focused card that left would take the remote with it: nothing on screen would hear a press.
-    val rowFocus = remember { FocusRequester() }
+    var movedAt by remember { mutableLongStateOf(0L) }
     LaunchedEffect(shown) {
         if (focusedKey.let { it == null || it in shown }) return@LaunchedEffect
         withFrameNanos { }
+        movedAt = SystemClock.uptimeMillis()
         runCatching { rowFocus.requestFocus() }
     }
     Column {
@@ -967,7 +985,6 @@ internal fun TvUpNext(
                 color = TvGlass.TextSecondary,
                 modifier = Modifier
                     .padding(horizontal = PlayerMargin, vertical = 21.dp)
-                    .focusRequester(firstCardFocus)
                     .focusRequester(rowFocus)
                     .onFocusChanged { onFocus(NothingNext, it.isFocused) }
                     .focusable(),
@@ -977,13 +994,13 @@ internal fun TvUpNext(
             TvRow(
                 items = indexed,
                 key = { shown[it.index] },
-                modifier = Modifier.focusRequester(rowFocus),
+                modifier = Modifier.focusRequester(rowFocus).tvDropStrayPress { movedAt },
                 leading = PlayerMargin,
                 trailing = PlayerMargin,
                 spacing = 16.dp,
                 top = 13.dp,
                 bottom = 5.dp,
-            ) { i, entry ->
+            ) { _, entry ->
                 TvLockup(
                     title = entry.value.title,
                     subtitle = entry.value.artist,
@@ -991,8 +1008,7 @@ internal fun TvUpNext(
                     width = 99.dp,
                     onClick = { onJump(currentIndex + 1 + entry.index) },
                     onLongClick = { onMenu(currentIndex + 1 + entry.index) },
-                    modifier = (if (i == 0) Modifier.focusRequester(firstCardFocus) else Modifier)
-                        .onFocusChanged { onFocus(shown[entry.index], it.hasFocus) },
+                    modifier = Modifier.onFocusChanged { onFocus(shown[entry.index], it.hasFocus) },
                 )
             }
         }

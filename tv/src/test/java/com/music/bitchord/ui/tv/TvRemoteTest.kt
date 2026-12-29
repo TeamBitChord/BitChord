@@ -3,15 +3,13 @@ package com.music.bitchord.ui.tv
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.tv.components.TvCovers
-import com.music.bitchord.ui.tv.components.TvFreshPress
+import com.music.bitchord.ui.tv.components.isStrayPress
 import com.music.bitchord.ui.tv.components.tvHasBlackBars
 import com.music.bitchord.ui.tv.dialogs.changesPartyServer
 import com.music.bitchord.ui.tv.player.tvPlayerScrim
 import com.music.bitchord.ui.tv.player.tvRestShift
 import com.music.bitchord.ui.tv.screens.mostlySongs
-import com.music.bitchord.ui.tv.screens.nextCacheLimit
 import com.music.bitchord.ui.tv.screens.toSong
 import com.music.bitchord.ui.tv.theme.tvRecommendedDensity
 import kotlin.math.pow
@@ -22,26 +20,13 @@ import org.junit.Test
 
 class TvRemoteTest {
 
-    /** Holding select opens a menu; the hold's repeats and release must not choose its first row. */
+    /** The hold that opens a menu, and the second half of a double press, must not choose its first row. */
     @Test
-    fun `a dialog ignores the press that opened it`() {
-        val press = TvFreshPress()
-        assertTrue(press.swallows(isDown = true, repeatCount = 12))
-        assertTrue(press.swallows(isDown = true, repeatCount = 13))
-        assertTrue(press.swallows(isDown = false, repeatCount = 0))
-
-        assertFalse(press.swallows(isDown = true, repeatCount = 0))
-        assertFalse(press.swallows(isDown = false, repeatCount = 0))
-    }
-
-    @Test
-    fun `the cache limit steps through every size and back to the start`() {
-        val gb = 1024L * 1024 * 1024
-        val steps = generateSequence(AppSettings.DEFAULT_CACHE_LIMIT_BYTES, ::nextCacheLimit).take(7).toList()
-        assertEquals(
-            listOf(gb / 2, gb, 2 * gb, 5 * gb, 10 * gb, AppSettings.UNLIMITED_CACHE_LIMIT_BYTES, gb / 2),
-            steps,
-        )
+    fun `a dialog ignores presses meant for what was there before`() {
+        val shownAt = 10_000L
+        assertTrue(isStrayPress(pressedAt = shownAt - 600, shownAt))
+        assertTrue(isStrayPress(pressedAt = shownAt + 150, shownAt))
+        assertFalse(isStrayPress(pressedAt = shownAt + 300, shownAt))
     }
 
     @Test

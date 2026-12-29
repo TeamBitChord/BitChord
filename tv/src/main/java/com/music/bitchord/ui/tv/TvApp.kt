@@ -43,19 +43,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -71,10 +68,13 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toIntSize
 import androidx.compose.ui.zIndex
 import androidx.media3.session.MediaController
+import android.widget.Toast
 import com.music.bitchord.R
 import com.music.bitchord.connect.LanConnect
 import com.music.bitchord.data.listentogether.JamInviteLink
@@ -83,6 +83,7 @@ import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.withoutVideos
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TvSettings
+import com.music.bitchord.playback.MusicLink
 import com.music.bitchord.playback.PlayerState
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.player.MusicVideoEngine
@@ -98,6 +99,7 @@ import com.music.bitchord.ui.tv.dialogs.TvAccountDialog
 import com.music.bitchord.ui.tv.dialogs.TvPairingDialog
 import com.music.bitchord.ui.tv.dialogs.TvPartyDialog
 import com.music.bitchord.ui.tv.dialogs.TvUpdateDialog
+import com.music.bitchord.ui.tv.dialogs.stationLookup
 import com.music.bitchord.ui.tv.player.TvNowPlayingScreen
 import com.music.bitchord.ui.tv.components.TvCovers
 import com.music.bitchord.ui.tv.components.tvCover
@@ -107,8 +109,8 @@ import com.music.bitchord.ui.tv.screens.TvHomeScreen
 import com.music.bitchord.ui.tv.screens.TvLibraryScreen
 import com.music.bitchord.ui.tv.screens.TvSearchScreen
 import com.music.bitchord.ui.tv.screens.TvSettingsScreen
+import com.music.bitchord.ui.tv.theme.LocalTvColors
 import com.music.bitchord.ui.tv.theme.TvGlass
-import com.music.bitchord.ui.tv.theme.TvThemeColors
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -154,49 +156,20 @@ fun TvApp(
     val activeProfileId by viewModel.activeProfileId.collectAsState()
 
     val initialProfileLocked = remember {
-        val profId = viewModel.activeProfileId.value
-            ?: viewModel.googleAccounts.value.firstOrNull { it.accountId == viewModel.activeAccountId.value }
-                ?.let { acc ->
-                    if (acc.profiles.isNotEmpty()) {
-                        acc.profiles.firstOrNull { !it.isBrandAccount }?.profileId
-                            ?: acc.profiles.firstOrNull()?.profileId
-                    } else {
-                        "default:${acc.accountId}"
-                    }
-                }
-            ?: viewModel.googleAccounts.value.firstOrNull()?.let { acc ->
-                if (acc.profiles.isNotEmpty()) {
-                    acc.profiles.firstOrNull { !it.isBrandAccount }?.profileId
-                        ?: acc.profiles.firstOrNull()?.profileId
-                } else {
-                    "default:${acc.accountId}"
-                }
-            }
-        profId != null && TvSettings.isProfileLocked(profId)
+        TvSettings.activeProfile(viewModel.googleAccounts.value, viewModel.activeAccountId.value, viewModel.activeProfileId.value)
+            ?.let(TvSettings::isProfileLocked) == true
     }
 
     var sessionAuthenticated by remember { mutableStateOf(!initialProfileLocked) }
     var showAccountDialog by remember { mutableStateOf(initialProfileLocked) }
 
     val currentActiveProfileId = remember(googleAccounts, activeAccountId, activeProfileId) {
-        if (activeProfileId != null) {
-            activeProfileId
-        } else {
-            val account = googleAccounts.firstOrNull { it.accountId == activeAccountId }
-                ?: googleAccounts.firstOrNull()
-            if (account != null) {
-                if (account.profiles.isNotEmpty()) {
-                    account.profiles.firstOrNull { !it.isBrandAccount }?.profileId
-                        ?: account.profiles.firstOrNull()?.profileId
-                } else {
-                    "default:${account.accountId}"
-                }
-            } else {
-                null
-            }
-        }
+        TvSettings.activeProfile(googleAccounts, activeAccountId, activeProfileId)
     }
-    val isCurrentProfileLocked = currentActiveProfileId != null && TvSettings.isProfileLocked(currentActiveProfileId)
+    val pinChanges by TvSettings.pinChanges.collectAsState()
+    val isCurrentProfileLocked = remember(currentActiveProfileId, googleAccounts, pinChanges) {
+        currentActiveProfileId != null && TvSettings.isProfileLocked(currentActiveProfileId)
+    }
 
     LaunchedEffect(isCurrentProfileLocked) {
         if (isCurrentProfileLocked && !sessionAuthenticated) {
@@ -210,27 +183,33 @@ fun TvApp(
     var updateDismissed by remember { mutableStateOf(false) }
 
     val signedIn by viewModel.signedIn.collectAsState()
-    LaunchedEffect(signedIn) {
-        if (!signedIn) {
-            TvSettings.wipeAllPins()
-        }
-    }
-
-
     // Home's first shelf on the TV's own home screen, unless a PIN keeps this profile private.
     val home by viewModel.home.collectAsState()
     val hideVideos by AppSettings.hideHomeVideos.collectAsState()
     val firstShelf = (home as? UiState.Success)?.data?.let { if (hideVideos) it.withoutVideos() else it }?.firstOrNull { shelf -> shelf.items.any { it.homeRowLink() != null } }
     val context = LocalContext.current
-    LaunchedEffect(firstShelf, isCurrentProfileLocked) {
-        if (isCurrentProfileLocked) TvHomeRow.publish(context, null)
-        else if (firstShelf != null) TvHomeRow.publish(context, firstShelf)
+    var rowOwner by remember { mutableStateOf(currentActiveProfileId) }
+    LaunchedEffect(firstShelf, isCurrentProfileLocked, currentActiveProfileId) {
+        // Whoever was here before takes their cards along at once: the next Home may never load.
+        if (isCurrentProfileLocked || rowOwner != currentActiveProfileId) TvHomeRow.publish(context, null)
+        // And their search.
+        if (rowOwner != currentActiveProfileId) viewModel.onQueryChange("")
+        rowOwner = currentActiveProfileId
+        if (!isCurrentProfileLocked && firstShelf != null) TvHomeRow.publish(context, firstShelf)
+    }
+
+    // Music that stops by itself says so. A moment late: most of these are put right by trying again.
+    LaunchedEffect(playerState.error) {
+        if (playerState.error != null) {
+            delay(3_000)
+            Toast.makeText(context, R.string.tv_couldnt_load, Toast.LENGTH_LONG).show()
+        }
     }
 
     // The picture of a music video follows the player's clock.
     DisposableEffect(mediaController) {
         MusicVideoEngine.attach(mediaController)
-        onDispose { MusicVideoEngine.attach(null) }
+        onDispose { MusicVideoEngine.detach(mediaController) }
     }
 
     // An album or artist chosen in the player's menu, for the pages underneath to open.
@@ -334,7 +313,7 @@ fun TvApp(
 
         if (!unattended) {
             // Steps aside for sign-in and comes back to the same invite.
-            invite?.takeUnless { showAccountDialog }?.let {
+            invite?.let {
                 TvPartyDialog(
                     signedIn = signedIn,
                     onSignIn = {
@@ -360,7 +339,7 @@ fun TvApp(
  */
 @Composable
 private fun Modifier.tvCanvas(artworkUrl: String?): Modifier {
-    val palette = TvThemeColors.current
+    val palette = LocalTvColors.current
     val tintSource = rememberDominantCardColor(
         artworkUrl = if (palette.tintsCanvas) artworkUrl else null,
         defaultColor = palette.canvasTop,
@@ -405,15 +384,25 @@ private fun TvMainShell(
     val tabChrome = remember { TvChrome() }
     val pages = remember { mutableStateListOf<TvPage>() }
     val chrome = pages.lastOrNull()?.chrome ?: tabChrome
-    val scope = rememberCoroutineScope()
     // What had focus when the player opened over this shell; it gets it back on close.
     var focusBeforePlayer by remember { mutableStateOf<FocusRequester?>(null) }
     val openNowPlaying: () -> Unit = {
         focusBeforePlayer = chrome.lastFocused
         onOpenNowPlaying()
     }
+    // Something was chosen on this TV: a link or a station still being looked up must not take its place.
+    val openPlaying: () -> Unit = {
+        MusicLink.handled()
+        stationLookup?.cancel()
+        openNowPlaying()
+    }
     val stateHolder = rememberSaveableStateHolder()
     var destination by remember { mutableStateOf(TvDestination.HOME) }
+    // What was played or liked since they were last open.
+    LaunchedEffect(destination) {
+        if (destination == TvDestination.HOME) viewModel.onHomeShown()
+        if (destination == TvDestination.LIBRARY) viewModel.onLibraryShown()
+    }
     val tabFocus = remember { FocusRequester() }
     var barHasFocus by remember { mutableStateOf(false) }
 
@@ -439,6 +428,13 @@ private fun TvMainShell(
             tabChrome.contentScrolled = false
             destination = next
         }
+    }
+    // The highlight goes to the tab just chosen, once that tab holds the requester. With the old
+    // page gone it would land on Home's tab, which opens itself when highlighted.
+    var highlightTab by remember { mutableStateOf(false) }
+    LaunchedEffect(highlightTab) {
+        if (highlightTab) runCatching { tabFocus.requestFocus() }
+        highlightTab = false
     }
     val pushDetail: (TvDetailRoute, FocusRequester?) -> Unit = { route, openedFrom ->
         if (pages.lastOrNull()?.route != route) {
@@ -474,11 +470,7 @@ private fun TvMainShell(
             }
             else -> {
                 select(TvDestination.HOME)
-                // The highlight goes too, once Home's tab holds the requester.
-                scope.launch {
-                    delay(16)
-                    runCatching { tabFocus.requestFocus() }
-                }
+                highlightTab = true
             }
         }
     }
@@ -499,23 +491,34 @@ private fun TvMainShell(
         focusBeforePlayer = null
         onPlayerRouteOpened()
     }
+    // Asked for from outside, or sent here from a phone or computer: it comes up on the screen, as a cast does.
+    val showPlayer by rememberUpdatedState { if (linksReady && !covered) openNowPlaying() }
+    LaunchedEffect(Unit) {
+        LanConnect.arrivals.collect {
+            MusicLink.handled()
+            showPlayer()
+        }
+    }
+    // A link's page takes the focus, not what had it before the player opened: a tab would open itself.
+    val leavePlayer = {
+        focusBeforePlayer = null
+        onCloseNowPlaying()
+    }
     TvLinkHandler(
         mediaController = mediaController,
         ready = linksReady,
         onOpenDetail = { browseId, title, subtitle, thumb, type ->
-            onCloseNowPlaying()
+            leavePlayer()
             openDetail(browseId, title, subtitle, thumb, type)
         },
-        onOpenNowPlaying = { if (!covered) openNowPlaying() },
+        onOpenNowPlaying = { showPlayer() },
         onSearch = { query ->
-            onCloseNowPlaying()
+            leavePlayer()
             select(TvDestination.SEARCH)
+            highlightTab = true
             viewModel.searchFor(query)
         },
     )
-    // Music sent here from a phone or computer comes up on the screen, as a cast does.
-    val showArrival by rememberUpdatedState { if (linksReady && !covered) openNowPlaying() }
-    LaunchedEffect(Unit) { LanConnect.arrivals.collect { showArrival() } }
     var wasCovered by remember { mutableStateOf(false) }
     LaunchedEffect(covered) {
         if (covered) {
@@ -566,28 +569,28 @@ private fun TvMainShell(
                                 viewModel = viewModel,
                                 mediaController = mediaController,
                                 onNavigateToDetail = openDetail,
-                                onNavigateToNowPlaying = openNowPlaying,
+                                onNavigateToNowPlaying = openPlaying,
                             )
                             TvDestination.EXPLORE -> TvExploreScreen(
                                 viewModel = viewModel,
                                 onTop = pages.isEmpty(),
                                 mediaController = mediaController,
                                 onNavigateToDetail = openDetail,
-                                onNavigateToNowPlaying = openNowPlaying,
+                                onNavigateToNowPlaying = openPlaying,
                             )
                             TvDestination.LIBRARY -> TvLibraryScreen(
                                 viewModel = viewModel,
                                 mediaController = mediaController,
-                                playerState = playerState,
+                                playerState = if (pages.isEmpty() && !covered) playerState else playerState.copy(isPlaying = false),
                                 onNavigateToDetail = openDetail,
-                                onNavigateToNowPlaying = openNowPlaying,
+                                onNavigateToNowPlaying = openPlaying,
                                 onOpenAccount = onOpenAccount,
                             )
                             TvDestination.SEARCH -> TvSearchScreen(
                                 viewModel = viewModel,
                                 mediaController = mediaController,
                                 onNavigateToDetail = openDetail,
-                                onNavigateToNowPlaying = openNowPlaying,
+                                onNavigateToNowPlaying = openPlaying,
                             )
                             TvDestination.SETTINGS -> TvSettingsScreen(
                                 viewModel = viewModel,
@@ -623,8 +626,7 @@ private fun TvMainShell(
                                 // Nothing moves on a page nobody can see.
                                 playerState = if (onTop && !covered) playerState else playerState.copy(isPlaying = false),
                                 onNavigateToDetail = openDetail,
-                                onNavigateToNowPlaying = openNowPlaying,
-                                onBack = popDetail,
+                                onNavigateToNowPlaying = openPlaying,
                             )
                         }
                     }
@@ -718,7 +720,8 @@ private fun TvTopBar(
                 .clip(CircleShape)
                 .background(TvGlass.Bar)
                 .padding(4.dp)
-                .focusRestorer(tabFocus)
+                // Always the open tab: one passed on the way out, before it opened, would open itself on the way back.
+                .focusProperties { onEnter = { runCatching { tabFocus.requestFocus() } } }
                 .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -778,9 +781,11 @@ private fun TvAvatarButton(
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val label = stringResource(R.string.tv_account)
     Box(
         modifier = modifier
             .size(32.dp)
+            .semantics { contentDescription = label }
             .tvLift(interaction, CircleShape, focusedScale = 1.15f, elevation = 8.dp)
             .tvClick(interaction, onClick = onClick)
             .background(TvGlass.Fill),
@@ -789,7 +794,7 @@ private fun TvAvatarButton(
         if (imageUrl.isNullOrBlank()) {
             Icon(
                 imageVector = Icons.Rounded.Person,
-                contentDescription = stringResource(R.string.tv_account),
+                contentDescription = null,
                 tint = TvGlass.TextSecondary,
                 modifier = Modifier.size(18.dp),
             )

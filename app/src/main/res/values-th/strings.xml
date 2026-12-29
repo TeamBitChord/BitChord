@@ -1737,7 +1737,6 @@
     <string name="connect_visible">ให้ PC มองเห็น</string>
     <string name="connect_visible_subtitle">ให้ BitChord บน PC ในเครือข่ายนี้ค้นหาโทรศัพท์เครื่องนี้ได้ เฉพาะ PC ที่คุณจับคู่เท่านั้นที่ควบคุมได้</string>
     <string name="connect_this_phone">ชื่อ</string>
-    <string name="connect_your_pcs">PC ของคุณ</string>
     <string name="connect_no_pcs">ยังไม่มี PC ที่จับคู่</string>
     <string name="connect_how_to_pair">บน PC ให้เปิด BitChord → Devices → Pair a phone แล้วยอมรับรหัสที่นี่</string>
     <string name="connect_peer_connected">เชื่อมต่อแล้ว</string>

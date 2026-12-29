@@ -6,9 +6,7 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.util.Log
 import android.view.Display
-import android.view.Surface
 import android.view.WindowManager
-import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TvSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,12 +22,9 @@ object TvRefreshRateController {
     private val _preference = MutableStateFlow(TvRefreshRatePreference.SYSTEM_AUTO)
     val preference: StateFlow<TvRefreshRatePreference> = _preference.asStateFlow()
 
-    private var displayManager: DisplayManager? = null
-    private var displayListener: DisplayManager.DisplayListener? = null
-
-    fun attach(activity: Activity) {
+    /** Follows [activity]'s display until the returned function is called. */
+    fun attach(activity: Activity): () -> Unit {
         val dm = activity.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
-        displayManager = dm
 
         val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             activity.display
@@ -56,14 +51,8 @@ object TvRefreshRateController {
                 }
             }
         }
-        displayListener = listener
         dm?.registerDisplayListener(listener, null)
-    }
-
-    fun detach() {
-        displayListener?.let { displayManager?.unregisterDisplayListener(it) }
-        displayListener = null
-        displayManager = null
+        return { dm?.unregisterDisplayListener(listener) }
     }
 
     fun updateCapabilities(display: Display?) {
@@ -97,60 +86,13 @@ object TvRefreshRateController {
 
             lp.preferredDisplayModeId = targetModeId
 
-            // Legacy direct refresh rate override (API 23+)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                when (pref) {
-                    TvRefreshRatePreference.ULTRA_120 -> {
-                        @Suppress("DEPRECATION")
-                        lp.preferredRefreshRate = 120.0f
-                    }
-                    TvRefreshRatePreference.SMOOTH_60 -> {
-                        @Suppress("DEPRECATION")
-                        lp.preferredRefreshRate = 60.0f
-                    }
-                    TvRefreshRatePreference.SYSTEM_AUTO -> {
-                        @Suppress("DEPRECATION")
-                        lp.preferredRefreshRate = 0.0f
-                    }
-                }
-            }
-
-            // Modern Android R (API 30+) display refresh rate bounds via reflection for universal SDK compatibility
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val (minR, maxR) = when (pref) {
-                    TvRefreshRatePreference.ULTRA_120 -> 120.0f to 120.0f
-                    TvRefreshRatePreference.SMOOTH_60 -> 60.0f to 60.0f
-                    TvRefreshRatePreference.SYSTEM_AUTO -> 0.0f to 0.0f
-                }
-                try {
-                    lp.javaClass.getField("preferredMinDisplayRefreshRate").setFloat(lp, minR)
-                    lp.javaClass.getField("preferredMaxDisplayRefreshRate").setFloat(lp, maxR)
-                } catch (_: Throwable) {}
+            lp.preferredRefreshRate = when (pref) {
+                TvRefreshRatePreference.ULTRA_120 -> 120f
+                TvRefreshRatePreference.SMOOTH_60 -> 60f
+                TvRefreshRatePreference.SYSTEM_AUTO -> 0f
             }
 
             window.attributes = lp
-
-            // Android S (API 31+) surface frame rate request for ultra-smooth 120fps Compose rendering
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                try {
-                    val frameRate = when (pref) {
-                        TvRefreshRatePreference.ULTRA_120 -> 120.0f
-                        TvRefreshRatePreference.SMOOTH_60 -> 60.0f
-                        TvRefreshRatePreference.SYSTEM_AUTO -> 0.0f
-                    }
-                    if (frameRate > 0f) {
-                        val rootCtrl = window.decorView.rootSurfaceControl
-                        if (rootCtrl != null) {
-                            val setFrameRateMethod = rootCtrl.javaClass.methods.firstOrNull {
-                                it.name == "setFrameRate" && it.parameterTypes.size == 3
-                            }
-                            setFrameRateMethod?.invoke(rootCtrl, frameRate, 0, 1)
-                        }
-                    }
-                } catch (t: Throwable) {
-                    Log.w(TAG, "RootSurfaceControl.setFrameRate failed", t)
-                }
-            }
 
             Log.d(TAG, "Applied display settings: preferredDisplayModeId=$targetModeId, pref=$pref")
         } catch (e: Exception) {

@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">هم‌زمان با شروع آهنگ بعدی، آهنگ فعلی را محو می‌کند. برای تغییر مدت انتخاب کنید.</string>
     <string name="tv_autoplay_blurb">وقتی صف تمام شود، موسیقی مشابه پخش می‌شود.</string>
     <string name="tv_equalizer_blurb">صدا را با پیش‌تنظیم‌ها یا هفت باند دلخواه شکل دهید.</string>
-    <string name="tv_usb_dac_blurb">صدا را بدون تغییر مستقیم به USB DAC متصل می‌فرستد.</string>
+    <string name="tv_usb_dac_blurb">به‌جای خروجی خود تلویزیون، از USB DAC متصل پخش می‌کند.</string>
+    <string name="tv_music_only_blurb">به‌جای موزیک ویدیو، نسخهٔ صوتی آن را پخش می‌کند.</string>
+    <string name="tv_blur_blurb">متن ترانه را بدون تاری و درخشش نشان می‌دهد.</string>
+    <string name="tv_clear_songs_message">همهٔ آهنگ‌های کش‌شده حذف می‌شوند. دفعهٔ بعد که پخششان کنید دوباره دریافت می‌شوند.</string>
     <string name="tv_sources_on">%1$d روشن</string>
     <string name="tv_lyrics_sources_blurb">انتخاب کنید از کدام منابع متن آهنگ و به چه ترتیبی استفاده شود.</string>
     <string name="tv_theme_blurb">پس‌زمینهٔ صفحه‌های BitChord.</string>

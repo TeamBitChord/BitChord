@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">Затихание песни, пока вступает следующая. Нажмите, чтобы изменить длительность.</string>
     <string name="tv_autoplay_blurb">Когда очередь закончится, продолжит играть похожая музыка.</string>
     <string name="tv_equalizer_blurb">Настройте звук с помощью пресетов или семи своих полос.</string>
-    <string name="tv_usb_dac_blurb">Отправляет звук без изменений прямо на подключённый USB-ЦАП.</string>
+    <string name="tv_usb_dac_blurb">Воспроизводит через подключённый USB-ЦАП, а не через выход телевизора.</string>
+    <string name="tv_music_only_blurb">Воспроизводит аудиоверсию клипа вместо видео.</string>
+    <string name="tv_blur_blurb">Показывает тексты без размытия и свечения.</string>
+    <string name="tv_clear_songs_message">Все кэшированные треки будут удалены. При следующем воспроизведении они снова будут загружаться потоком.</string>
     <string name="tv_sources_on">Включено: %1$d</string>
     <string name="tv_lyrics_sources_blurb">Выберите источники текстов и порядок обращения к ним.</string>
     <string name="tv_theme_blurb">Фон страниц BitChord.</string>

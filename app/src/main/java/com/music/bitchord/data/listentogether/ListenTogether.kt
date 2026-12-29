@@ -1775,7 +1775,7 @@ object ListenTogether {
     /**
      * What the listener is told when the transport fails.
      */
-    private fun Throwable.displayMessage(): String = when (this) {
+    internal fun Throwable.displayMessage(): String = when (this) {
         is PartyException -> message ?: UNREACHABLE
         else -> UNREACHABLE
     }

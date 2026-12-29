@@ -6,14 +6,8 @@ import android.content.ContextWrapper
 import android.view.KeyEvent
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -34,15 +28,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Settings
@@ -53,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -117,7 +113,7 @@ import com.music.bitchord.ui.tv.personalization.AppThemeOption
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
@@ -130,7 +126,6 @@ private enum class AccountDialogMode { Profiles, SignInChoose, SignInPhone, Sign
 fun TvAccountDialog(
     viewModel: MainViewModel,
     onDismiss: () -> Unit,
-    onSignOut: () -> Unit = {},
 ) {
     val googleAccounts by viewModel.googleAccounts.collectAsState()
     val activeAccountId by viewModel.activeAccountId.collectAsState()
@@ -166,10 +161,10 @@ fun TvAccountDialog(
                     onDismiss()
                 },
                 onRemoveAccount = { account ->
-                    TvSettings.wipeAllPins()
+                    TvSettings.clearPins(account, googleAccounts - account)
                     viewModel.removeAccount(account.accountId)
-                    onSignOut()
-                    onDismiss()
+                    // The account taking its place may have a PIN of its own, which this dialog asks for.
+                    if (viewModel.activeProfileId.value?.let(TvSettings::isProfileLocked) != true) onDismiss()
                 },
                 onDismiss = onDismiss,
             )
@@ -249,16 +244,13 @@ private fun TvProfileSwitcher(
         }
     }
 
-    val currentSelectedProfile = remember(allProfiles, activeAccountId, activeProfileId) {
-        if (activeProfileId != null) {
-            allProfiles.firstOrNull { it.second.profileId == activeProfileId }?.second
-        } else if (activeAccountId != null) {
-            allProfiles.firstOrNull { it.first.accountId == activeAccountId }?.second
-        } else {
-            allProfiles.firstOrNull()?.second
-        }
+    val currentProfileId = remember(googleAccounts, activeAccountId, activeProfileId) {
+        TvSettings.activeProfile(googleAccounts, activeAccountId, activeProfileId)
     }
-    val isCurrentProfileLocked = currentSelectedProfile?.let { TvSettings.isProfileLocked(it.profileId) } == true
+    // Two accounts can both manage the same channel.
+    val currentIndex = allProfiles.withIndex().filter { it.value.second.profileId == currentProfileId }
+        .maxByOrNull { it.value.first.accountId == activeAccountId }?.index ?: 0
+    val isCurrentProfileLocked = currentProfileId?.let(TvSettings::isProfileLocked) == true
     val context = LocalContext.current
 
     val settingsPair = selectedAccountForSettings
@@ -350,13 +342,15 @@ private fun TvProfileSwitcher(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(vertical = 36.dp, horizontal = 48.dp),
+                    // Taller than the screen at a large Interface Size.
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 20.dp, horizontal = 48.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                TvAppMark(size = 64.dp)
+                TvAppMark(size = 44.dp)
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
                     text = if (allProfiles.isEmpty()) stringResource(R.string.sign_in) else stringResource(R.string.tv_whos_listening),
@@ -378,9 +372,10 @@ private fun TvProfileSwitcher(
                     textAlign = TextAlign.Center,
                 )
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 LazyRow(
+                    state = rememberLazyListState(initialFirstVisibleItemIndex = currentIndex),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
@@ -401,10 +396,10 @@ private fun TvProfileSwitcher(
                                 account = account,
                                 profile = profile,
                                 modifier = Modifier
-                                    .tvInitialFocus(enabled = index == 0)
+                                    .tvInitialFocus(enabled = index == currentIndex)
                                     .focusProperties {
-                                        if (index == 0) left = FocusRequester.Cancel
-                                        if (index == allProfiles.lastIndex) right = FocusRequester.Cancel
+                                        if (index == 0) start = FocusRequester.Cancel
+                                        if (index == allProfiles.lastIndex) end = FocusRequester.Cancel
                                     },
                                 onClick = {
                                     if (TvSettings.isProfileLocked(profile.profileId)) {
@@ -419,8 +414,8 @@ private fun TvProfileSwitcher(
                             TvProfileSettingsButton(
                                 visible = itemFocused,
                                 modifier = Modifier.focusProperties {
-                                    if (index == 0) left = FocusRequester.Cancel
-                                    if (index == allProfiles.lastIndex) right = FocusRequester.Cancel
+                                    if (index == 0) start = FocusRequester.Cancel
+                                    if (index == allProfiles.lastIndex) end = FocusRequester.Cancel
                                 },
                                 onClick = {
                                     if (TvSettings.isProfileLocked(profile.profileId)) {
@@ -436,7 +431,7 @@ private fun TvProfileSwitcher(
                 }
 
                 if (!isCurrentProfileLocked) {
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     TvButton(
                         text = stringResource(R.string.cancel),
@@ -645,7 +640,6 @@ private fun TvAccountSettingsDialog(
                 onPinEntered = { entered ->
                     val correct = TvSettings.verifyProfilePin(profile.profileId, entered)
                     if (correct) {
-                        TvSettings.wipeAllPins()
                         pinMode = null
                         pinError = null
                         onSignOut()
@@ -704,7 +698,6 @@ private fun TvAccountSettingsDialog(
                                     pinError = null
                                     pinMode = PinMode.SignOut
                                 } else {
-                                    TvSettings.wipeAllPins()
                                     onSignOut()
                                     onDismiss()
                                 }
@@ -826,7 +819,8 @@ private fun TvPinDialog(
                         else -> null
                     }
                     if (digit != null) {
-                        if (isInputBlocked) return@onPreviewKeyEvent true
+                        // Held down, a number would fill in the whole PIN.
+                        if (isInputBlocked || event.nativeKeyEvent.repeatCount > 0) return@onPreviewKeyEvent true
                         if (pin.length < 4) {
                             localError = null
                             val next = pin + digit
@@ -853,6 +847,7 @@ private fun TvPinDialog(
             Column(
                 modifier = Modifier
                     .width(420.dp)
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -925,7 +920,7 @@ private fun TvPinDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     keys.forEachIndexed { rowIndex, row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.Absolute.spacedBy(8.dp)) {
                             row.forEach { label ->
                                 val interaction = remember { MutableInteractionSource() }
                                 val focused by interaction.collectIsFocusedAsState()
@@ -933,6 +928,13 @@ private fun TvPinDialog(
                                 Box(
                                     modifier = Modifier
                                         .size(width = 68.dp, height = 44.dp)
+                                        .then(
+                                            if (rowIndex == 0 && label == "1") {
+                                                Modifier
+                                                    .focusRequester(firstKeyFocusRequester)
+                                                    .tvInitialFocus()
+                                            } else Modifier
+                                        )
                                         .tvLift(
                                             interaction,
                                             RoundedCornerShape(10.dp),
@@ -968,14 +970,7 @@ private fun TvPinDialog(
                                                     }
                                                 }
                                             }
-                                        }
-                                        .then(
-                                            if (rowIndex == 0 && label == "1") {
-                                                Modifier
-                                                    .focusRequester(firstKeyFocusRequester)
-                                                    .tvInitialFocus()
-                                            } else Modifier
-                                        ),
+                                        },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
@@ -1013,6 +1008,8 @@ private fun TvPhoneSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigned
     var asking by remember { mutableStateOf<TvPhone?>(null) }
     var code by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
+    // The phone said yes: the account is on its way in, and there is nothing left to cancel.
+    var checking by remember { mutableStateOf(false) }
     val failed = stringResource(R.string.tv_phone_failed)
 
     LaunchedEffect(asking) {
@@ -1021,7 +1018,9 @@ private fun TvPhoneSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigned
         val answer = TvPhones.signIn(phone) { code = it }
         code = null
         if (answer is SignInAccount) {
+            checking = true
             viewModel.onSignedIn(answer) { success ->
+                checking = false
                 if (success) {
                     onSignedIn()
                 } else {
@@ -1043,10 +1042,11 @@ private fun TvPhoneSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigned
     TvDialog(
         title = stringResource(R.string.tv_sign_in_phone),
         message = when {
+            checking -> stringResource(R.string.checking)
             phone != null -> stringResource(R.string.tv_phone_approve, phone.name)
             else -> problem ?: stringResource(R.string.tv_phone_find)
         },
-        onDismissRequest = { if (phone != null) asking = null else onBack() },
+        onDismissRequest = { if (checking) Unit else if (phone != null) asking = null else onBack() },
     ) {
         val shown = code
         when {
@@ -1054,20 +1054,23 @@ private fun TvPhoneSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigned
             phone != null || phones.isEmpty() -> TvActivityIndicator()
             else -> Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 phones.forEachIndexed { index, found ->
-                    TvListRow(
-                        title = found.name,
-                        leadingIcon = Icons.Rounded.PhoneAndroid,
-                        modifier = if (index == 0) Modifier.tvInitialFocus() else Modifier,
-                        onClick = {
-                            code = null
-                            asking = found
-                        },
-                    )
+                    // Phones come and go, and the highlight has to stay on its own.
+                    key(found.id) {
+                        TvListRow(
+                            title = found.name,
+                            leadingIcon = Icons.Rounded.PhoneAndroid,
+                            modifier = if (index == 0) Modifier.tvInitialFocus() else Modifier,
+                            onClick = {
+                                code = null
+                                asking = found
+                            },
+                        )
+                    }
                 }
             }
         }
         Spacer(modifier = Modifier.height(21.dp))
-        TvDialogButton(
+        if (!checking) TvDialogButton(
             text = stringResource(if (phone != null) R.string.cancel else R.string.back),
             onClick = { if (phone != null) asking = null else onBack() },
             initialFocus = phone != null || phones.isEmpty(),
@@ -1097,6 +1100,7 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
     fun finish() {
         failed = false
         checking = true
+        controls = false
         capture++
     }
     fun returnToPage() {
@@ -1107,6 +1111,8 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
     TvDialogWindow(
         onDismissRequest = {
             when {
+                // Google said yes, and the account is on its way in: nothing left to go back to or cancel.
+                checking -> Unit
                 // The page may still have something to choose, such as a channel.
                 failed -> {
                     failed = false
@@ -1198,7 +1204,12 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
                             TvButton(
                                 text = stringResource(R.string.try_again),
                                 isPrimary = true,
-                                onClick = ::finish,
+                                // Loaded again: what failed may be the page itself.
+                                onClick = {
+                                    failed = false
+                                    returnToPage()
+                                    page?.reload()
+                                },
                                 modifier = Modifier.focusRequester(controlFocus),
                             )
                         }
@@ -1331,6 +1342,9 @@ fun TvLyricsSourcesDialog(onDismiss: () -> Unit) {
     val savedOrder by AppSettings.lyricsSourceOrder.collectAsState()
     val wordFirst by AppSettings.prioritizeSyllableSync.collectAsState()
     val order = remember(savedOrder) { LyricsSource.ordered(savedOrder) }
+    // Not whichever is first now: moving a source down would hand its focus to the one that took its place.
+    val opening = remember { order.first() }
+    val list = rememberLazyListState()
 
     TvDialog(
         title = stringResource(R.string.lyrics_sources),
@@ -1339,6 +1353,7 @@ fun TvLyricsSourcesDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
     ) {
         LazyColumn(
+            state = list,
             modifier = Modifier.heightIn(max = 304.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
@@ -1350,7 +1365,7 @@ fun TvLyricsSourcesDialog(onDismiss: () -> Unit) {
                     value = "${index + 1}",
                     leadingIcon = if (checked) Icons.Rounded.Check else null,
                     modifier = Modifier
-                        .tvInitialFocus(enabled = index == 0)
+                        .tvInitialFocus(enabled = source == opening)
                         .onKeyEvent { event ->
                             if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                             val target = when (event.nativeKeyEvent.keyCode) {
@@ -1362,6 +1377,8 @@ fun TvLyricsSourcesDialog(onDismiss: () -> Unit) {
                                 AppSettings.setLyricsSourceOrder(
                                     order.toMutableList().apply { add(target, removeAt(index)) },
                                 )
+                                // The focus stays on the moved row, so nothing else keeps it in view.
+                                list.requestScrollToItem((target - 2).coerceAtLeast(0))
                             }
                             true
                         },

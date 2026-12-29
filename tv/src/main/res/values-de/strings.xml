@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">Blendet jeden Song aus, während der nächste einsetzt. Zum Ändern der Länge auswählen.</string>
     <string name="tv_autoplay_blurb">Spielt ähnliche Musik weiter, wenn die Warteschlange endet.</string>
     <string name="tv_equalizer_blurb">Passe den Klang mit Presets oder sieben eigenen Bändern an.</string>
-    <string name="tv_usb_dac_blurb">Sendet Audio unverändert direkt an einen angeschlossenen USB-DAC.</string>
+    <string name="tv_usb_dac_blurb">Spielt über einen angeschlossenen USB-DAC statt über den Ausgang des Fernsehers.</string>
+    <string name="tv_music_only_blurb">Spielt die Audioversion eines Musikvideos statt des Videos.</string>
+    <string name="tv_blur_blurb">Zeigt Songtexte ohne Unschärfe und Leuchten.</string>
+    <string name="tv_clear_songs_message">Alle zwischengespeicherten Songs werden gelöscht. Beim nächsten Abspielen werden sie erneut gestreamt.</string>
     <string name="tv_sources_on">%1$d aktiv</string>
     <string name="tv_lyrics_sources_blurb">Wähle, welche Songtext-Quellen in welcher Reihenfolge abgefragt werden.</string>
     <string name="tv_theme_blurb">Der Hintergrund hinter den Seiten von BitChord.</string>

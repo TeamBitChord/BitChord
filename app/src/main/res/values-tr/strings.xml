@@ -1717,7 +1717,6 @@
     <string name="connect_visible">Bilgisayarınıza görünür</string>
     <string name="connect_visible_subtitle">Bu ağdaki bir bilgisayarda çalışan BitChord’un bu telefonu bulmasını sağlar. Yalnızca eşleştirdiğiniz bilgisayarlar telefonu denetleyebilir.</string>
     <string name="connect_this_phone">Ad</string>
-    <string name="connect_your_pcs">Bilgisayarlarınız</string>
     <string name="connect_no_pcs">Henüz eşleştirilmiş bilgisayar yok</string>
     <string name="connect_how_to_pair">Bilgisayarınızda BitChord → Devices → Pair a phone bölümünü açın, ardından kodu burada onaylayın.</string>
     <string name="connect_peer_connected">Bağlı</string>

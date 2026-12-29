@@ -17,7 +17,10 @@
     <string name="tv_crossfade_blurb">在下一首歌淡入时淡出当前歌曲。选择即可更改时长。</string>
     <string name="tv_autoplay_blurb">队列结束后，继续播放相似的音乐。</string>
     <string name="tv_equalizer_blurb">使用预设或自定义七个频段来调整声音。</string>
-    <string name="tv_usb_dac_blurb">将音频原样直接发送到已连接的 USB DAC。</string>
+    <string name="tv_usb_dac_blurb">通过已连接的 USB DAC 播放，而不使用电视自身的音频输出。</string>
+    <string name="tv_music_only_blurb">播放音乐视频的音频版本，而不播放视频。</string>
+    <string name="tv_blur_blurb">显示歌词时不使用模糊和光晕效果。</string>
+    <string name="tv_clear_songs_message">所有已缓存的歌曲都将被删除。下次播放时会重新在线播放。</string>
     <string name="tv_sources_on">已开启 %1$d 个</string>
     <string name="tv_lyrics_sources_blurb">选择要使用的歌词来源及其顺序。</string>
     <string name="tv_theme_blurb">BitChord 页面的背景。</string>

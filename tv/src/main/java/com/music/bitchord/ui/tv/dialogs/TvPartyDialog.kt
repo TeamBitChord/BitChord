@@ -27,7 +27,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
+import com.music.bitchord.connect.LanConnect
 import com.music.bitchord.data.listentogether.ListenTogether
+import com.music.bitchord.data.listentogether.ListenTogether.displayMessage
 import com.music.bitchord.data.listentogether.ParsedJamInvite
 import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.listentogether.PartyPreview
@@ -40,6 +42,8 @@ import com.music.bitchord.ui.tv.components.tvInitialFocus
 import com.music.bitchord.ui.tv.components.tvOnOff
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** Where someone outside a party has got to. */
@@ -78,6 +82,7 @@ fun TvPartyDialog(
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
+    var lookup by remember { mutableStateOf<Job?>(null) }
 
     DisposableEffect(Unit) {
         ListenTogether.ensureConnected()
@@ -85,23 +90,35 @@ fun TvPartyDialog(
         onDispose { ListenTogether.setScreenActive(false) }
     }
 
-    fun attempt(work: suspend () -> String?) {
-        if (busy) return
+    fun attempt(work: suspend () -> String?): Job? {
+        if (busy) return null
         busy = true
         failure = null
-        scope.launch {
-            failure = work()
+        return scope.launch {
+            val problem = work()
+            ensureActive()
+            failure = problem
             busy = false
         }
     }
 
-    fun preview(partyCode: String, server: String?) = attempt {
-        ListenTogether.previewParty(partyCode, server)
-            .onSuccess { step = PartyStep.Confirm(it, server) }
-            .exceptionOrNull()?.message
+    fun preview(partyCode: String, server: String?) {
+        lookup = attempt {
+            ListenTogether.previewParty(partyCode, server)
+                .onSuccess { step = PartyStep.Confirm(it, server) }
+                .exceptionOrNull()?.displayMessage()
+        } ?: return
+    }
+
+    // Its answer would open a question that was backed out of, or an older invite's.
+    fun stopLookup() {
+        if (lookup?.isActive != true) return
+        lookup?.cancel()
+        busy = false
     }
 
     LaunchedEffect(invite) {
+        stopLookup()
         if (invite == null || !signedIn || state.code.equals(invite.code, ignoreCase = true)) return@LaunchedEffect
         val active = ListenTogether.activePartyServerBase() ?: ListenTogether.effectiveIdleServerBase()
         if (changesPartyServer(invite.serverUrl, active, customServer)) {
@@ -128,19 +145,38 @@ fun TvPartyDialog(
         PartyStep.Start -> {
             val partyCode = state.code
             if (partyCode != null) {
-                TvPartyRoom(partyCode, state, failure, onDismiss)
+                TvPartyRoom(
+                    code = partyCode,
+                    state = state,
+                    failure = failure,
+                    // Closes too: left open, a second press would land on "Start a party".
+                    onLeave = {
+                        scope.launch {
+                            ListenTogether.leaveParty()
+                            onDismiss()
+                        }
+                    },
+                    onDismiss = onDismiss,
+                )
             } else {
                 TvDialog(
                     title = stringResource(R.string.listen_together),
-                    message = failure ?: stringResource(R.string.listen_together_landing_subtitle),
+                    message = failure ?: stringResource(
+                        if (busy && lookup?.isActive == true) R.string.listen_together_server_checking else R.string.listen_together_landing_subtitle,
+                    ),
                     onDismissRequest = onDismiss,
                 ) {
                     TvDialogButton(
                         text = stringResource(
-                            if (busy) R.string.listen_together_creating else R.string.listen_together_create_action,
+                            if (busy && lookup?.isActive != true) R.string.listen_together_creating else R.string.listen_together_create_action,
                         ),
                         initialFocus = true,
-                        onClick = { attempt { ListenTogether.createParty().exceptionOrNull()?.message } },
+                        onClick = {
+                            attempt {
+                                LanConnect.leavePeer()
+                                ListenTogether.createParty().exceptionOrNull()?.displayMessage()
+                            }
+                        },
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     TvDialogButton(
@@ -158,6 +194,7 @@ fun TvPartyDialog(
             title = stringResource(R.string.listen_together_join),
             message = failure ?: stringResource(R.string.listen_together_code_footer),
             onDismissRequest = {
+                stopLookup()
                 failure = null
                 step = PartyStep.Start
             },
@@ -176,7 +213,7 @@ fun TvPartyDialog(
             )
             Spacer(modifier = Modifier.height(16.dp))
             TvDialogButton(
-                text = stringResource(R.string.listen_together_join_action),
+                text = stringResource(if (busy) R.string.listen_together_joining else R.string.listen_together_join_action),
                 enabled = code.length == ListenTogether.CODE_LENGTH,
                 onClick = { preview(code, null) },
             )
@@ -195,7 +232,7 @@ fun TvPartyDialog(
             onDismissRequest = onDismiss,
         ) {
             TvDialogButton(
-                text = stringResource(R.string.listen_together_custom_server_switch_and_join),
+                text = stringResource(if (busy) R.string.listen_together_joining else R.string.listen_together_custom_server_switch_and_join),
                 onClick = { preview(at.code, at.server) },
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -219,6 +256,7 @@ fun TvPartyDialog(
                         initialFocus = true,
                         onClick = {
                             attempt {
+                                LanConnect.leavePeer()
                                 join(party.code, at.server, state.inParty, customServer)
                                     .also { if (it == null) step = PartyStep.Start }
                             }
@@ -238,7 +276,7 @@ fun TvPartyDialog(
 
 /** Joins, and answers with what went wrong, or null. Someone already in a party keeps it if the new one refuses. */
 private suspend fun join(code: String, server: String?, inParty: Boolean, customServer: String): String? {
-    if (server == null && !inParty) return ListenTogether.joinParty(code).exceptionOrNull()?.message
+    if (server == null && !inParty) return ListenTogether.joinParty(code).exceptionOrNull()?.displayMessage()
     val target = ListenTogether.resolveSwitchTarget(server, customServer)
     return when (val result = ListenTogether.switchPartyWithRecovery(target, code)) {
         is ListenTogether.SwitchPartyResult.Success -> null
@@ -248,8 +286,7 @@ private suspend fun join(code: String, server: String?, inParty: Boolean, custom
 }
 
 @Composable
-private fun TvPartyRoom(code: String, state: ListenTogether.State, failure: String?, onDismiss: () -> Unit) {
-    val scope = rememberCoroutineScope()
+private fun TvPartyRoom(code: String, state: ListenTogether.State, failure: String?, onLeave: () -> Unit, onDismiss: () -> Unit) {
     TvDialog(
         title = stringResource(R.string.listen_together_invite_title),
         message = failure ?: stringResource(R.string.listen_together_scan_qr_subtitle),
@@ -298,7 +335,7 @@ private fun TvPartyRoom(code: String, state: ListenTogether.State, failure: Stri
         TvDialogButton(
             text = stringResource(R.string.listen_together_leave),
             destructive = true,
-            onClick = { scope.launch { ListenTogether.leaveParty() } },
+            onClick = onLeave,
         )
     }
 }
