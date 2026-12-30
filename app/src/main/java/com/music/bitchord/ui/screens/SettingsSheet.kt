@@ -297,6 +297,7 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+    val appTextScale by AppSettings.appTextScale.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
     val preferUsbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
@@ -1315,6 +1316,18 @@ fun SettingsScreen(
                     subtitle = appFont.description(),
                     value = appFont.localizedLabel(),
                     onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
+                )
+            }
+            val textSizeTitle = stringResource(R.string.text_size)
+            row(textSizeTitle, "text size", "font size", "bigger", "smaller") {
+                SliderRow(
+                    icon = SfIcons.Font,
+                    title = textSizeTitle,
+                    value = "${(appTextScale * 100).roundToInt()}%",
+                    sliderValue = appTextScale,
+                    onSliderValue = { AppSettings.setAppTextScale(it) },
+                    valueRange = AppSettings.MIN_TEXT_SCALE..AppSettings.MAX_TEXT_SCALE,
+                    steps = 3,
                 )
             }
             val reduceAnimationTitle = stringResource(R.string.reduce_animation)

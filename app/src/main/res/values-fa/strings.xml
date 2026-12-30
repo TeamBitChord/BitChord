@@ -354,6 +354,7 @@
     <string name="app_icon_default">پیش‌فرض</string>
     <string name="theme">تم</string>
     <string name="font">فونت</string>
+    <string name="text_size">اندازهٔ متن</string>
     <string name="font_default">پیش‌فرض</string>
     <string name="font_legacy">قدیمی</string>
     <string name="font_default_subtitle">SF Pro Display · وزن‌های اپل موزیک</string>

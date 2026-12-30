@@ -513,6 +513,15 @@ object AppSettings {
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
+    /**
+     * Extra text size, 1 being the phone's own.
+     *
+     * Applied as a multiplier on the density's font scale rather than by
+     * replacing it, so a listener who has already turned text up in Android's
+     * settings keeps that and adds this on top.
+     */
+    val appTextScale = MutableStateFlow(1f)
+
     /** Keep playing similar music once the queue runs out. */
     val autoplay = MutableStateFlow(true)
 
@@ -1311,6 +1320,8 @@ object AppSettings {
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
+        appTextScale.value = prefs.getFloat(KEY_APP_TEXT_SCALE, 1f)
+            .coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         autoPlayOnBluetoothConnection.value = prefs.getBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, false)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
@@ -1866,6 +1877,12 @@ object AppSettings {
     fun setAppFont(value: AppFont) {
         appFont.value = value
         prefs.edit().putString(KEY_APP_FONT, value.name).apply()
+    }
+
+    fun setAppTextScale(value: Float) {
+        val clamped = value.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
+        appTextScale.value = clamped
+        prefs.edit().putFloat(KEY_APP_TEXT_SCALE, clamped).apply()
     }
 
     fun setReduceAnimation(value: Boolean) {
@@ -2879,6 +2896,11 @@ object AppSettings {
     private const val KEY_KARAOKE_BASS = "karaoke_bass_level"
     private const val KEY_KARAOKE_OTHER = "karaoke_other_level"
     private const val KEY_THEME = "theme_mode"
+    /** The smallest and largest text size the setting offers, as multipliers. */
+    const val MIN_TEXT_SCALE = 0.85f
+    const val MAX_TEXT_SCALE = 1.25f
+
+    private const val KEY_APP_TEXT_SCALE = "app_text_scale"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION = "auto_play_on_bluetooth_connection"
