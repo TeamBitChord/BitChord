@@ -687,8 +687,10 @@ internal fun CurrentLyricStrip(
 internal class LyricPlayhead(
     private val position: PlaybackPosition,
     private val offsetMs: State<Int>,
+    /** How far ahead of the reading to draw, where a frame takes that long to reach the screen. */
+    private val leadMs: Int = 0,
 ) {
-    val positionMs: Long get() = adjustedLyricsPosition(position.positionMs, offsetMs.value)
+    val positionMs: Long get() = adjustedLyricsPosition(position.positionMs, offsetMs.value - leadMs)
 
     val sampledAtNanos: Long get() = position.sampledAtNanos
 
@@ -712,9 +714,9 @@ internal class LyricPlayhead(
 }
 
 @Composable
-internal fun rememberLyricPlayhead(position: PlaybackPosition): LyricPlayhead {
+internal fun rememberLyricPlayhead(position: PlaybackPosition, leadMs: Int = 0): LyricPlayhead {
     val offset = PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
-    return remember(position, offset) { LyricPlayhead(position, offset) }
+    return remember(position, offset, leadMs) { LyricPlayhead(position, offset, leadMs) }
 }
 
 private fun nanosToMs(nanos: Long): Double = nanos / 1_000_000.0
@@ -1808,6 +1810,11 @@ internal fun LyricsPanel(
     onRevealControls: () -> Unit,
     onHideControls: () -> Unit,
     translationProgress: State<Float>? = null,
+    /**
+     * The opacity of a line whose middle is this far down the panel, 0 to 1. Fades whole
+     * lines in place of the soft edges, which draw the panel offscreen on every frame.
+     */
+    lineFade: ((Float) -> Float)? = null,
     /** Reports whether the lyric list is mid-scroll, so the player above it
      * can stand down its own swipe gestures for as long as it is. */
     onScrollingChange: (Boolean) -> Unit = {},
@@ -2077,6 +2084,16 @@ internal fun LyricsPanel(
         return
     }
 
+    // Read in the layer block alone, so scrolling moves the fade without recomposing a line.
+    val fadeOf: (Int) -> Float = { index ->
+        lineFade?.let { fade ->
+            val info = listState.layoutInfo
+            info.visibleItemsInfo.firstOrNull { it.index == index }?.let {
+                fade((it.offset - info.viewportStartOffset + it.size / 2f) / info.viewportSize.height)
+            }
+        } ?: 1f
+    }
+
     LazyColumn(
         state = listState,
         modifier = modifier
@@ -2088,7 +2105,7 @@ internal fun LyricsPanel(
             // below takes taps at the initial pass, so while a pick is open it
             // would swallow every choice before the row ever saw it.
             .revealLyricsControlsOnTap(!controlsOpen && !picking, onBottomHalfTap)
-            .fadingEdges(),
+            .then(if (lineFade == null) Modifier.fadingEdges() else Modifier),
         // Each row carries GLOW_ROOM of its own inset for the halo, so the
         // list hands that much back — otherwise the lines would sit a glow's
         // width further apart and further in than they used to.
@@ -2232,7 +2249,7 @@ internal fun LyricsPanel(
                             scaleX = grow
                             scaleY = grow
                             transformOrigin = TransformOrigin(0f, 0.5f)
-                            alpha = lineAlpha * swell
+                            alpha = lineAlpha * swell * fadeOf(index)
                         }
                         .drawBehind {
                             // Read here rather than in composition: the fill
@@ -2331,7 +2348,7 @@ internal fun LyricsPanel(
                         scaleX = scale
                         scaleY = scale
                         transformOrigin = TransformOrigin(if (alignEnd) 1f else 0f, 0.5f)
-                        alpha = lineAlpha
+                        alpha = lineAlpha * fadeOf(index)
                         // Held back against the list's own movement: the list
                         // has already taken this row part of the way, so giving
                         // back what it has not earned yet is what leaves it
