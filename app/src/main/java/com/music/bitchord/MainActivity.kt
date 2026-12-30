@@ -377,6 +377,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.music.bitchord.ui.screens.localizedLabel
 import com.music.bitchord.data.LocalGroups
 import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.UserActivity
 import com.music.bitchord.data.toGroup
 import com.music.bitchord.data.settings.LibraryViewType
 import com.music.bitchord.data.settings.LocalMusicSort
@@ -555,6 +556,11 @@ class MainActivity : AppCompatActivity() {
                 View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
             }
         }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        UserActivity.touched()
     }
 
     /**

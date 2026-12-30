@@ -77,35 +77,41 @@ object InnerTubeXResolver {
 
     private var prefs: ConfigStore? = null
     private var poTokens: TokenProvider? = null
-    private var playerDir: File? = null
     private var warmup: Job? = null
 
     /**
-     * @param filesDir where the preprocessed EJS players are kept.
+     * @param filesDir where versions before InnerTubeX 0.14 kept preprocessed players.
      * @param poTokenProvider the platform's BotGuard minter — the phone's
      *   WebView one. Null where there is none, which leaves the clients that
      *   need a PoToken out of the catalog.
+     * @param awaitQuiet held before the launch warm-up, on devices it would visibly slow.
      */
-    fun init(filesDir: File, store: ConfigStore, poTokenProvider: TokenProvider?) {
+    fun init(
+        filesDir: File,
+        store: ConfigStore,
+        poTokenProvider: TokenProvider?,
+        awaitQuiet: suspend () -> Unit = {},
+    ) {
         prefs = store
         poTokens = poTokenProvider
-        playerDir = File(filesDir, "innertubex_players").apply { mkdirs() }
-        scope.launch {
-            cipherService.setPreprocessedPlayerCache(::readPlayer, ::writePlayer)
-            warm(WARM_DELAY_MS)
+        // InnerTubeX no longer reads these, and they run to megabytes.
+        scope.launch { File(filesDir, "innertubex_players").deleteRecursively() }
+        warm {
+            delay(WARM_DELAY_MS)
+            awaitQuiet()
         }
     }
 
     /**
-     * Pays the cold costs before a track needs them: the player config, the EJS
-     * solver (8.7s in QuickJS when zemer-cipher lacks the player's hash), and the
-     * BotGuard WebView behind WEB_REMIX's PoToken. Measured cold, those put an
-     * age-restricted track 15-20s from first audio when paid on the play path.
+     * Pays the cold costs before a track needs them: the player config, compiling
+     * the player script, and the BotGuard WebView behind WEB_REMIX's PoToken.
+     * InnerTubeX keeps the compiled player in memory only, so every process pays
+     * this once: about 150 MB of allocation and 3.5s of CPU, measured on a desktop.
      */
-    private fun warm(delayMs: Long) {
+    private fun warm(await: suspend () -> Unit = {}) {
         warmup?.cancel()
         warmup = scope.launch {
-            delay(delayMs)
+            await()
             val start = MonotonicClock.nowMs()
             runCatching {
                 innerTube.cookie = Innertube.cookie
@@ -116,29 +122,6 @@ object InnerTubeXResolver {
                 .onFailure { TrackLog.w(TAG, "InnerTubeX warm-up failed: ${it.message}") }
                 .onSuccess { TrackLog.d(TAG, "InnerTubeX warmed in ${MonotonicClock.nowMs() - start}ms") }
         }
-    }
-
-    /**
-     * EJS preprocessed players, kept across processes. Solving a player from
-     * scratch is the 8.7s step; a preprocessed one is reused per player version,
-     * so only the first launch after YouTube rotates its player pays it.
-     */
-    private fun readPlayer(key: String): String? =
-        playerDir?.let { File(it, key) }?.takeIf { it.isFile }?.readText()
-
-    private fun writePlayer(key: String, value: String?) {
-        val dir = playerDir ?: return
-        val file = File(dir, key)
-        if (value == null) {
-            file.delete()
-            return
-        }
-        val tmp = File(dir, "$key.tmp")
-        tmp.writeText(value)
-        tmp.renameTo(file)
-        // Players rotate every few days; only the newest are worth their megabytes.
-        dir.listFiles()?.filter { !it.name.endsWith(".tmp") }?.sortedByDescending { it.lastModified() }
-            ?.drop(KEPT_PLAYERS)?.forEach { it.delete() }
     }
 
     /** The installed PoToken provider, or one that can mint nothing when there is not one. */
@@ -511,7 +494,7 @@ object InnerTubeXResolver {
         signedInFailures = 0
         signedInPausedUntil = 0L
         // A new cookie or visitor means a new player config and PoToken binding.
-        if (prefs != null) warm(0)
+        if (prefs != null) warm()
         _sessionGeneration.update { it + 1 }
     }
 
@@ -555,5 +538,4 @@ object InnerTubeXResolver {
     private const val MAX_REMEMBERED = 64
     /** Off the cold-start path; the first tap on a track is rarely sooner. */
     private const val WARM_DELAY_MS = 2_000L
-    private const val KEPT_PLAYERS = 3
 }

@@ -1,5 +1,6 @@
 package com.music.bitchord.data.innertube
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
@@ -7,6 +8,7 @@ import android.util.Log
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.data.MonotonicClock
 import com.music.bitchord.data.TrackLog
+import com.music.bitchord.data.UserActivity
 import com.music.bitchord.data.YouTubeAddressFamily
 import android.webkit.CookieManager
 import com.music.bitchord.data.innertube.potoken.PoTokenGenerator
@@ -68,6 +70,9 @@ object AndroidStreamHooks {
             createMinter = { PoTokenWebView.getNewPoTokenGenerator(app) },
             available = { webViewSupported },
         )
+        val lowRam = app.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
+        // Opening the app counts: Home is still loading its own pages and covers.
+        UserActivity.touched()
         InnerTubeXResolver.init(
             filesDir = app.filesDir,
             store = object : InnerTubeXResolver.ConfigStore {
@@ -77,6 +82,10 @@ object AndroidStreamHooks {
                 override fun putLong(key: String, value: Long) = prefs.edit().putLong(key, value).apply()
             },
             poTokenProvider = poTokens.asTokenProvider(),
+            awaitQuiet = { if (lowRam) UserActivity.awaitQuiet(WARM_QUIET_MS, WARM_AT_MOST_MS) },
         )
     }
+
+    private const val WARM_QUIET_MS = 4_000L
+    private const val WARM_AT_MOST_MS = 30_000L
 }
