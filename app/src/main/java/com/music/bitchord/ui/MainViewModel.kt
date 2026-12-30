@@ -1970,6 +1970,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * makes no requests for it at all. [rebuild] builds one regardless.
      */
     private fun loadTopPicks(identity: String?, rebuild: Boolean) {
+        if (!TopPicks.shown) return
         topPicksJob?.cancel()
         val file = File(getApplication<Application>().filesDir, TOP_PICKS_FILE)
         val slot = topPicksSlot()
