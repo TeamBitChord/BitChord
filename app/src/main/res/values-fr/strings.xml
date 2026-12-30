@@ -1510,6 +1510,7 @@
     <string name="show_listen_together_button">Afficher le bouton Écouter ensemble</string>
     <string name="show_listen_together_button_subtitle">Si désactivé, le lecteur n\'affiche que le bouton de sortie audio entre les paroles et la file d\'attente</string>
     <string name="font">Police</string>
+    <string name="text_size">Taille du texte</string>
     <string name="font_default">Par défaut</string>
     <string name="font_legacy">Classique</string>
     <string name="font_default_subtitle">SF Pro Display · Graisses d\'Apple Music</string>
@@ -1780,5 +1781,4 @@
     <string name="connect_footer">Fonctionne sur le même réseau Wi-Fi ou Ethernet, sur le point d’accès de ce téléphone et en partage de connexion USB. Un PC associé se reconnecte tout seul, même après un redémarrage ou un changement d’adresse IP.</string>
     <string name="connect_download_pc">Télécharger BitChord pour PC</string>
     <string name="connect_download_pc_subtitle">L’app de bureau, gratuite sur GitHub</string>
-    <string name="text_size">Taille du texte</string>
 </resources>

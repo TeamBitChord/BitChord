@@ -1479,6 +1479,7 @@
     <string name="show_listen_together_button">顯示「一起聽」按鈕</string>
     <string name="show_listen_together_button_subtitle">關閉後，播放器在歌詞和播放佇列之間只顯示音訊輸出按鈕</string>
     <string name="font">字型</string>
+    <string name="text_size">文字大小</string>
     <string name="font_default">預設</string>
     <string name="font_legacy">舊版</string>
     <string name="font_default_subtitle">SF Pro Display · Apple Music 字重</string>
@@ -1714,5 +1715,4 @@
     <string name="disable_artist_video_subtitle">在藝人頁面和首頁精選推薦中顯示靜態照片，而非循環影片</string>
     <string name="keep_screen_on">保持螢幕開啟</string>
     <string name="keep_screen_on_subtitle">開啟「正在播放」時保持螢幕開啟；裝置的螢幕逾時設定不變</string>
-    <string name="text_size">文字大小</string>
 </resources>

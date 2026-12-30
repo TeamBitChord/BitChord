@@ -1509,6 +1509,7 @@
     <string name="show_listen_together_button">Schaltfläche „Gemeinsam hören“ anzeigen</string>
     <string name="show_listen_together_button_subtitle">Wenn aus, zeigt der Player zwischen Liedtexten und Warteschlange nur die Schaltfläche für die Audioausgabe</string>
     <string name="font">Schriftart</string>
+    <string name="text_size">Textgröße</string>
     <string name="font_default">Standard</string>
     <string name="font_legacy">Klassisch</string>
     <string name="font_default_subtitle">SF Pro Display · Schriftschnitte wie bei Apple Music</string>
@@ -1774,5 +1775,4 @@
     <string name="connect_footer">Funktioniert im selben WLAN- oder Ethernet-Netzwerk, über den Hotspot dieses Telefons und per USB-Tethering. Ein gekoppelter PC verbindet sich von selbst wieder, auch nach einem Neustart oder einem Wechsel der IP-Adresse.</string>
     <string name="connect_download_pc">BitChord für PC herunterladen</string>
     <string name="connect_download_pc_subtitle">Die Desktop-App, kostenlos auf GitHub</string>
-    <string name="text_size">Textgröße</string>
 </resources>

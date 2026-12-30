@@ -1486,6 +1486,7 @@
     <string name="show_listen_together_button">显示“一起听”按钮</string>
     <string name="show_listen_together_button_subtitle">关闭后，播放器在歌词和播放队列之间只显示音频输出按钮</string>
     <string name="font">字体</string>
+    <string name="text_size">文字大小</string>
     <string name="font_default">默认</string>
     <string name="font_legacy">旧版</string>
     <string name="font_default_subtitle">SF Pro Display · Apple Music 字重</string>
@@ -1745,5 +1746,4 @@
     <string name="connect_footer">适用于同一 Wi-Fi 或以太网、本手机的热点以及 USB 网络共享。已配对的电脑会自动重新连接，即使重启或 IP 地址变更后也一样。</string>
     <string name="connect_download_pc">下载电脑版 BitChord</string>
     <string name="connect_download_pc_subtitle">桌面应用，在 GitHub 上免费获取</string>
-    <string name="text_size">文字大小</string>
 </resources>

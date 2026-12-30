@@ -388,6 +388,7 @@
     <string name="app_icon_pixel_neon_violet" translatable="false">Pixel Neon Violet</string>
     <string name="theme">Theme</string>
     <string name="font">Font</string>
+    <string name="text_size">Text size</string>
     <string name="font_default">Default</string>
     <string name="font_legacy">Legacy</string>
     <string name="font_default_subtitle">SF Pro Display · Apple Music weights</string>
@@ -1655,5 +1656,4 @@
     <string name="connect_footer">Works on the same Wi-Fi or Ethernet network, on this phone\'s hotspot, and over USB tethering. A paired PC reconnects by itself, even after a restart or an IP address change.</string>
     <string name="connect_download_pc">Download BitChord for PC</string>
     <string name="connect_download_pc_subtitle">The desktop app, free on GitHub</string>
-    <string name="text_size">Text size</string>
 </resources>

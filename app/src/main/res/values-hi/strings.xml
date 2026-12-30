@@ -1509,6 +1509,7 @@
     <string name="show_listen_together_button">साथ में सुनें बटन दिखाएँ</string>
     <string name="show_listen_together_button_subtitle">बंद होने पर, प्लेयर लिरिक्स और कतार के बीच सिर्फ़ ऑडियो आउटपुट बटन दिखाता है</string>
     <string name="font">फ़ॉन्ट</string>
+    <string name="text_size">टेक्स्ट आकार</string>
     <string name="font_default">डिफ़ॉल्ट</string>
     <string name="font_legacy">पुराना</string>
     <string name="font_default_subtitle">SF Pro Display · Apple Music जैसा वज़न</string>
@@ -1774,5 +1775,4 @@
     <string name="connect_footer">यह उसी Wi-Fi या Ethernet नेटवर्क पर, इस फ़ोन के हॉटस्पॉट पर और USB टेदरिंग से काम करता है। पेयर किया गया PC रीस्टार्ट या IP पता बदलने के बाद भी अपने-आप दोबारा कनेक्ट हो जाता है।</string>
     <string name="connect_download_pc">PC के लिए BitChord डाउनलोड करें</string>
     <string name="connect_download_pc_subtitle">डेस्कटॉप ऐप, GitHub पर मुफ़्त</string>
-    <string name="text_size">टेक्स्ट आकार</string>
 </resources>

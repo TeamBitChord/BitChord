@@ -1426,6 +1426,7 @@
     <string name="show_listen_together_button">Hiện nút Listen together</string>
     <string name="show_listen_together_button_subtitle">Khi tắt, trình phát chỉ hiện nút đầu ra âm thanh giữa lời bài hát và hàng đợi</string>
     <string name="font">Phông chữ</string>
+    <string name="text_size">Cỡ chữ</string>
     <string name="font_default">Mặc định</string>
     <string name="font_legacy">Cổ điển</string>
     <string name="font_default_subtitle">SF Pro Display · Độ đậm của Apple Music</string>
@@ -1685,5 +1686,4 @@
     <string name="connect_footer">Hoạt động trên cùng mạng Wi-Fi hoặc Ethernet, qua điểm phát sóng của điện thoại này và chia sẻ kết nối qua USB. Máy tính đã ghép đôi sẽ tự kết nối lại, kể cả sau khi khởi động lại hoặc đổi địa chỉ IP.</string>
     <string name="connect_download_pc">Tải BitChord cho máy tính</string>
     <string name="connect_download_pc_subtitle">Ứng dụng máy tính, miễn phí trên GitHub</string>
-    <string name="text_size">Cỡ chữ</string>
 </resources>

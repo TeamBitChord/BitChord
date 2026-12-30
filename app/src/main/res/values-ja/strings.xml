@@ -1487,6 +1487,7 @@
     <string name="show_listen_together_button">「一緒に聴く」ボタンを表示</string>
     <string name="show_listen_together_button_subtitle">オフにすると、プレーヤーの歌詞と再生キューの間にはオーディオ出力ボタンだけが表示されます</string>
     <string name="font">フォント</string>
+    <string name="text_size">文字サイズ</string>
     <string name="font_default">デフォルト</string>
     <string name="font_legacy">従来</string>
     <string name="font_default_subtitle">SF Pro Display · Apple Music のウェイト</string>
@@ -1746,5 +1747,4 @@
     <string name="connect_footer">同じWi-FiまたはEthernetネットワーク、このスマートフォンのテザリング、USBテザリングで利用できます。ペア設定したPCは、再起動やIPアドレスの変更後も自動で再接続します。</string>
     <string name="connect_download_pc">PC版BitChordをダウンロード</string>
     <string name="connect_download_pc_subtitle">デスクトップアプリ（GitHubで無料）</string>
-    <string name="text_size">文字サイズ</string>
 </resources>

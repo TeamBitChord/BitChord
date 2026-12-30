@@ -1481,6 +1481,7 @@
     <string name="show_listen_together_button">Mostrar botón de Escuchar juntos</string>
     <string name="show_listen_together_button_subtitle">Si está desactivado, el reproductor solo muestra el botón de salida de audio entre la letra y la cola</string>
     <string name="font">Fuente</string>
+    <string name="text_size">Tamaño del texto</string>
     <string name="font_default">Predeterminada</string>
     <string name="font_legacy">Clásica</string>
     <string name="font_default_subtitle">SF Pro Display · Pesos de Apple Music</string>
@@ -1751,5 +1752,4 @@
     <string name="connect_footer">Funciona en la misma red Wi-Fi o Ethernet, en el punto de acceso de este teléfono y mediante anclaje por USB. Un PC vinculado se vuelve a conectar solo, incluso tras reiniciarse o cambiar de dirección IP.</string>
     <string name="connect_download_pc">Descargar BitChord para PC</string>
     <string name="connect_download_pc_subtitle">La app de escritorio, gratis en GitHub</string>
-    <string name="text_size">Tamaño del texto</string>
 </resources>
