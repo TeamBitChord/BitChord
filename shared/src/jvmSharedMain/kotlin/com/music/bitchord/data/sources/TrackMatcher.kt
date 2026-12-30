@@ -459,20 +459,22 @@ object TrackMatcher {
         // upload packaging so search queries and matching work instead of
         // silently returning no results.
         if (words.isEmpty() && bracketSegments.isNotEmpty()) {
-            val restored = bracketSegments.firstOrNull { !isPackagingOnlySegment(it) }
+            val restored = bracketSegments.firstNotNullOfOrNull { segment ->
+                if (isPackagingOnlySegment(segment)) return@firstNotNullOfOrNull null
+                val candidateText = segment.replace(FEATURING, " ")
+                val candidateWords = splitTitleWords(candidateText)
+                if (candidateWords.isEmpty()) null else candidateText to candidateWords
+            }
             if (restored != null) {
-                val restoredText = restored.replace(FEATURING, " ")
-                val restoredWords = splitTitleWords(restoredText)
-                if (restoredWords.isNotEmpty()) {
-                    text = restoredText
-                    words = restoredWords
-                    containsCJK = text.any { Character.UnicodeBlock.of(it) in CJK_BLOCKS }
-                    // Avoid repeating a word in both title and versions when
-                    // the whole title happens to be a version word like "(Live)".
-                    val restoredSet = restoredWords.toSet()
-                    versions.removeAll(restoredSet)
-                    context.removeAll(restoredSet)
-                }
+                val (restoredText, restoredWords) = restored
+                text = restoredText
+                words = restoredWords
+                containsCJK = text.any { Character.UnicodeBlock.of(it) in CJK_BLOCKS }
+                // Avoid repeating a word in both title and versions when
+                // the whole title happens to be a version word like "(Live)".
+                val restoredSet = restoredWords.toSet()
+                versions.removeAll(restoredSet)
+                context.removeAll(restoredSet)
             }
         }
         // "Paniyon Sa Full Song", "Tum Hi Ho Audio" — an upload's trailing

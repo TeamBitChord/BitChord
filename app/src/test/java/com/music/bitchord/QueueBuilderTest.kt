@@ -210,4 +210,13 @@ class QueueBuilderTest {
             ),
         )
     }
+
+    @Test
+    fun `explicit and clean tags do not swallow remix or acoustic markers`() {
+        val original = song("a1", "Kesariya", "Arijit Singh")
+        assertFalse(QueueBuilder.isSameRecording(original, song("r1", "Kesariya (Explicit Remix)", "Arijit Singh")))
+        assertFalse(QueueBuilder.isSameRecording(original, song("r2", "Kesariya (Clean Acoustic)", "Arijit Singh")))
+        assertTrue(QueueBuilder.isSameRecording(original, song("e1", "Kesariya (Explicit Version)", "Arijit Singh")))
+        assertTrue(QueueBuilder.isSameRecording(original, song("c1", "Kesariya (Clean)", "Arijit Singh")))
+    }
 }

@@ -118,7 +118,8 @@ object QueueBuilder {
         .toSet()
 
     private val NOISE = Regex(
-        """\((?:official|music\s+video|m/v|mv|lyric|lyrics|lyrical|letra|audio|video|visuali[sz]er|full\s+song|full\s+video|hd|4k|explicit|clean|sub\.?\s*español)\b[^)]*\)""" +
+        """\((?:official|music\s+video|m/v|mv|lyric|lyrics|lyrical|letra|audio|video|visuali[sz]er|full\s+song|full\s+video|hd|4k|sub\.?\s*español)\b[^)]*\)""" +
+            """|\((?:explicit|clean)(?:\s+(?:version|edit|audio))?\)""" +
             """|\(from\b[^)]*\)""" +
             """|\[[^]]*]""" +
             """|\s[-–—]\s*(?:official(?:\s+music)?\s+video|official\s+audio|music\s+video|video\s+oficial|audio\s+oficial|lyric\s+video|lyrical\s+video|visuali[sz]er|full\s+video|4k\s+video)\b""" +

@@ -306,6 +306,7 @@ internal suspend fun exportLyricsVideo(
         null
     } finally {
         currentOverlay?.release()
+        backdrop?.let { runCatching { it.delete() } }
     }
 }
 
@@ -561,8 +562,13 @@ private suspend fun transform(
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                             handler.removeCallbacks(progressRunnable)
-                            onProgress?.invoke(100)
-                            if (cont.isActive) cont.resume(true)
+                            val validOutput = out.isFile && out.length() > 0L
+                            if (validOutput) {
+                                onProgress?.invoke(100)
+                            } else {
+                                Log.w(TAG, "lyrics video export produced empty file (${profile.width}x${profile.height})")
+                            }
+                            if (cont.isActive) cont.resume(validOutput)
                         }
 
                         override fun onError(

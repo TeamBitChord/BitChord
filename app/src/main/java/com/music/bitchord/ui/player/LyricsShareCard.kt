@@ -333,11 +333,9 @@ internal class LyricsCardPainter internal constructor(
     /** The card at [positionMs] (track time; null for the still card), into [into] when given. */
     fun render(positionMs: Long?, into: Bitmap? = null): Bitmap {
         val target = into?.takeIf { !it.isRecycled && it.isMutable }
-        val bitmap = target ?: Bitmap.createBitmap(
-            width.coerceAtLeast(1),
-            height.coerceAtLeast(1),
-            Bitmap.Config.ARGB_8888,
-        )
+        val safeW = width.coerceAtLeast(1)
+        val safeH = height.coerceAtLeast(1)
+        val bitmap = target ?: Bitmap.createBitmap(safeW, safeH, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.TRANSPARENT)
         val canvas = if (cachedCanvasTarget === bitmap) {
             cachedCanvas!!
@@ -347,7 +345,19 @@ internal class LyricsCardPainter internal constructor(
                 cachedCanvasTarget = bitmap
             }
         }
-        drawOn(canvas, positionMs)
+        if (bitmap.width != safeW || bitmap.height != safeH) {
+            // Scale to fit fallback export surfaces (e.g. 720x1280 for a 1080x1920 card)
+            // instead of drawing unscaled and clipping the right/bottom edges.
+            canvas.save()
+            canvas.scale(bitmap.width.toFloat() / safeW, bitmap.height.toFloat() / safeH)
+            try {
+                drawOn(canvas, positionMs)
+            } finally {
+                canvas.restore()
+            }
+        } else {
+            drawOn(canvas, positionMs)
+        }
         return bitmap
     }
 

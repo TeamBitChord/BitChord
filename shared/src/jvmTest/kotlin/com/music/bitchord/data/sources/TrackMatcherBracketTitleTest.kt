@@ -63,6 +63,13 @@ class TrackMatcherBracketTitleTest {
     }
 
     @Test
+    fun leadingFeaturingBracketDoesNotHideBracketedTitle() {
+        val parts = TrackMatcher.parseTitle("(Feat. Drake) (Nice Dream)", "Radiohead")
+        assertEquals(listOf("nice", "dream"), parts.words)
+        assertEquals("nicedream", parts.core)
+    }
+
+    @Test
     fun nestedBracketsRestoreTitleOnce() {
         val parts = TrackMatcher.parseTitle("((Nice Dream))", "Radiohead")
         assertEquals(listOf("nice", "dream"), parts.words)
