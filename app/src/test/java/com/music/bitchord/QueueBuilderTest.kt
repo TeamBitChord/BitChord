@@ -194,4 +194,20 @@ class QueueBuilderTest {
         )
         assertEquals(listOf("a1", "a2"), extra.map { it.videoId })
     }
+
+    @Test
+    fun `trailing dash video label does not erase a remix marker`() {
+        assertFalse(
+            QueueBuilder.isSameRecording(
+                song("a1", "PASIEMPRE", "Tainy"),
+                song("v1", "PASIEMPRE - Official Music Video (Remix)", "Tainy"),
+            ),
+        )
+        assertFalse(
+            QueueBuilder.isSameRecording(
+                song("a2", "Legends", "Artist"),
+                song("a3", "Legends (MVPs)", "Artist"),
+            ),
+        )
+    }
 }

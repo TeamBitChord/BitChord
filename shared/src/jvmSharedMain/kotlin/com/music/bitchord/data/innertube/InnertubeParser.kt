@@ -1404,8 +1404,9 @@ object InnertubeParser {
                 val primary = halves.firstOrNull() ?: return@forEach
                 val primaryId = primary.s("videoId") ?: return@forEach
                 val chosen = halves.firstOrNull {
-                    if (preferVideo) !it.isAudioTrack() else it.isAudioTrack()
-                }
+                    if (preferVideo) it.musicVideoType().asVideoOrNull() == true
+                    else it.isAudioTrack()
+                } ?: if (preferVideo) halves.firstOrNull { !it.isAudioTrack() } else null
                 if (chosen != null) {
                     replacements[primaryId] = chosen
                 }

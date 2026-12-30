@@ -159,7 +159,10 @@ internal suspend fun exportLyricsVideo(
     val profiles = LyricsVideoProfileSelector.buildFallbackLadder(
         requestedWidth = painter.width,
         requestedHeight = painter.height,
-        caps = LyricsVideoProfileSelector.probeAvcEncoderCaps(),
+        caps = LyricsVideoProfileSelector.probeAvcEncoderCaps(
+            requestedWidth = painter.width,
+            requestedHeight = painter.height,
+        ),
     )
     if (profiles.isEmpty()) return null
     val primary = profiles.first()
@@ -186,7 +189,7 @@ internal suspend fun exportLyricsVideo(
             } catch (error: OutOfMemoryError) {
                 Log.w(TAG, "lyrics video backdrop OOM", error)
                 null
-            } catch (error: Throwable) {
+            } catch (error: Exception) {
                 Log.w(TAG, "lyrics video backdrop failed", error)
                 null
             }
@@ -205,23 +208,38 @@ internal suspend fun exportLyricsVideo(
         }
     } catch (cancelled: CancellationException) {
         throw cancelled
-    } catch (error: Throwable) {
+    } catch (error: Exception) {
         Log.w(TAG, "lyrics video audio lookup failed", error)
         null
     }
 
-    val overlay = try {
-        SyncedOverlay(painter, timeline, primary.width, primary.height)
-    } catch (error: OutOfMemoryError) {
-        Log.w(TAG, "lyrics video overlay OOM (${primary.width}x${primary.height})", error)
-        return null
-    } catch (error: IllegalArgumentException) {
-        Log.w(TAG, "lyrics video overlay invalid dimensions", error)
-        return null
+    var currentOverlay: SyncedOverlay? = null
+    var overlaySize: Pair<Int, Int>? = null
+
+    fun overlayFor(profile: LyricsVideoExportProfile): SyncedOverlay? {
+        val wanted = profile.width to profile.height
+        val existing = currentOverlay
+        if (existing != null && overlaySize == wanted) return existing
+        existing?.release()
+        currentOverlay = null
+        overlaySize = null
+        return try {
+            SyncedOverlay(painter, timeline, profile.width, profile.height).also {
+                currentOverlay = it
+                overlaySize = wanted
+            }
+        } catch (error: OutOfMemoryError) {
+            Log.w(TAG, "lyrics video overlay OOM (${profile.width}x${profile.height})", error)
+            null
+        } catch (error: IllegalArgumentException) {
+            Log.w(TAG, "lyrics video overlay invalid dimensions", error)
+            null
+        }
     }
 
     suspend fun attempt(withAudio: Boolean, profile: LyricsVideoExportProfile): Boolean {
         val audio = if (withAudio) opus ?: return false else null
+        val overlay = overlayFor(profile) ?: return false
         if (backdrop != null) {
             val still = EditedMediaItem.Builder(
                 MediaItem.Builder()
@@ -275,13 +293,19 @@ internal suspend fun exportLyricsVideo(
     }
 
     return try {
+        // Try every export tier with audio first so a 60->30fps or 1080->720p
+        // downgrade never strips the song's audio before lower tiers are tried.
+        if (opus != null) {
+            for (profile in profiles) {
+                if (attempt(withAudio = true, profile = profile)) return out
+            }
+        }
         for (profile in profiles) {
-            if (opus != null && attempt(withAudio = true, profile = profile)) return out
             if (attempt(withAudio = false, profile = profile)) return out
         }
         null
     } finally {
-        overlay.release()
+        currentOverlay?.release()
     }
 }
 
@@ -441,7 +465,7 @@ private suspend fun probeLengthMs(context: Context, url: String): Long? = withCo
         }
     } catch (cancelled: CancellationException) {
         throw cancelled
-    } catch (error: Throwable) {
+    } catch (error: Exception) {
         Log.w(TAG, "clip length probe failed", error)
         null
     } finally {
@@ -556,7 +580,11 @@ private suspend fun transform(
                         }
                     })
                     .build()
-            } catch (error: Throwable) {
+            } catch (error: OutOfMemoryError) {
+                Log.w(TAG, "lyrics video transformer init OOM", error)
+                if (cont.isActive) cont.resume(false)
+                return@suspendCancellableCoroutine
+            } catch (error: Exception) {
                 Log.w(TAG, "lyrics video transformer init failed", error)
                 if (cont.isActive) cont.resume(false)
                 return@suspendCancellableCoroutine
@@ -566,7 +594,17 @@ private suspend fun transform(
             try {
                 transformer.start(composition, out.path)
                 handler.post(progressRunnable)
-            } catch (error: Throwable) {
+            } catch (error: OutOfMemoryError) {
+                handler.removeCallbacks(progressRunnable)
+                runCatching { transformer.cancel() }
+                Log.w(
+                    TAG,
+                    "lyrics video transformer start OOM (${profile.width}x${profile.height}@${profile.frameRate}fps)",
+                    error,
+                )
+                if (cont.isActive) cont.resume(false)
+                return@suspendCancellableCoroutine
+            } catch (error: Exception) {
                 handler.removeCallbacks(progressRunnable)
                 runCatching { transformer.cancel() }
                 Log.w(

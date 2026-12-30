@@ -50,10 +50,19 @@ internal object LyricsVideoProfileSelector {
         val baseH = evenAtLeast(requestedHeight, MIN_DIMENSION)
         val capW = caps?.maxWidth?.takeIf { it >= MIN_DIMENSION }
         val capH = caps?.maxHeight?.takeIf { it >= MIN_DIMENSION }
+        // Many Android hardware AVC encoders report bounds in landscape order
+        // (e.g. 1920x1080) even though they also accept rotated portrait frames
+        // (1080x1920). Match the encoder's short/long bounds to the card's orientation.
+        val orientedCapW = if (capW != null && capH != null) {
+            if (baseW >= baseH) maxOf(capW, capH) else minOf(capW, capH)
+        } else capW
+        val orientedCapH = if (capW != null && capH != null) {
+            if (baseW >= baseH) minOf(capW, capH) else maxOf(capW, capH)
+        } else capH
         val capFps = caps?.maxFrameRate?.takeIf { it > 0 } ?: PREFERRED_FPS
         val capBitrate = caps?.maxBitrate?.takeIf { it > 0 } ?: PREFERRED_BITRATE
 
-        val (primaryW, primaryH) = fitWithin(baseW, baseH, capW, capH)
+        val (primaryW, primaryH) = fitWithin(baseW, baseH, orientedCapW, orientedCapH)
         val primary = LyricsVideoExportProfile(
             width = primaryW,
             height = primaryH,
@@ -68,8 +77,8 @@ internal object LyricsVideoProfileSelector {
             bitrate = min(SAFE_BITRATE, capBitrate),
         )
 
-        val maxShort = min(FALLBACK_MAX_SHORT_EDGE, capW?.coerceAtMost(capH ?: capW) ?: FALLBACK_MAX_SHORT_EDGE)
-        val maxLong = min(FALLBACK_MAX_LONG_EDGE, maxOf(capW ?: FALLBACK_MAX_LONG_EDGE, capH ?: FALLBACK_MAX_LONG_EDGE))
+        val maxShort = min(FALLBACK_MAX_SHORT_EDGE, orientedCapW?.coerceAtMost(orientedCapH ?: orientedCapW) ?: FALLBACK_MAX_SHORT_EDGE)
+        val maxLong = min(FALLBACK_MAX_LONG_EDGE, maxOf(orientedCapW ?: FALLBACK_MAX_LONG_EDGE, orientedCapH ?: FALLBACK_MAX_LONG_EDGE))
         val limitW = if (baseW >= baseH) maxLong else maxShort
         val limitH = if (baseW >= baseH) maxShort else maxLong
         val (safeW, safeH) = fitWithin(baseW, baseH, limitW, limitH)
@@ -109,25 +118,58 @@ internal object LyricsVideoProfileSelector {
             evenAtLeast((h * scale).roundToInt(), MIN_DIMENSION)
     }
 
-    /** Queries the platform's AVC encoder limits, preferring hardware encoders. */
-    fun probeAvcEncoderCaps(): AvcEncoderCaps? = runCatching {
-        val codecs = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-            .filter { it.isEncoder && it.supportedTypes.any { type -> type.equals(MediaFormat.MIMETYPE_VIDEO_AVC, ignoreCase = true) } }
+    /**
+     * Queries the platform's AVC encoder limits, preferring hardware encoders.
+     *
+     * Checks per-resolution frame rates via [getSupportedFrameRatesFor] when
+     * the requested size is supported, because [supportedFrameRates] often
+     * reports a QCIF maximum (e.g. 120+ fps) that fails at 1080p on Android 10.
+     */
+    fun probeAvcEncoderCaps(
+        requestedWidth: Int = 0,
+        requestedHeight: Int = 0,
+    ): AvcEncoderCaps? {
+        val codecs = runCatching {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                .filter { info ->
+                    info.isEncoder && info.supportedTypes.any { type ->
+                        type.equals(MediaFormat.MIMETYPE_VIDEO_AVC, ignoreCase = true)
+                    }
+                }
+        }.getOrNull().orEmpty()
         if (codecs.isEmpty()) return null
-        val selected = codecs.firstOrNull { info ->
+
+        val ordered = codecs.sortedByDescending { info ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 info.isHardwareAccelerated
             } else {
                 !info.name.startsWith("OMX.google.", ignoreCase = true)
             }
-        } ?: codecs.first()
-        val videoCaps = selected.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities
-            ?: return null
-        val maxW = videoCaps.supportedWidths.upper
-        val maxH = videoCaps.supportedHeights.upper
-        val maxFps = videoCaps.supportedFrameRates.upper
-        val maxBitrate = videoCaps.bitrateRange.upper
-        if (maxW < MIN_DIMENSION || maxH < MIN_DIMENSION || maxFps <= 0 || maxBitrate <= 0) null
-        else AvcEncoderCaps(maxW, maxH, maxFps, maxBitrate)
-    }.getOrNull()
+        }
+        val reqW = evenAtLeast(requestedWidth, MIN_DIMENSION).takeIf { requestedWidth >= MIN_DIMENSION }
+        val reqH = evenAtLeast(requestedHeight, MIN_DIMENSION).takeIf { requestedHeight >= MIN_DIMENSION }
+
+        for (info in ordered) {
+            val caps = runCatching {
+                val videoCaps = info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities
+                    ?: return@runCatching null
+                val maxW = videoCaps.supportedWidths.upper
+                val maxH = videoCaps.supportedHeights.upper
+                val maxBitrate = videoCaps.bitrateRange.upper
+                val maxFps = when {
+                    reqW != null && reqH != null && videoCaps.isSizeSupported(reqW, reqH) ->
+                        runCatching { videoCaps.getSupportedFrameRatesFor(reqW, reqH).upper.toInt() }
+                            .getOrDefault(videoCaps.supportedFrameRates.upper)
+                    reqW != null && reqH != null && videoCaps.isSizeSupported(reqH, reqW) ->
+                        runCatching { videoCaps.getSupportedFrameRatesFor(reqH, reqW).upper.toInt() }
+                            .getOrDefault(videoCaps.supportedFrameRates.upper)
+                    else -> videoCaps.supportedFrameRates.upper
+                }
+                if (maxW < MIN_DIMENSION || maxH < MIN_DIMENSION || maxFps <= 0 || maxBitrate <= 0) null
+                else AvcEncoderCaps(maxW, maxH, maxFps, maxBitrate)
+            }.getOrNull()
+            if (caps != null) return caps
+        }
+        return null
+    }
 }

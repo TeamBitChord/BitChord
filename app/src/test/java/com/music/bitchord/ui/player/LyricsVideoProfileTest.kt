@@ -112,4 +112,19 @@ class LyricsVideoProfileTest {
         val ladder = LyricsVideoProfileSelector.buildFallbackLadder(720, 1280, caps)
         assertEquals(listOf(LyricsVideoExportProfile(720, 1280, 30, 2_000_000)), ladder)
     }
+
+    @Test
+    fun `landscape ordered encoder bounds do not shrink rotated portrait card`() {
+        val caps = AvcEncoderCaps(
+            maxWidth = 1920,
+            maxHeight = 1080,
+            maxFrameRate = 30,
+            maxBitrate = 8_000_000,
+        )
+        val ladder = LyricsVideoProfileSelector.buildFallbackLadder(1080, 1920, caps)
+        assertEquals(1080, ladder.first().width)
+        assertEquals(1920, ladder.first().height)
+        assertEquals(30, ladder.first().frameRate)
+        assertEquals(8_000_000, ladder.first().bitrate)
+    }
 }

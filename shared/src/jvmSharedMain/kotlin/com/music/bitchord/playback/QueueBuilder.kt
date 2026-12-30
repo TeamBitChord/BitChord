@@ -118,10 +118,10 @@ object QueueBuilder {
         .toSet()
 
     private val NOISE = Regex(
-        """\((?:official|music\s+video|m/v|mv|lyric|lyrics|lyrical|letra|audio|video|visuali[sz]er|full\s+song|full\s+video|hd|4k|explicit|clean|sub\.?\s*español)[^)]*\)""" +
-            """|\(from[^)]*\)""" +
+        """\((?:official|music\s+video|m/v|mv|lyric|lyrics|lyrical|letra|audio|video|visuali[sz]er|full\s+song|full\s+video|hd|4k|explicit|clean|sub\.?\s*español)\b[^)]*\)""" +
+            """|\(from\b[^)]*\)""" +
             """|\[[^]]*]""" +
-            """|\s[-–—]\s*(?:official(?:\s+music)?\s+video|official\s+audio|music\s+video|video\s+oficial|audio\s+oficial|lyric\s+video|lyrical\s+video|visuali[sz]er|full\s+video|4k\s+video)\b.*$""" +
+            """|\s[-–—]\s*(?:official(?:\s+music)?\s+video|official\s+audio|music\s+video|video\s+oficial|audio\s+oficial|lyric\s+video|lyrical\s+video|visuali[sz]er|full\s+video|4k\s+video)\b""" +
             """|\b(?:official\s+(?:video|audio|music\s+video|m/v)|music\s+video|video\s+oficial|audio\s+oficial|lyrical\s+video|lyric\s+video|full\s+video|4k\s+video)\b""",
         RegexOption.IGNORE_CASE,
     )

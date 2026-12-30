@@ -181,7 +181,7 @@ internal fun AndroidLyricsShareSheet(
         } catch (_: OutOfMemoryError) {
             failed = true
             null
-        } catch (_: Throwable) {
+        } catch (_: Exception) {
             failed = true
             null
         } finally {
@@ -374,7 +374,9 @@ internal fun AndroidLyricsShareSheet(
                                     }
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
-                                } catch (_: Throwable) {
+                                } catch (_: OutOfMemoryError) {
+                                    false
+                                } catch (_: Exception) {
                                     false
                                 } finally {
                                     saving = false
@@ -411,7 +413,9 @@ internal fun AndroidLyricsShareSheet(
                                     }
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
-                                } catch (_: Throwable) {
+                                } catch (_: OutOfMemoryError) {
+                                    null
+                                } catch (_: Exception) {
                                     null
                                 }
                                 if (send == null) {
@@ -540,7 +544,7 @@ private fun CardPreview(
         if (previewBitmap.isRecycled) return@Canvas
         val elapsedUs = elapsedNanos / 1000L
         val at = timeline.trackMsAt(elapsedUs)
-        runCatching { painter.render(at, previewBitmap) }
+        if (runCatching { painter.render(at, previewBitmap) }.isFailure) return@Canvas
         if (previewBitmap.isRecycled) return@Canvas
         drawImage(
             image = previewBitmap.asImageBitmap(),
