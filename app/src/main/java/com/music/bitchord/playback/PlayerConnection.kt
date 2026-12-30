@@ -596,11 +596,35 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
     // events, and the first thing that happens on the way back is a fresh read.
     val foreground = rememberIsForeground()
     LaunchedEffect(controller, state.isPlaying, foreground) {
+        // Over Bluetooth A2DP, Media3's currentPosition only refreshes about
+        // once a second, so a 500 ms poll reads a frozen position then a jump
+        // (~1 s of song in one interval). Extrapolate a frozen reading forward
+        // so the lyric clock sees a steady playhead instead of one that stops
+        // and sprints ahead. The extrapolation uses the actual playback speed
+        // from Media3 rather than assuming 1×, so lyrics stay in step when the
+        // song is playing faster or slower than normal.
+        var lastPosition = Long.MIN_VALUE
+        var lastPositionAtNanos = 0L
+        var lastSpeed = 1.0f
+        var lastSpeedAtNanos = 0L
         while (controller != null && state.isPlaying && foreground) {
-            // The service's own reading when it runs here: in a car the session shows controllers
-            // a steadied position, and this estimate drifted from the song with it.
+            val now = System.nanoTime()
+            val speed = controller.playbackParameters.speed
             val live = StableSessionPlayer.running?.currentPosition ?: controller.currentPosition
-            position.report(live.coerceAtLeast(0L), isPlaying = controller.isPlaying)
+            val reported = if (live == lastPosition) {
+                extrapolatePosition(lastPosition, lastPositionAtNanos, lastSpeed, lastSpeedAtNanos, speed, now)
+            } else {
+                lastPosition = live
+                lastPositionAtNanos = now
+                lastSpeed = speed
+                lastSpeedAtNanos = now
+                live
+            }
+            position.report(reported.coerceAtLeast(0L), isPlaying = controller.isPlaying)
+            if (live == lastPosition) {
+                lastSpeed = speed
+                lastSpeedAtNanos = now
+            }
             val duration = controller.duration.coerceAtLeast(0L)
             if (duration != state.durationMs) state = state.copy(durationMs = duration)
             delay(500)
@@ -1103,3 +1127,34 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
  */
 internal fun queueStartIndex(requestedIndex: Int, itemCount: Int, shuffled: Boolean): Int =
     if (shuffled) 0 else requestedIndex.coerceIn(0, itemCount - 1)
+
+/**
+ * Extrapolates a frozen playback position forward by [now] - [lastPositionAtNanos],
+ * accounting for possible playback-speed changes between those two moments.
+ *
+ * When Media3 reports a stale position (unchanged from the last poll), the song
+ * has still been playing. We estimate where it is now by advancing [lastPosition]
+ * at the observed playback speed. If the speed changed during the stale interval,
+ * we split the elapsed time at [lastSpeedAtNanos] — the last moment we observed
+ * a speed value — so time before the speed change uses the old speed and time
+ * after uses the new one. This avoids retroactively applying the newest speed to
+ * elapsed time that occurred at a different speed.
+ *
+ * When [lastSpeedAtNanos] equals [lastPositionAtNanos] (speed was observed at the
+ * same moment the position was anchored), the entire interval uses [currentSpeed],
+ * which is equivalent to the simpler single-speed calculation.
+ */
+fun extrapolatePosition(
+    lastPosition: Long,
+    lastPositionAtNanos: Long,
+    lastSpeed: Float,
+    lastSpeedAtNanos: Long,
+    currentSpeed: Float,
+    now: Long
+): Long {
+    val part1Ns = lastSpeedAtNanos - lastPositionAtNanos
+    val part2Ns = now - lastSpeedAtNanos
+    val part1Ms = part1Ns * lastSpeed.toDouble() / 1_000_000.0
+    val part2Ms = part2Ns * currentSpeed.toDouble() / 1_000_000.0
+    return lastPosition + (part1Ms + part2Ms).toLong()
+}
