@@ -1793,8 +1793,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var exploreRequested = false
 
-    /** Call when the Explore tab becomes visible; loads it the first time. */
-    fun onExploreShown() {
+    /** Whether every category's cover is fetched up front, or each as its card asks; see [fillMoodGenreArtwork]. */
+    private var allMoodArtwork = true
+
+    /**
+     * Call when the Explore tab becomes visible; loads it the first time.
+     * Without [allArtwork] the screen asks for each card's cover itself.
+     */
+    fun onExploreShown(allArtwork: Boolean = true) {
+        allMoodArtwork = allArtwork
         if (!exploreRequested) loadExplore()
     }
 
@@ -1841,7 +1848,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             onFailure = { UiState.Error(it.friendly()) },
         )
         _explore.value = state
-        (state as? UiState.Success)?.data?.let(::loadMoodGenreArtwork)
+        if (allMoodArtwork) (state as? UiState.Success)?.data?.let(::loadMoodGenreArtwork)
     }
 
     /**
@@ -1851,27 +1858,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun loadMoodGenreArtwork(sections: List<MoodGenreSection>) {
         viewModelScope.launch {
-            val limiter = Semaphore(4)
-            coroutineScope {
-                sections.flatMap(MoodGenreSection::items).forEach { item ->
-                    launch {
-                        val artwork = limiter.withPermit {
-                            YtMusicRepository.moodGenreArtwork(item.browseId, item.params).getOrNull()
-                        } ?: return@launch
-                        val current = (_explore.value as? UiState.Success)?.data ?: return@launch
-                        _explore.value = UiState.Success(current.map { section ->
-                            section.copy(items = section.items.map { currentItem ->
-                                if (currentItem.browseId == item.browseId && currentItem.params == item.params) {
-                                    currentItem.copy(thumbnailUrl = artwork)
-                                } else {
-                                    currentItem
-                                }
-                            })
-                        })
-                    }
-                }
+            sections.flatMap(MoodGenreSection::items).forEach { item ->
+                launch { fillMoodGenreArtwork(item) }
             }
         }
+    }
+
+    private val moodArtworkLimiter = Semaphore(4)
+
+    /** Puts [item]'s cover on its card. Each one costs a whole category page, so a slow device asks only for those on screen. */
+    suspend fun fillMoodGenreArtwork(item: MoodGenre) {
+        if (item.thumbnailUrl != null) return
+        val artwork = moodArtworkLimiter.withPermit {
+            YtMusicRepository.moodGenreArtwork(item.browseId, item.params).getOrNull()
+        } ?: return
+        val current = (_explore.value as? UiState.Success)?.data ?: return
+        _explore.value = UiState.Success(current.map { section ->
+            section.copy(items = section.items.map { currentItem ->
+                if (currentItem.browseId == item.browseId && currentItem.params == item.params) {
+                    currentItem.copy(thumbnailUrl = artwork)
+                } else {
+                    currentItem
+                }
+            })
+        })
     }
 
     fun openMoodGenre(item: MoodGenre) {

@@ -60,7 +60,7 @@ fun TvExploreScreen(
     onNavigateToNowPlaying: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LaunchedEffect(Unit) { viewModel.onExploreShown() }
+    LaunchedEffect(Unit) { viewModel.onExploreShown(allArtwork = false) }
     val selected by viewModel.selectedMoodGenre.collectAsState()
     val mood = selected
     if (mood == null) {
@@ -68,6 +68,7 @@ fun TvExploreScreen(
         TvMoodGrid(
             state = explore,
             onCategory = viewModel::openMoodGenre,
+            onCardShown = viewModel::fillMoodGenreArtwork,
             onRetry = { viewModel.loadExplore() },
             modifier = modifier,
         )
@@ -88,6 +89,7 @@ fun TvExploreScreen(
 private fun TvMoodGrid(
     state: UiState<List<MoodGenreSection>>,
     onCategory: (MoodGenre) -> Unit,
+    onCardShown: suspend (MoodGenre) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -123,6 +125,7 @@ private fun TvMoodGrid(
             is UiState.Success -> {
                 val moods = state.data.flatMap(MoodGenreSection::items).distinctBy { it.browseId to it.params }
                 items(moods, key = { "${it.browseId}|${it.params}" }) { item ->
+                    LaunchedEffect(item.browseId, item.params) { onCardShown(item) }
                     TvMoodCard(item = item, onClick = { onCategory(item) })
                 }
             }
