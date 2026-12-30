@@ -690,11 +690,17 @@ object YtMusicRepository {
      * What YouTube Music would play on after [videoId]. Feeds AutoPlay; the
      * seed track itself comes back first, so callers filter what they have.
      * [preferVideo] takes each song YouTube pairs with its music video as the
-     * video — a station played on from a video stays videos.
+     * video — a station played on from a video stays videos; otherwise each
+     * pair collapses to its audio track so both versions are never queued
+     * back-to-back.
      */
     suspend fun radio(videoId: String, preferVideo: Boolean = false): Result<List<Song>> =
         call("radio:$videoId:$preferVideo") {
-            InnertubeParser.parseWatchQueue(Innertube.next(videoId), preferVideo = preferVideo)
+            InnertubeParser.parseWatchQueue(
+                Innertube.next(videoId),
+                preferAudio = !preferVideo,
+                preferVideo = preferVideo,
+            )
         }
 
     /**
