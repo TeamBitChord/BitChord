@@ -16,7 +16,10 @@ class TvStartup : Initializer<Unit> {
         TvSettings.init(context)
         TvUsbMusic.install()
         // A looping canvas clip at 24 fps is plenty behind the player and spares the TV GPU.
-        if (DeviceType.isTv(context)) CanvasPlaybackLimits.maxFrameRate = 24
+        if (DeviceType.isTv(context)) {
+            CanvasPlaybackLimits.maxFrameRate = 24
+            CanvasPlaybackLimits.maxSizePx = 720
+        }
     }
 
     override fun dependencies(): List<Class<out Initializer<*>>> = emptyList()

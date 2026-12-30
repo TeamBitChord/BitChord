@@ -59,6 +59,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import com.music.bitchord.ui.graphics.FADE_CURVE_STOPS
 import com.music.bitchord.ui.graphics.smootherStep
@@ -1172,11 +1173,27 @@ internal fun mimeTypeOf(url: String): String? {
     }
 }
 
+private const val CANVAS_BUFFER_MS = 5_000
+private const val CANVAS_BUFFER_BYTES = 8 * 1024 * 1024
+
 /** Shared by the displayed clip and the AutoMix standby; silent and no audio focus. */
 internal fun newCanvasDecoder(context: Context): ExoPlayer {
     val player = ExoPlayer.Builder(context)
         .setMediaSourceFactory(
             DefaultMediaSourceFactory(CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client))),
+        )
+        // Media3 lets video buffer 50 seconds and 131 MB, all of it on the Java heap: one
+        // high-bitrate clip could run a 128 MB app out of memory. A loop replays from [CanvasCache].
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    CANVAS_BUFFER_MS,
+                    CANVAS_BUFFER_MS,
+                    DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+                    DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                )
+                .setTargetBufferBytes(CANVAS_BUFFER_BYTES)
+                .build(),
         )
         .build()
     try {
@@ -1185,6 +1202,7 @@ internal fun newCanvasDecoder(context: Context): ExoPlayer {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
             .apply { CanvasPlaybackLimits.maxFrameRate?.let(::setMaxVideoFrameRate) }
+            .apply { CanvasPlaybackLimits.maxSizePx?.let { setMaxVideoSize(it, it) } }
             .build()
         return player
     } catch (e: Exception) {
@@ -1259,4 +1277,8 @@ private fun AndroidCanvasVideoContents(spec: CanvasVideoSpec, modifier: Modifier
 object CanvasPlaybackLimits {
     @Volatile
     var maxFrameRate: Int? = null
+
+    /** The same for width and height: the TV shows a clip no larger than its cover. */
+    @Volatile
+    var maxSizePx: Int? = null
 }
