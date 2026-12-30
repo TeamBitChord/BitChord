@@ -81,6 +81,7 @@ fun TvSettingsScreen(
     val loudness by AppSettings.loudnessNormalization.collectAsState()
     val usbDac by AppSettings.preferUsbDac.collectAsState()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsState()
+    val lyricsOffset by AppSettings.lyricsOffsetMs.collectAsState()
     val lyricsSources by AppSettings.lyricsSources.collectAsState()
     val canvas by AppSettings.animatedCanvas.collectAsState()
     val lyricsCanvas by TvSettings.tvLyricsCanvasEnabled.collectAsState()
@@ -241,6 +242,18 @@ fun TvSettingsScreen(
             }
             item {
                 TvListRow(
+                    title = "Lyrics Timing",
+                    value = when {
+                        lyricsOffset < 0 -> "${-lyricsOffset} ms earlier"
+                        lyricsOffset > 0 -> "$lyricsOffset ms later"
+                        else -> "In step"
+                    },
+                    onFocused = { blurb = "If lyrics trail the song on this TV, show them earlier. Select to step through." },
+                    onClick = { AppSettings.setLyricsOffsetMs(nextLyricsTiming(lyricsOffset)) },
+                )
+            }
+            item {
+                TvListRow(
                     title = "Lyrics Sources",
                     value = "${lyricsSources.size} On",
                     onFocused = { blurb = "Choose which lyric databases to ask, and in what order." },
@@ -380,3 +393,9 @@ fun TvSettingsScreen(
 }
 
 private fun onOff(value: Boolean) = if (value) "On" else "Off"
+
+private val LyricsTimings = listOf(0, -100, -200, -300, -400, -500, 300, 200, 100)
+
+/** The step after [current]: earlier first, as a TV's picture usually runs behind its sound. */
+internal fun nextLyricsTiming(current: Int): Int =
+    LyricsTimings[(LyricsTimings.indexOf(current) + 1) % LyricsTimings.size]

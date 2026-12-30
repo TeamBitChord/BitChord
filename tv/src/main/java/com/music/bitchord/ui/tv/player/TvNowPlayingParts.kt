@@ -53,9 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -257,26 +254,7 @@ internal fun TvNowPlayingStage(
                 modifier = Modifier
                     .padding(start = sideStart + sideSize + 51.dp, end = 38.dp)
                     .fillMaxHeight()
-                    .graphicsLayer {
-                        alpha = side
-                        // Offscreen only while the mask is in use; otherwise the
-                        // lyrics draw straight to the screen as usual.
-                        compositingStrategy = if (underControls > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-                    }
-                    .drawWithContent {
-                        drawContent()
-                        if (underControls > 0f) {
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    0f to Color.Black,
-                                    0.56f to Color.Black,
-                                    0.74f to Color.Black.copy(alpha = 1f - underControls),
-                                    1f to Color.Black.copy(alpha = 1f - underControls),
-                                ),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        }
-                    },
+                    .graphicsLayer { alpha = side },
             ) {
                 // The shared panel's type is sized for a phone held at arm's
                 // length. Shrink only the glyphs: density stays whole, so its
@@ -294,6 +272,8 @@ internal fun TvNowPlayingStage(
                         isPlaying = isPlaying,
                         onSeekToLine = onSeek,
                         centerFocus = true,
+                        lineFade = { lyricFadeUnderControls(it, underControls) },
+                        leadMs = LYRIC_LEAD_MS,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -307,6 +287,13 @@ internal fun TvNowPlayingStage(
 // ─────────────────────────────────────────────────────────────────────────────
 
 private const val LYRIC_FONT_SCALE = 0.8f
+
+/** From a frame's start to the screen on a slow TV: 48 ms to draw, measured, and one refresh to show. */
+private const val LYRIC_LEAD_MS = 65
+
+/** A line's opacity, [y] of the way down the panel: gone by the transport, as far as that is up. */
+internal fun lyricFadeUnderControls(y: Float, underControls: Float): Float =
+    1f - underControls * ((y - 0.56f) / 0.18f).coerceIn(0f, 1f)
 
 private val TransportScrim = Brush.verticalGradient(
     0f to Color.Transparent,

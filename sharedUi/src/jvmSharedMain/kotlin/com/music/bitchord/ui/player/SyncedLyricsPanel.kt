@@ -20,12 +20,16 @@ fun SyncedLyricsPanel(
     onSeekToLine: (Long) -> Unit,
     /** See [LyricsPanel]'s own: the sung line held mid-panel, not at its top. */
     centerFocus: Boolean = false,
+    /** See [LyricsPanel]'s own. */
+    lineFade: ((Float) -> Float)? = null,
+    /** See [LyricPlayhead]'s own. */
+    leadMs: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     LyricsPanel(
         lines = lines,
         trackKey = trackKey,
-        playhead = rememberLyricPlayhead(position),
+        playhead = rememberLyricPlayhead(position, leadMs),
         looking = looking,
         isPlaying = isPlaying,
         onSeekToLine = onSeekToLine,
@@ -33,6 +37,7 @@ fun SyncedLyricsPanel(
         onRevealControls = {},
         onHideControls = {},
         centerFocus = centerFocus,
+        lineFade = lineFade,
         modifier = modifier,
     )
 }
