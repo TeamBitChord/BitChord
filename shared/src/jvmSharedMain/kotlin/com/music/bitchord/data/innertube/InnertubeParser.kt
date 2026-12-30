@@ -1402,10 +1402,15 @@ object InnertubeParser {
             collectRenderers(root, "playlistPanelVideoWrapperRenderer").forEach { wrapper ->
                 val halves = wrapperRenderers(wrapper)
                 val primary = halves.firstOrNull() ?: return@forEach
-                val audio = halves.firstOrNull { if (preferVideo) !it.isAudioTrack() else it.isAudioTrack() }
-                    ?: return@forEach
                 val primaryId = primary.s("videoId") ?: return@forEach
-                replacements[primaryId] = audio
+                val chosen = halves.firstOrNull {
+                    if (preferVideo) !it.isAudioTrack() else it.isAudioTrack()
+                }
+                if (chosen != null) {
+                    replacements[primaryId] = chosen
+                }
+                // A wrapper pairs two versions of the same track; never emit
+                // both halves back-to-back into a watch queue.
                 halves.filter { it !== primary }.mapNotNullTo(dropped) { it.s("videoId") }
             }
         }
@@ -1431,23 +1436,39 @@ object InnertubeParser {
         // Those same runs link out to the artist and album pages, which is
         // how a track started from the queue knows where it came from.
         val credits = creditsOf(bylineRuns)
+        val thumbnails = renderer.o("thumbnail").a("thumbnails")
+        val musicVideoType = renderer.musicVideoType()
+        val isPodcast = musicVideoType == MUSIC_VIDEO_TYPE_PODCAST_EPISODE
+        // Prefer YouTube's explicit musicVideoType (ATV = audio, OMV/UGC = video),
+        // falling back to thumbnail aspect ratio and localized view-count text
+        // when the field is absent. Checking English "views" alone missed music
+        // videos in non-English locales and let them slip past audio-only AutoPlay.
+        val isVideo = !isPodcast && (
+            musicVideoType.asVideoOrNull()
+                ?: (thumbnails.isNotSquare() || byline.any(::isViewCountRun))
+        )
         return Song(
             videoId = videoId,
             title = title,
             artist = artist,
-            thumbnailUrl = renderer.o("thumbnail").a("thumbnails").best(),
+            thumbnailUrl = thumbnails.best(),
             durationText = renderer.o("lengthText").runs().takeIf { it.isNotBlank() },
             artistId = credits.artistId,
             artists = completeArtistCredits(artist.orEmpty(), credits.artists),
             albumId = credits.albumId,
             albumName = credits.albumName,
-            // A catalogue track is credited "Artist • Album • Year"; the
-            // matching music video is "Artist • 417M views • 2.4M likes".
-            isVideo = byline.any { it.contains("views", ignoreCase = true) },
-            isPodcast = renderer.musicVideoType() == MUSIC_VIDEO_TYPE_PODCAST_EPISODE,
+            isVideo = isVideo,
+            isPodcast = isPodcast,
             isExplicit = renderer.hasExplicitBadge(),
         )
     }
+
+    private fun isViewCountRun(text: String): Boolean = VIEW_COUNT_LABEL.containsMatchIn(text)
+
+    private val VIEW_COUNT_LABEL = Regex(
+        """\b(?:views?|reproducciones|visualizaciones|vistas|vues|aufrufe|visualizações|visualizzazioni|weergaven|wyświetleń|görüntüleme|tontonan|lượt xem)\b|просмотр|回視聴|조회|次觀看|次观看|बार देखा""",
+        RegexOption.IGNORE_CASE,
+    )
 
     /**
      * The other version of [videoId] as YouTube Music itself pairs it — the
