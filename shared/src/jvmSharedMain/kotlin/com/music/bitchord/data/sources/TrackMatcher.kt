@@ -391,18 +391,25 @@ object TrackMatcher {
         text = text.replace(PT_BR_FEATURING, " ")
 
         // Bracketed asides, innermost first: "(From "Satyamev Jayate")",
-        // "[Official Audio]", "(Live at Wembley)".
+        // "[Official Audio]", "(Live at Wembley)". Remember the raw segments
+        // so a title written *entirely* inside brackets — "(Nice Dream)",
+        // "(sic)", "「夜に駆ける」" — can be restored if nothing survives outside.
+        val bracketSegments = mutableListOf<String>()
         repeat(BRACKET_PASSES) {
             if (!BRACKETED.containsMatchIn(text)) return@repeat
             text = BRACKETED.replace(text) { match ->
-                classify(match.groupValues[1], versions, context)
+                val inner = match.groupValues[1]
+                if (inner.isNotBlank()) bracketSegments += inner
+                classify(inner, versions, context)
                 " "
             }
         }
         // An unbalanced bracket — a title truncated mid-aside — takes the rest
         // of the line with it rather than leaving half an aside in the core.
         text.indexOfFirst { it == '(' || it == '[' }.takeIf { it >= 0 }?.let { open ->
-            classify(text.substring(open), versions, context)
+            val tail = text.substring(open + 1)
+            if (tail.isNotBlank()) bracketSegments += tail
+            classify(tail, versions, context)
             text = text.substring(0, open)
         }
 
@@ -421,10 +428,11 @@ object TrackMatcher {
             text = if (isArtistName(head, artist)) {
                 classify(head, versions, context)
                 tail
-            } else if (!hasFilingLatin(head) && hasFilingLatin(tail) && !isArtistName(tail, artist)) {
+            } else if (head.isNotBlank() && !hasFilingLatin(head) && hasFilingLatin(tail) && !isArtistName(tail, artist)) {
                 // "紅蓮華 - LiSA" is the title and its artist, not a
                 // transliteration: the Latin tail only takes over when it
-                // isn't just the credit.
+                // isn't just the credit. A blank head (from a bracketed title
+                // stripped above) is also not a transliteration.
                 classify(head, versions, context)
                 tail
             } else {
@@ -441,11 +449,34 @@ object TrackMatcher {
         // words. Standard word splitting and non-alphanumeric filtering fragment
         // these titles into empty or broken strings, so CJK titles keep their
         // raw character sequence intact (stripping only punctuation and whitespace).
-        val containsCJK = text.any { Character.UnicodeBlock.of(it) in CJK_BLOCKS }
+        var containsCJK = text.any { Character.UnicodeBlock.of(it) in CJK_BLOCKS }
 
-        var words = text.split(WORD_SPLIT)
-            .map { it.replace(NON_ALNUM, "") }
-            .filter { it.isNotEmpty() && it !in JOINING_WORDS }
+        var words = splitTitleWords(text)
+
+        // When the entire title sat inside brackets — e.g. "(Nice Dream)",
+        // "(sic)", "[46 & 2]", or "「夜に駆ける」" — stripping brackets leaves
+        // nothing outside. Restore the first bracket segment that is not pure
+        // upload packaging so search queries and matching work instead of
+        // silently returning no results.
+        if (words.isEmpty() && bracketSegments.isNotEmpty()) {
+            val restored = bracketSegments.firstNotNullOfOrNull { segment ->
+                if (isPackagingOnlySegment(segment)) return@firstNotNullOfOrNull null
+                val candidateText = segment.replace(FEATURING, " ")
+                val candidateWords = splitTitleWords(candidateText)
+                if (candidateWords.isEmpty()) null else candidateText to candidateWords
+            }
+            if (restored != null) {
+                val (restoredText, restoredWords) = restored
+                text = restoredText
+                words = restoredWords
+                containsCJK = text.any { Character.UnicodeBlock.of(it) in CJK_BLOCKS }
+                // Avoid repeating a word in both title and versions when
+                // the whole title happens to be a version word like "(Live)".
+                val restoredSet = restoredWords.toSet()
+                versions.removeAll(restoredSet)
+                context.removeAll(restoredSet)
+            }
+        }
         // "Paniyon Sa Full Song", "Tum Hi Ho Audio" — an upload's trailing
         // label, printed without brackets to hang it on. The unambiguous take
         // markers get the same treatment ("Kizuna No Kiseki Instrumental"):
@@ -476,6 +507,29 @@ object TrackMatcher {
             versions = versions,
             context = context,
         )
+    }
+
+    private fun splitTitleWords(text: String): List<String> = text
+        .split(WORD_SPLIT)
+        .map { it.replace(NON_ALNUM, "") }
+        .filter { it.isNotEmpty() && it !in JOINING_WORDS }
+
+    /**
+     * True when a bracketed segment carries only upload packaging, neutral
+     * edition labels, or release years — e.g. `(Official Video)`, `[Explicit]`,
+     * `(Remastered 2009)` — and must not be promoted into a track title.
+     */
+    private fun isPackagingOnlySegment(segment: String): Boolean {
+        val tokens = segment.split(WORD_SPLIT)
+            .map { it.replace(NON_ALNUM, "") }
+            .filter { it.isNotEmpty() }
+        if (tokens.isEmpty()) return true
+        if (tokens.joinToString("") in NEUTRAL_SEGMENTS) return true
+        return tokens.all { token ->
+            token in NOISE_WORDS ||
+                token in JOINING_WORDS ||
+                RELEASE_YEAR.matches(token)
+        }
     }
 
     /**
@@ -1025,4 +1079,7 @@ object TrackMatcher {
 
     /** Dropped from the core so that "Jack and Jill" and "Jack & Jill" are one title. */
     private val JOINING_WORDS = setOf("and")
+
+    /** Four-digit release years inside packaging brackets such as `(Remastered 2009)`. */
+    private val RELEASE_YEAR = Regex("""^(?:19|20)\d{2}$""")
 }
