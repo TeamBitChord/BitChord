@@ -29,7 +29,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -166,6 +168,7 @@ internal fun AndroidLyricsShareSheet(
         exported?.takeIf { it.first == look && it.second.exists() }?.let { return it.second }
         exporting = true
         exportProgress = 0
+        failed = false
         return try {
             // The export lays its own background — the clip, or the backdrop —
             // so the card it is handed is always the bare one.
@@ -173,6 +176,14 @@ internal fun AndroidLyricsShareSheet(
             exportLyricsVideo(context, request, clip, overlay, portrait = story) { progress ->
                 exportProgress = progress
             }?.also { exported = look to it }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: OutOfMemoryError) {
+            failed = true
+            null
+        } catch (_: Exception) {
+            failed = true
+            null
         } finally {
             exporting = false
             exportProgress = null
@@ -361,6 +372,12 @@ internal fun AndroidLyricsShareSheet(
                                     } else {
                                         saveToGallery(context, drawn, request.song.title, LYRICS_FILE_PREFIX)
                                     }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: OutOfMemoryError) {
+                                    false
+                                } catch (_: Exception) {
+                                    false
                                 } finally {
                                     saving = false
                                 }
@@ -388,18 +405,32 @@ internal fun AndroidLyricsShareSheet(
                         if (drawn != null) {
                             haptics.play(Haptic.Tap)
                             scope.launch {
-                                val send = if (isVideo) {
-                                    videoFile()?.let { shareVideoIntent(context, it) }
-                                } else {
-                                    cacheForSharing(context, drawn, LYRICS_FILE_NAME)?.let(::sendIntent)
+                                val send = try {
+                                    if (isVideo) {
+                                        videoFile()?.let { shareVideoIntent(context, it) }
+                                    } else {
+                                        cacheForSharing(context, drawn, LYRICS_FILE_NAME)?.let(::sendIntent)
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: OutOfMemoryError) {
+                                    null
+                                } catch (_: Exception) {
+                                    null
                                 }
                                 if (send == null) {
                                     failed = true
                                     saved = false
                                 } else {
-                                    context.startActivity(
-                                        Intent.createChooser(send, context.getString(R.string.share_your_lyrics)),
-                                    )
+                                    val launched = runCatching {
+                                        context.startActivity(
+                                            Intent.createChooser(send, context.getString(R.string.share_your_lyrics)),
+                                        )
+                                    }.isSuccess
+                                    if (!launched) {
+                                        failed = true
+                                        saved = false
+                                    }
                                 }
                             }
                         }
@@ -490,12 +521,31 @@ private fun CardPreview(
         while (true) withFrameNanos { elapsedNanos = (it - start) % lengthNanos }
     }
     val previewBitmap = remember(painter) {
-        Bitmap.createBitmap(painter.width, painter.height, Bitmap.Config.ARGB_8888)
+        runCatching {
+            Bitmap.createBitmap(
+                painter.width.coerceAtLeast(1),
+                painter.height.coerceAtLeast(1),
+                Bitmap.Config.ARGB_8888,
+            )
+        }.getOrNull()
+    }
+    DisposableEffect(previewBitmap) {
+        onDispose {
+            if (previewBitmap != null && !previewBitmap.isRecycled) {
+                previewBitmap.recycle()
+            }
+        }
+    }
+    if (previewBitmap == null) {
+        Image(bitmap = card.asImageBitmap(), contentDescription = description, modifier = modifier)
+        return
     }
     Canvas(modifier.semantics { contentDescription = description }) {
+        if (previewBitmap.isRecycled) return@Canvas
         val elapsedUs = elapsedNanos / 1000L
         val at = timeline.trackMsAt(elapsedUs)
-        painter.render(at, previewBitmap)
+        if (runCatching { painter.render(at, previewBitmap) }.isFailure) return@Canvas
+        if (previewBitmap.isRecycled) return@Canvas
         drawImage(
             image = previewBitmap.asImageBitmap(),
             dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
