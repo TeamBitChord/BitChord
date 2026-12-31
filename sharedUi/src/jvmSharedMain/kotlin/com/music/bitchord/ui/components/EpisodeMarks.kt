@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -62,8 +61,7 @@ internal fun BoxScope.EpisodeProgressBar(mark: EpisodeMark) {
             .height(3.dp)
             .clip(CircleShape)
             // Dark under-track: the fill must read over light artwork too.
-            .background(Color.Black.copy(alpha = 0.55f))
-            .clearAndSetSemantics {},
+            .background(Color.Black.copy(alpha = 0.55f)),
     ) {
         Box(
             Modifier

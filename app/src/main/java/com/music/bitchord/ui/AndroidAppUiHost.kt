@@ -1,6 +1,7 @@
 package com.music.bitchord.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -14,8 +15,6 @@ import com.music.bitchord.download.Downloads
 import com.music.bitchord.playback.EpisodeProgressStore
 import com.music.bitchord.playback.podcast.EpisodeMark
 import com.music.bitchord.playback.podcast.episodeMark
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 
 /** The shared pages' settings and downloads, answered from the phone's own stores. */
 object AndroidAppUiHost : AppUiHost {
@@ -31,10 +30,9 @@ object AndroidAppUiHost : AppUiHost {
 
     @Composable
     override fun episodeMark(videoId: String): EpisodeMark {
-        // Only this episode's mark: a save of another episode must not redraw this row.
-        val marks = remember(videoId) { EpisodeProgressStore.changes.map { episodeMark(it[videoId]) }.distinctUntilChanged() }
-        val mark by marks.collectAsStateWithLifecycle(episodeMark(EpisodeProgressStore.changes.value[videoId]))
-        return mark
+        val all = EpisodeProgressStore.changes.collectAsStateWithLifecycle()
+        // Derived: a save of another episode must not redraw this row.
+        return remember(videoId) { derivedStateOf { episodeMark(all.value[videoId]) } }.value
     }
 
     override suspend fun releaseMotion(album: String, artist: String): CanvasArtwork? {
