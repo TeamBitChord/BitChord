@@ -445,7 +445,8 @@ private class OverAnchor(private val outset: Int) : PopupPositionProvider {
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val x = (anchorBounds.right + outset - popupContentSize.width)
+        // Right to left, the mic is on the left and the panel grows the other way.
+        val x = (if (layoutDirection == LayoutDirection.Ltr) anchorBounds.right + outset - popupContentSize.width else anchorBounds.left - outset)
             .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
         return IntOffset(x, (anchorBounds.bottom - popupContentSize.height).coerceAtLeast(0))
     }
