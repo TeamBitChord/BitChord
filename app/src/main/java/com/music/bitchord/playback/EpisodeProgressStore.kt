@@ -69,7 +69,7 @@ object EpisodeProgressStore {
     }
 
     private fun save() {
-        // shortcut: re-encodes every entry (≤ 500, a few ms) per save, every 10 s at most; batch if saves get hotter.
+        // shortcut: re-encodes every entry (≤ 500, a few ms) per save, every 5 s while one plays; batch if saves get hotter.
         prefs.edit().putString(KEY, Json.encodeToString(episodes as Map<String, EpisodeProgress>)).apply()
         _changes.value = episodes.toMap()
     }
