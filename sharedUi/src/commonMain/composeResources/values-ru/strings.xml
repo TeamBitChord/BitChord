@@ -158,6 +158,7 @@
     <string name="personalized_recommendations">Получайте персональные рекомендации</string>
     <string name="pinned">Закреплено</string>
     <string name="play_next">Следующим</string>
+    <string name="playback_speed_label">Скорость воспроизведения, %1$s</string>
     <string name="playlist">плейлист</string>
     <string name="playlist_action">Плейлист</string>
     <string name="playlists">Плейлисты</string>

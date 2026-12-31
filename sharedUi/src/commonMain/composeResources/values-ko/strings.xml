@@ -162,6 +162,7 @@
     <string name="personalized_recommendations">맞춤 추천 받기</string>
     <string name="pinned">고정됨</string>
     <string name="play_next">다음에 재생</string>
+    <string name="playback_speed_label">재생 속도, %1$s</string>
     <string name="playlist">재생목록</string>
     <string name="playlist_action">재생목록</string>
     <string name="playlists">재생목록</string>

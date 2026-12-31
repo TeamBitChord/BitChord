@@ -178,6 +178,7 @@
     <string name="personalized_recommendations">Get personalized recommendations for you</string>
     <string name="pinned">Pinned</string>
     <string name="play_next">Play next</string>
+    <string name="playback_speed_label">Playback speed, %1$s</string>
     <string name="playlist">playlist</string>
     <string name="playlist_action">Playlist</string>
     <string name="playlists">Playlists</string>

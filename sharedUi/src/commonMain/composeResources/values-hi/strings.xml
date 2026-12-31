@@ -158,6 +158,7 @@
     <string name="personalized_recommendations">अपने लिए पर्सनलाइज़्ड सुझाव पाएं</string>
     <string name="pinned">पिन किया गया</string>
     <string name="play_next">आगे चलाएं</string>
+    <string name="playback_speed_label">प्लेबैक गति, %1$s</string>
     <string name="playlist">प्लेलिस्ट</string>
     <string name="playlist_action">प्लेलिस्ट</string>
     <string name="playlists">प्लेलिस्ट</string>

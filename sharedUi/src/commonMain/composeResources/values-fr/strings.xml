@@ -158,6 +158,7 @@
     <string name="personalized_recommendations">Recevez des recommandations personnalisées</string>
     <string name="pinned">Épinglé</string>
     <string name="play_next">Lire ensuite</string>
+    <string name="playback_speed_label">Vitesse de lecture, %1$s</string>
     <string name="playlist">playlist</string>
     <string name="playlist_action">Playlist</string>
     <string name="playlists">Playlists</string>

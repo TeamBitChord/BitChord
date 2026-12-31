@@ -158,6 +158,7 @@
     <string name="personalized_recommendations">קבל המלצות מותאמות אישית עבורך</string>
     <string name="pinned">נעוץ</string>
     <string name="play_next">נגן הבא</string>
+    <string name="playback_speed_label">מהירות הפעלה, %1$s</string>
     <string name="playlist">רשימת השמעה</string>
     <string name="playlist_action">פלייליסט</string>
     <string name="playlists">פלייליסטים</string>

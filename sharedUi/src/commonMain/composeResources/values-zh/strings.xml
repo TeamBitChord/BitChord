@@ -158,6 +158,7 @@
     <string name="personalized_recommendations">获取个性化推荐</string>
     <string name="pinned">已固定</string>
     <string name="play_next">下一首播放</string>
+    <string name="playback_speed_label">播放速度，%1$s</string>
     <string name="playlist">播放列表</string>
     <string name="playlist_action">播放列表</string>
     <string name="playlists">播放列表</string>

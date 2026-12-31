@@ -157,6 +157,7 @@
     <string name="personalized_recommendations">دریافت پیشنهادهای شخصی‌سازی‌شده برای شما</string>
     <string name="pinned">سنجاق‌شده</string>
     <string name="play_next">پخش بعدی</string>
+    <string name="playback_speed_label">سرعت پخش، %1$s</string>
     <string name="playlist">لیست پخش</string>
     <string name="playlist_action">لیست پخش</string>
     <string name="playlists">لیست‌های پخش</string>

@@ -499,6 +499,9 @@ object AppSettings {
 
     val playbackSpeed = MutableStateFlow(1.0f)
 
+    /** The saved speed music plays at; [playbackSpeed] is the one playing now, a show's own for an episode. */
+    val musicSpeed: Float get() = prefs.getFloat(KEY_SPEED, 1.0f)
+
     /** Karaoke is on. For this session only: it starts off at every launch. */
     val karaokeEnabled = MutableStateFlow(false)
 

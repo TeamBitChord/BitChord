@@ -158,6 +158,7 @@
     <string name="personalized_recommendations">รับคำแนะนำที่ปรับให้เหมาะกับคุณ</string>
     <string name="pinned">ปักหมุดแล้ว</string>
     <string name="play_next">เล่นต่อไป</string>
+    <string name="playback_speed_label">ความเร็วในการเล่น, %1$s</string>
     <string name="playlist">เพลย์ลิสต์</string>
     <string name="playlist_action">เพลย์ลิสต์</string>
     <string name="playlists">เพลย์ลิสต์</string>

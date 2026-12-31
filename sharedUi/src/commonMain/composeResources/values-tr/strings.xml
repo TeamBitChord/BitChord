@@ -158,6 +158,7 @@
     <string name="personalized_recommendations">Size özel öneriler alın</string>
     <string name="pinned">Sabitlendi</string>
     <string name="play_next">Sonra çal</string>
+    <string name="playback_speed_label">Oynatma hızı, %1$s</string>
     <string name="playlist">çalma listesi</string>
     <string name="playlist_action">Çalma Listesi</string>
     <string name="playlists">Çalma listeleri</string>
