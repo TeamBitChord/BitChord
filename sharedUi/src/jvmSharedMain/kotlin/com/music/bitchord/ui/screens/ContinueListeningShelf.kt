@@ -13,14 +13,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.playback.podcast.EpisodeMark
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.continue_listening
-import com.music.bitchord.sharedui.resources.episode_time_left
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.ShelfRow
+import com.music.bitchord.ui.components.episodeMarkDescription
 import com.music.bitchord.ui.components.rememberEpisodeMark
-import com.music.bitchord.ui.player.formatTime
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -46,9 +44,7 @@ internal fun ContinueListeningShelf(
         ) {
             items(episodes, key = { it.videoId }) { song ->
                 val mark = rememberEpisodeMark(song)
-                val left = (mark as? EpisodeMark.Started)?.let {
-                    stringResource(Res.string.episode_time_left, formatTime(it.leftMs))
-                }
+                val left = episodeMarkDescription(mark)
                 ShelfCard(
                     item = ShelfItem(
                         title = song.title,

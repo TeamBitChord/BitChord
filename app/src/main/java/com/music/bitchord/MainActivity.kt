@@ -313,6 +313,7 @@ import com.music.bitchord.ui.components.TopBarAccountButton
 import com.music.bitchord.ui.screens.SegmentedControl
 import com.music.bitchord.ui.components.SearchField
 import com.music.bitchord.sharedui.resources.Res as SharedRes
+import com.music.bitchord.sharedui.resources.continue_listening
 import com.music.bitchord.sharedui.resources.search_hint
 import com.music.bitchord.sharedui.resources.search_addons_hint
 import com.music.bitchord.sharedui.resources.search_library_hint
@@ -767,7 +768,7 @@ private fun BitChordApp(
     /** Whether the track menu was opened from the History screen. */
     var menuFromHistory by remember { mutableStateOf(false) }
     val continueEpisodes = rememberContinueListening()
-    val continueTitle = stringResource(R.string.continue_listening)
+    val continueTitle = org.jetbrains.compose.resources.stringResource(SharedRes.string.continue_listening)
     /**
      * The row or card that was held to open the track menu, or null when it
      * was opened any other way. Non-null lifts that item into
@@ -7077,7 +7078,7 @@ private fun HomeLayoutEditorHost(
     // Titles here are only ever seen in the editor, so they use the app's
     // language even when YouTube names a shelf in another.
     val topPicksTitle = stringResource(R.string.home_section_top_picks)
-    val continueTitle = stringResource(R.string.continue_listening)
+    val continueTitle = org.jetbrains.compose.resources.stringResource(SharedRes.string.continue_listening)
     val moodsTitle = stringResource(R.string.find_your_mood)
     val recentsTitle = stringResource(R.string.shelf_recents)
     val speedDialTitle = stringResource(R.string.speed_dial)
@@ -7103,7 +7104,7 @@ private fun HomeLayoutEditorHost(
 @Composable
 private fun rememberContinueListening(): List<Song> {
     val all = EpisodeProgressStore.changes.collectAsStateWithLifecycle()
-    // Derived, so a playing episode's save every 10 s redraws nothing unless the row changes.
+    // Derived, so a playing episode's save every 5 s redraws nothing unless the row changes.
     return remember {
         derivedStateOf {
             continueListening(all.value).map { (id, p) ->
