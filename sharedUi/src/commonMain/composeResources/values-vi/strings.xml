@@ -161,6 +161,8 @@
     <string name="playlist">danh sách phát</string>
     <string name="playlist_action">Danh sách phát</string>
     <string name="playlists">Danh sách phát</string>
+    <string name="podcast_skip_back">Lùi 15 giây</string>
+    <string name="podcast_skip_forward">Tới 30 giây</string>
     <string name="recent_search_edit">Chỉnh sửa “%1$s”</string>
     <string name="recent_search_remove">Xóa “%1$s” khỏi tìm kiếm gần đây</string>
     <string name="recent_searches">Tìm kiếm gần đây</string>

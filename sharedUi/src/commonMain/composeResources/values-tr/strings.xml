@@ -161,6 +161,8 @@
     <string name="playlist">çalma listesi</string>
     <string name="playlist_action">Çalma Listesi</string>
     <string name="playlists">Çalma listeleri</string>
+    <string name="podcast_skip_back">15 saniye geri</string>
+    <string name="podcast_skip_forward">30 saniye ileri</string>
     <string name="recent_search_edit">“%1$s” öğesini düzenle</string>
     <string name="recent_search_remove">“%1$s” öğesini son aramalardan kaldır</string>
     <string name="recent_searches">Son aramalar</string>

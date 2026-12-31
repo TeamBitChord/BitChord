@@ -161,6 +161,8 @@
     <string name="playlist">playlist</string>
     <string name="playlist_action">Lista de reproducción</string>
     <string name="playlists">Listas de reproducción</string>
+    <string name="podcast_skip_back">Retroceder 15 segundos</string>
+    <string name="podcast_skip_forward">Avanzar 30 segundos</string>
     <string name="recent_search_edit">Editar “%1$s”</string>
     <string name="recent_search_remove">Quitar “%1$s” de las búsquedas recientes</string>
     <string name="recent_searches">Búsquedas recientes</string>

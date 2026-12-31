@@ -160,6 +160,8 @@
     <string name="playlist">لیست پخش</string>
     <string name="playlist_action">لیست پخش</string>
     <string name="playlists">لیست‌های پخش</string>
+    <string name="podcast_skip_back">۱۵ ثانیه عقب</string>
+    <string name="podcast_skip_forward">۳۰ ثانیه جلو</string>
     <string name="recent_search_edit">ویرایش «%1$s»</string>
     <string name="recent_search_remove">حذف «%1$s» از جست‌وجوهای اخیر</string>
     <string name="recent_searches">جست‌وجوهای اخیر</string>

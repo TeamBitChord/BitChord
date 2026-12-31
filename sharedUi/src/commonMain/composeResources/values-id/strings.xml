@@ -161,6 +161,8 @@
     <string name="playlist">playlist</string>
     <string name="playlist_action">Playlist</string>
     <string name="playlists">Playlist</string>
+    <string name="podcast_skip_back">Mundur 15 detik</string>
+    <string name="podcast_skip_forward">Maju 30 detik</string>
     <string name="recent_search_edit">Edit “%1$s”</string>
     <string name="recent_search_remove">Hapus “%1$s” dari pencarian terbaru</string>
     <string name="recent_searches">Pencarian terbaru</string>

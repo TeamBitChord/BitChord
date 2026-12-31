@@ -161,6 +161,8 @@
     <string name="playlist">רשימת השמעה</string>
     <string name="playlist_action">פלייליסט</string>
     <string name="playlists">פלייליסטים</string>
+    <string name="podcast_skip_back">15 שניות אחורה</string>
+    <string name="podcast_skip_forward">30 שניות קדימה</string>
     <string name="recent_search_edit">עריכת “%1$s”</string>
     <string name="recent_search_remove">הסרת “%1$s” מהחיפושים האחרונים</string>
     <string name="recent_searches">חיפושים אחרונים</string>
