@@ -1,7 +1,9 @@
 package com.music.bitchord.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.AppleCatalogue
 import com.music.bitchord.data.YtMusicRepository
@@ -10,6 +12,9 @@ import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.download.Downloads
+import com.music.bitchord.playback.EpisodeProgressStore
+import com.music.bitchord.playback.podcast.EpisodeMark
+import com.music.bitchord.playback.podcast.episodeMark
 
 /** The shared pages' settings and downloads, answered from the phone's own stores. */
 object AndroidAppUiHost : AppUiHost {
@@ -21,6 +26,13 @@ object AndroidAppUiHost : AppUiHost {
     override fun downloadedIds(): Set<String> {
         val saved by Downloads.saved.collectAsStateWithLifecycle()
         return saved.keys
+    }
+
+    @Composable
+    override fun episodeMark(videoId: String): EpisodeMark {
+        val all = EpisodeProgressStore.changes.collectAsStateWithLifecycle()
+        // Derived: a save of another episode must not redraw this row.
+        return remember(videoId) { derivedStateOf { episodeMark(all.value[videoId]) } }.value
     }
 
     override suspend fun releaseMotion(album: String, artist: String): CanvasArtwork? {
