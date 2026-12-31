@@ -4926,8 +4926,8 @@ private fun BitChordApp(
                 } else {
                     null
                 },
-                // Played or not, from this device's own record. Not for the episode
-                // playing now: its next save recomputes "played" from where it is.
+                // Played or not, from this device's own record. Neither for the
+                // episode playing now: its next save recomputes "played" from where it is.
                 onMarkPlayed = {
                     songActions = null
                     EpisodeProgressStore.markPlayed(song.videoId)
@@ -4938,7 +4938,10 @@ private fun BitChordApp(
                 onMarkUnplayed = {
                     songActions = null
                     EpisodeProgressStore.clear(song.videoId)
-                }.takeIf { song.isPodcast && EpisodeProgressStore.get(song.videoId)?.played == true },
+                }.takeIf {
+                    song.isPodcast && EpisodeProgressStore.get(song.videoId)?.played == true &&
+                        player.song?.videoId != song.videoId
+                },
                 onRemoveFromHistory = song.feedbackToken?.takeIf { menuFromHistory }?.let { token ->
                     {
                         songActions = null
