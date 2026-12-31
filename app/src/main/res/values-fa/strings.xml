@@ -1528,7 +1528,7 @@
     <string name="connect_visible_subtitle">به BitChord روی رایانه‌ای در این شبکه اجازه می‌دهد این گوشی را پیدا کند. فقط رایانه‌های جفت‌شده می‌توانند آن را کنترل کنند.</string>
     <string name="connect_this_phone">نام</string>
     <string name="connect_no_pcs">هنوز رایانه‌ای جفت نشده است</string>
-    <string name="connect_how_to_pair">در رایانه، BitChord → Devices → Pair a phone را باز کنید و سپس کد را اینجا بپذیرید.</string>
+    <string name="connect_how_to_pair">در رایانهٔ خود، روی نماد گوشی در پخش‌کنندهٔ بیت‌کورد کلیک کنید و این گوشی را انتخاب کنید. وقتی هر دو کد یکسانی نشان دادند، اینجا روی «جفت کردن» ضربه بزنید.</string>
     <string name="connect_peer_connected">متصل</string>
     <string name="connect_peer_playing">در حال پخش %1$s</string>
     <string name="connect_peer_away">در این شبکه نیست</string>

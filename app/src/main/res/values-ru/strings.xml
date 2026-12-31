@@ -1805,7 +1805,7 @@
     <string name="connect_visible_subtitle">Позволяет BitChord на ПК в этой сети найти этот телефон. Управлять им могут только сопряжённые ПК.</string>
     <string name="connect_this_phone">Имя</string>
     <string name="connect_no_pcs">Пока нет сопряжённых ПК</string>
-    <string name="connect_how_to_pair">На ПК откройте BitChord → Devices → Pair a phone, затем примите код здесь.</string>
+    <string name="connect_how_to_pair">На компьютере нажмите значок телефона в плеере BitChord и выберите этот телефон. Когда на обоих экранах появится одинаковый код, нажмите здесь «Сопрячь».</string>
     <string name="connect_peer_connected">Подключено</string>
     <string name="connect_peer_playing">Играет %1$s</string>
     <string name="connect_peer_away">Не в этой сети</string>
