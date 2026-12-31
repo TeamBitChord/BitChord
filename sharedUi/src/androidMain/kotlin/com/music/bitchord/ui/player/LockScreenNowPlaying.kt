@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -171,7 +172,8 @@ private fun LockScrubber(positionMs: () -> Long, durationMs: Long, onSeek: (Long
     val timeStyle = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp)
     val timeColor = brightRowInk()
     val ink = sliderInk()
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // Left to right in every language, as the bar is.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Absolute.Left, verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = lockTime(played),
             style = timeStyle,
@@ -195,7 +197,7 @@ private fun LockScrubber(positionMs: () -> Long, durationMs: Long, onSeek: (Long
         )
         Text(
             text = "-" + lockTime((duration - played).coerceAtLeast(0L)),
-            style = timeStyle.copy(textAlign = TextAlign.End),
+            style = timeStyle.copy(textAlign = TextAlign.End, textDirection = TextDirection.Ltr),
             color = timeColor,
             modifier = Modifier.widthIn(min = 40.dp).brightRowChrome(true),
         )
@@ -234,7 +236,7 @@ private fun LockTransport(
     )
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.Absolute.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (canLike) {

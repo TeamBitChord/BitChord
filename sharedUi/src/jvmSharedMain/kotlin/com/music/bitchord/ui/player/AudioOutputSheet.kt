@@ -138,7 +138,8 @@ internal fun AudioOutputSheet(
         }
 
         Spacer(Modifier.height(10.dp))
-        VolumeRow(routeKey = outputs)
+        // The bar fills from the left in every language, so its glyph stays there too.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { VolumeRow(routeKey = outputs) }
 
         Spacer(Modifier.height(6.dp))
         AudioPipelineRow(onClick = onOpenPipeline)
@@ -493,36 +494,33 @@ private fun VolumeRow(routeKey: Any) {
         }
     }
 
-    // The bar fills from the left in every language, so its glyph stays there too.
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(ROW_SHAPE)
-                .background(Color.White.copy(alpha = 0.05f))
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = if (level > 0f) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.6f),
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(12.dp))
-            ThinSlider(
-                value = level,
-                onValueChange = {
-                    dragging = true
-                    level = it
-                    system.set(it)
-                },
-                onValueChangeFinished = { dragging = false },
-                idleHeight = 6.dp,
-                activeHeight = 10.dp,
-                modifier = Modifier.weight(1f),
-            )
-        }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ROW_SHAPE)
+            .background(Color.White.copy(alpha = 0.05f))
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = if (level > 0f) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.6f),
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        ThinSlider(
+            value = level,
+            onValueChange = {
+                dragging = true
+                level = it
+                system.set(it)
+            },
+            onValueChangeFinished = { dragging = false },
+            idleHeight = 6.dp,
+            activeHeight = 10.dp,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
