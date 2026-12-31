@@ -110,6 +110,10 @@ fun SongActionsMenu(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onStartRadio: () -> Unit,
+    inCustomMix: Boolean = false,
+    customMixCount: Int = 0,
+    onToggleCustomMix: () -> Unit = {},
+    onPlayCustomMix: () -> Unit = {},
     onDownload: () -> Unit,
     /**
      * Copies this track to the WebDAV server. Null hides the row — the caller
@@ -342,6 +346,25 @@ fun SongActionsMenu(
             accent = palette.accent,
             onClick = onStartRadio,
         )
+        // A device file has no YouTube station to seed a mix with.
+        if (song.localUri == null) {
+            ActionRow(
+                icon = SfIcons.Radio,
+                label = stringResource(
+                    if (inCustomMix) R.string.custom_mix_remove else R.string.custom_mix_add,
+                ),
+                accent = palette.accent,
+                onClick = onToggleCustomMix,
+            )
+        }
+        if (customMixCount > 0) {
+            ActionRow(
+                icon = SfIcons.PlayNext,
+                label = stringResource(R.string.custom_mix_play, customMixCount),
+                accent = palette.accent,
+                onClick = onPlayCustomMix,
+            )
+        }
         if (!fromQueue) {
             ActionRow(
                 icon = SfIcons.PlayNext,
