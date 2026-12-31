@@ -1187,8 +1187,7 @@ private fun BitChordApp(
     // Folded into the buffering flag every play button already answers to, since
     // to a listener the two are the same fact: it is coming, wait.
     val awaitingPartyStart by ListenTogether.awaitingStart.collectAsStateWithLifecycle()
-    // Not for a song paused while it loads: that one waits for play.
-    val playPauseBusy = (player.isLoading && player.pausable) || awaitingPartyStart
+    val playPauseBusy = player.isLoading || awaitingPartyStart
     // Listening in a party whose host has taken the controls. Read once here
     // and handed to every surface, so the player, the mini player and the glass
     // bar can never disagree about whether this device may drive the music.
@@ -1243,7 +1242,8 @@ private fun BitChordApp(
      * of starting a second of audio that [PartySync] then has to stop.
      */
     val togglePlayPause: () -> Unit = {
-        controller?.let { c ->
+        // Not while a play already waits for the party: its spinner can be tapped too.
+        controller?.takeUnless { ListenTogether.awaitingStart.value }?.let { c ->
             val party = ListenTogether.state.value
             if (party.controlsLocked && !party.playback.isPlaying && !c.isPlaying) {
                 showHostOnlyNotice()

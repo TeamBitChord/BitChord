@@ -86,10 +86,8 @@ data class PlayerState(
      */
     val durationMs: Long = 0L,
     val error: String? = null,
-    /** True while ExoPlayer is buffering — including our own stream-URL resolution. */
+    /** True while ExoPlayer is buffering to play — including our own stream-URL resolution. Paused, it waits for play. */
     val isLoading: Boolean = false,
-    /** What play/pause does next is pause: playing, or meant to once the song has loaded. */
-    val pausable: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val queue: List<Song> = emptyList(),
     val queueIndex: Int = 0,
@@ -501,8 +499,7 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
                 isPlaying = playing,
                 durationMs = player.duration.coerceAtLeast(0L),
                 error = error,
-                isLoading = player.playbackState == Player.STATE_BUFFERING,
-                pausable = !Util.shouldShowPlayButton(player),
+                isLoading = player.playbackState == Player.STATE_BUFFERING && !Util.shouldShowPlayButton(player),
                 repeatMode = player.repeatMode,
                 queueRepeatMode = queueRepeat,
                 queuePresentationPending = queuePending,

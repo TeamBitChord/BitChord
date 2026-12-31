@@ -334,7 +334,7 @@ internal fun LockScreenPlayer(
                             song = song,
                             controller = controller,
                             isPlaying = player.isPlaying,
-                            isLoading = player.isLoading && player.pausable,
+                            isLoading = player.isLoading,
                             position = player.position,
                             durationMs = player.durationMs,
                             hasNext = player.hasNext,
