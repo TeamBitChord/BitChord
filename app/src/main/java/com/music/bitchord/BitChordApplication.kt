@@ -58,6 +58,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // R8's Log stripping cannot reach. Only errors from its own setup in a release
         // build. In the constructor, ahead of the content providers that can reach it first.
         if (!BuildConfig.DEBUG) System.setProperty("slf4j.internal.verbosity", "ERROR")
+        // Http reads this once, when it is first used. A content provider
+        // (Android Auto's artwork) can do that before onCreate runs.
+        com.music.bitchord.data.httpTls = com.music.bitchord.data.hybridTls()
     }
 
     /** Asked for on first use rather than at launch; see [PlaylistSync.init]. */

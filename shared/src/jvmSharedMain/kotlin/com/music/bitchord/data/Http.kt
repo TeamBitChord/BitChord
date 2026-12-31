@@ -18,6 +18,15 @@ import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.X509TrustManager
+
+/**
+ * TLS for every client in [Http], or null for the platform's. Android sets one that offers the
+ * post-quantum X25519MLKEM768 key exchange. Outside [Http], so setting it doesn't build the clients.
+ */
+@Volatile
+var httpTls: Pair<SSLSocketFactory, X509TrustManager>? = null
 
 /**
  * One shared OkHttp transport for the whole app, with a WebDAV-authenticated
@@ -193,6 +202,7 @@ object Http {
         .proxySelector(ProxyRouter.selector)
         .proxyAuthenticator(ProxyRouter.proxyAuthenticator)
         .addInterceptor(ProxyRouter.failClosedInterceptor)
+        .apply { httpTls?.let { (factory, trust) -> sslSocketFactory(factory, trust) } }
         .apply { if (USAGE_LOGGING_ENABLED) addNetworkInterceptor(usageInterceptor) }
         .build()
 
