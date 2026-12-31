@@ -66,6 +66,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -144,7 +146,8 @@ object LanConnect {
     val speakerVolume: StateFlow<Float?> = _speakerVolume.asStateFlow()
 
     private lateinit var app: Context
-    private var store: ConnectStore? = null
+    // Set once the store has opened off the main thread; read from the main and server threads.
+    @Volatile private var store: ConnectStore? = null
     // Logged rather than thrown: nothing Connect does is worth the app.
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO +
@@ -152,7 +155,9 @@ object LanConnect {
     )
     private val main = Handler(Looper.getMainLooper())
 
+    /** Only under [serverLock]. */
     private var server: EmbeddedServer<*, *>? = null
+    private val serverLock = Mutex()
     private var port = 0
     private var nsdListener: NsdManager.RegistrationListener? = null
     private val sessions = ConcurrentHashMap<String, Session>()
@@ -163,15 +168,19 @@ object LanConnect {
     fun init(context: Context) {
         if (::app.isInitialized) return
         app = context.applicationContext
-        store = ConnectStore.open(app)
-        val s = store
-        if (s == null) {
-            Log.w(TAG, "no secure storage for pairing keys; Connect stays off")
-            return
+        // Off the main thread: opening the encrypted store (Keystore, Tink)
+        // would otherwise land on every cold start, media-button ones too.
+        scope.launch {
+            val s = ConnectStore.open(app)
+            if (s == null) {
+                Log.w(TAG, "no secure storage for pairing keys; Connect stays off")
+                return@launch
+            }
+            _name.value = s.customName ?: ConnectStore.systemName(app)
+            _paired.value = s.paired()
+            store = s
+            if (s.enabled) withContext(Dispatchers.Main) { start() }
         }
-        _name.value = s.customName ?: ConnectStore.systemName(app)
-        _paired.value = s.paired()
-        if (s.enabled) start()
     }
 
     // ---- Settings ---------------------------------------------------------------
@@ -240,6 +249,12 @@ object LanConnect {
     /** The output drawer's row for a desktop. Main thread. */
     fun selectPeer(id: String) {
         if (speaker?.peerId == id && speaker?.active == true) return
+        // A track the desktop can't play stays where it is, on the TV or watch too.
+        val playing = controller?.currentMediaItem?.mediaId
+        if (playing != null && !isPortable(playing)) {
+            speaker?.start(id) // which says why it won't
+            return
+        }
         // One speaker at a time: a receiver lets go first, and the desktop
         // picks the queue up from where the phone's player is.
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
@@ -416,9 +431,21 @@ object LanConnect {
     // ---- Server ---------------------------------------------------------------------
 
     private fun start() {
-        if (server != null) return
         _enabled.value = true
-        scope.launch {
+        settle()
+    }
+
+    /** Makes the server match the switch, one change at a time: an Off or On that lands during one is settled after it. */
+    private fun settle() {
+        scope.launch { serverLock.withLock {
+            val up = server
+            if (_enabled.value == (up != null)) return@launch
+            if (up != null) {
+                withContext(Dispatchers.Main) { unregisterNsd() }
+                server = null
+                up.stop(500, 1500)
+                return@launch
+            }
             // The default port only if nothing holds it — another BitChord on
             // this phone, say the installed build beside a dev one. CIO binds
             // in a coroutine of its own after start() returns, so a taken port
@@ -452,7 +479,7 @@ object LanConnect {
             port = started.engine.resolvedConnectors().firstOrNull()?.port ?: ConnectProtocol.DEFAULT_PORT
             Log.i(TAG, "listening on $port")
             withContext(Dispatchers.Main) { registerNsd() }
-        }
+        } }
     }
 
     /** Whether [port] can be listened on right now. */
@@ -462,11 +489,9 @@ object LanConnect {
 
     private fun stop() {
         _enabled.value = false
-        unregisterNsd()
+        pairingDecision?.complete(false)
         sessions.values.forEach { it.close("off") }
-        val s = server
-        server = null
-        scope.launch { s?.stop(500, 1500) }
+        settle()
         main.post { leavePeer(resumeHere = false) }
     }
 
@@ -831,6 +856,8 @@ object LanConnect {
                     .await()
             }.getOrNull()
             connecting = false
+            // A disconnected one (the service died) is let go, not leaked with its listener.
+            controller?.let { old -> old.removeListener(playerEvents); old.release() }
             controller = c
             c?.addListener(playerEvents)
             val pending = waiting.toList()
@@ -1049,4 +1076,6 @@ internal fun formatDuration(ms: Long): String {
 }
 
 /** A YouTube video id: the only kind of track the desktop app can play by itself. */
-internal fun isPortable(id: String): Boolean = Regex("^[A-Za-z0-9_-]{11}$").matches(id)
+internal fun isPortable(id: String): Boolean = PORTABLE_ID.matches(id)
+
+private val PORTABLE_ID = Regex("^[A-Za-z0-9_-]{11}$")
