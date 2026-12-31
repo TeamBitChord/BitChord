@@ -444,7 +444,8 @@ internal class PcSpeaker(
             following = false
             if (!otherVersion) return
         }
-        val ours = player.idsAfter(player.currentMediaItemIndex)
+        // Only as far as the desk can see: a long playlist isn't walked on every Queue frame.
+        val ours = player.idsAfter(player.currentMediaItemIndex).take(ConnectProtocol.QUEUE_AHEAD).toList()
         val before = previous?.tracks.orEmpty().map { it.id }.drop(previous?.index ?: 0)
         if (!editedThere(before.drop(before.indexOf(playing) + 1), theirs, ours)) {
             sendQueue()
@@ -483,7 +484,7 @@ internal class PcSpeaker(
     private fun takeOtherVersion(player: ExoPlayer, playing: ConnectTrack, theirs: List<String>): Boolean {
         if (holdsPeerQueue) return false
         val at = theirs.withIndex().firstNotNullOfOrNull { (i, id) -> player.indexOf(id)?.minus(i + 1) } ?: return false
-        if (at < 0 || startedThere(theirs, player.idsAfter(at), emptyList())) return false
+        if (at < 0 || startedThere(theirs, player.idsAfter(at).toList(), emptyList())) return false
         val item = player.getMediaItemAt(at)
         // Chosen there: "Replace music videos with tracks" on this phone leaves it.
         if (playing.video) MusicOnlyPlayback.keep(playing.id) else MusicOnlyPlayback.letGo(item.mediaId)
@@ -583,8 +584,8 @@ internal class PcSpeaker(
         return tracks to index
     }
 
-    private fun Player.idsAfter(index: Int): List<String> =
-        (index + 1 until mediaItemCount).map { getMediaItemAt(it).mediaId }.filter(::isPortable)
+    private fun Player.idsAfter(index: Int): Sequence<String> =
+        (index + 1 until mediaItemCount).asSequence().map { getMediaItemAt(it).mediaId }.filter(::isPortable)
 
     private fun kotlin.Pair<List<ConnectTrack>, Int>.ids(): List<String> = first.map { it.id } + "@$second"
 
