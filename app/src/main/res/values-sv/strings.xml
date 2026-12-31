@@ -1614,6 +1614,8 @@
     <string name="connect_pair_body">Kontrollera att %1$s också visar den här koden. Parkopplade enheter i ditt nätverk kan styra uppspelningen och kopiera tillägg.</string>
     <string name="connect_pair_accept">Parkoppla</string>
     <string name="connect_pair_decline">Inte nu</string>
+    <string name="connect_sign_in_title">Logga in på %1$s?</string>
+    <string name="connect_sign_in_body">Den här tv:n vill använda ditt YouTube Music-konto. Godkänn bara om du själv startade detta och %1$s också visar koden.</string>
     <string name="connect_playing_on">Spelas på %1$s</string>
     <string name="connect_to_pc">Anslut till dator</string>
     <string name="connect_subtitle">Spela på BitChord för dator via Wi-Fi, surfzon eller USB</string>
@@ -1623,9 +1625,8 @@
     <string name="connect_visible">Synlig för din dator</string>
     <string name="connect_visible_subtitle">Låter BitChord på en dator i det här nätverket hitta telefonen. Bara datorer som du parkopplar kan styra den.</string>
     <string name="connect_this_phone">Namn</string>
-    <string name="connect_your_pcs">Dina datorer</string>
     <string name="connect_no_pcs">Inga datorer är parkopplade ännu</string>
-    <string name="connect_how_to_pair">Öppna BitChord → Devices → Pair a phone på datorn och godkänn sedan koden här.</string>
+    <string name="connect_how_to_pair">Klicka på telefonikonen i BitChords spelare på datorn och välj den här telefonen. När båda visar samma kod trycker du på Parkoppla här.</string>
     <string name="connect_peer_connected">Ansluten</string>
     <string name="connect_peer_playing">Spelar %1$s</string>
     <string name="connect_peer_away">Inte i det här nätverket</string>

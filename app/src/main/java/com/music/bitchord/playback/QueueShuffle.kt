@@ -239,12 +239,11 @@ object QueueShuffle {
         val imminent = isNextItemImminent(player)
         val from = if (imminent) currentIndex + 2 else currentIndex + 1
         original = items.map { it.key() }
+        // Before the queue moves: whoever hears of the new order looks here for what it is.
+        _enabled.value = true
+        AppSettings.setShuffleEnabled(true)
 
-        if (currentIndex !in items.indices || from >= items.size) {
-            _enabled.value = true
-            AppSettings.setShuffleEnabled(true)
-            return
-        }
+        if (currentIndex !in items.indices || from >= items.size) return
 
         // If canonicalContext is empty, discover it from the player's context tracks
         if (ctx == null) {
@@ -266,11 +265,7 @@ object QueueShuffle {
         }
 
         val order = userQueueIndices + shuffledContext + autoplayIndices
-        val ok = reorder(player, from, order.toIntArray())
-        if (ok) {
-            _enabled.value = true
-            AppSettings.setShuffleEnabled(true)
-        }
+        reorder(player, from, order.toIntArray())
     }
 
     /**
@@ -317,10 +312,10 @@ object QueueShuffle {
         val currentIndex = player.currentMediaItemIndex
         val imminent = isNextItemImminent(player)
         val from = if (imminent) currentIndex + 2 else currentIndex + 1
+        _enabled.value = false
+        AppSettings.setShuffleEnabled(false)
         if (currentIndex !in items.indices || currentIndex + 1 >= items.size) {
             original = emptyList()
-            _enabled.value = false
-            AppSettings.setShuffleEnabled(false)
             return
         }
 
@@ -381,8 +376,6 @@ object QueueShuffle {
                 reorder(player, from, order.toIntArray())
             }
             original = emptyList()
-            _enabled.value = false
-            AppSettings.setShuffleEnabled(false)
             return
         }
 
@@ -461,8 +454,6 @@ object QueueShuffle {
         }
 
         original = emptyList()
-        _enabled.value = false
-        AppSettings.setShuffleEnabled(false)
     }
 
     /**

@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
@@ -14,9 +15,11 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.R
+import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.lyrics.LyricAlignment
 import com.music.bitchord.data.lyrics.LyricLine
@@ -24,12 +27,17 @@ import com.music.bitchord.data.lyrics.LyricsRepository
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.model.LikeStatus
+import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.playback.ACTION_CLEAR_BOUNDED_CONTEXT
 import com.music.bitchord.playback.PlaybackService
 import com.music.bitchord.playback.QueueShuffle
+import com.music.bitchord.playback.canonicalIndex
 import com.music.bitchord.playback.cast.CastController
-import com.music.bitchord.playback.cast.RemoteSpeaker
+import com.music.bitchord.playback.contextCycleId
 import com.music.bitchord.playback.playSongs
+import com.music.bitchord.playback.queueTier
+import com.music.bitchord.playback.toMediaItem
 import com.music.bitchord.playback.toSong
 import com.music.bitchord.playback.toggleAutoplay
 import com.music.bitchord.playback.toggleShuffle
@@ -45,6 +53,7 @@ import io.ktor.server.websocket.pingPeriod
 import io.ktor.server.websocket.timeout
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.CloseReason
+import io.ktor.websocket.DefaultWebSocketSession
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readBytes
@@ -52,22 +61,25 @@ import io.ktor.websocket.readText
 import java.security.interfaces.ECPublicKey
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * BitChord Connect on the phone: the desktop app on the same network, as a
@@ -93,6 +105,7 @@ object LanConnect {
 
     /** How long after a desktop is found playing before this phone follows it. */
     private const val FOLLOW_DELAY_MS = 400L
+    private const val REFUSED_MS = 3_000L
 
     /** A desktop that is connected right now. */
     data class Peer(
@@ -116,17 +129,21 @@ object LanConnect {
         }
     }
 
-    /** A desktop asking to pair; both screens show [code]. */
-    data class PairingRequest(val name: String, val platform: String, val form: String, val code: String)
-
     private val _peers = MutableStateFlow<List<Peer>>(emptyList())
     val peers: StateFlow<List<Peer>> = _peers.asStateFlow()
 
-    private val _pairing = MutableStateFlow<PairingRequest?>(null)
-    val pairing: StateFlow<PairingRequest?> = _pairing.asStateFlow()
+    /** Set by the TV app as it starts: not every TV box says that it is one. */
+    internal var isTv = false
+
+    private val question = OwnerQuestion()
+    val pairing: StateFlow<PairingRequest?> = question.shown
 
     private val _paired = MutableStateFlow<List<PairedDevice>>(emptyList())
     val paired: StateFlow<List<PairedDevice>> = _paired.asStateFlow()
+
+    /** Paired phones that say they don't know this TV: offered to pair again, by id. */
+    private val _strangers = MutableStateFlow<Set<String>>(emptySet())
+    val strangers: StateFlow<Set<String>> = _strangers.asStateFlow()
 
     private val _enabled = MutableStateFlow(false)
     /** Whether this phone can be found at all: off, or no secure storage to keep keys in. */
@@ -143,8 +160,13 @@ object LanConnect {
     /** That desktop's volume, 0..1, while it is the speaker. */
     val speakerVolume: StateFlow<Float?> = _speakerVolume.asStateFlow()
 
+    private val _arrivals = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Another device has just sent its music here. */
+    val arrivals: SharedFlow<Unit> = _arrivals.asSharedFlow()
+
     private lateinit var app: Context
-    private var store: ConnectStore? = null
+    // Set once the store has opened off the main thread; read from the main and server threads.
+    @Volatile private var store: ConnectStore? = null
     // Logged rather than thrown: nothing Connect does is worth the app.
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO +
@@ -152,26 +174,31 @@ object LanConnect {
     )
     private val main = Handler(Looper.getMainLooper())
 
+    /** Only under [serverLock]. */
     private var server: EmbeddedServer<*, *>? = null
+    private val serverLock = Mutex()
     private var port = 0
     private var nsdListener: NsdManager.RegistrationListener? = null
     private val sessions = ConcurrentHashMap<String, Session>()
-    private var pairingDecision: CompletableDeferred<Boolean>? = null
 
     private var speaker: PcSpeaker? = null
 
     fun init(context: Context) {
         if (::app.isInitialized) return
         app = context.applicationContext
-        store = ConnectStore.open(app)
-        val s = store
-        if (s == null) {
-            Log.w(TAG, "no secure storage for pairing keys; Connect stays off")
-            return
+        // Off the main thread: opening the encrypted store (Keystore, Tink)
+        // would otherwise land on every cold start, media-button ones too.
+        scope.launch {
+            val s = ConnectStore.open(app)
+            if (s == null) {
+                Log.w(TAG, "no secure storage for pairing keys; Connect stays off")
+                return@launch
+            }
+            _name.value = s.customName ?: ConnectStore.systemName(app)
+            _paired.value = s.paired()
+            store = s
+            if (s.enabled) withContext(Dispatchers.Main) { start() }
         }
-        _name.value = s.customName ?: ConnectStore.systemName(app)
-        _paired.value = s.paired()
-        if (s.enabled) start()
     }
 
     // ---- Settings ---------------------------------------------------------------
@@ -201,21 +228,13 @@ object LanConnect {
         sessions[id]?.close("forgotten")
     }
 
-    fun acceptPairing() = decidePairing(true)
-
-    fun declinePairing() = decidePairing(false)
-
-    private fun decidePairing(accept: Boolean) {
-        pairingDecision?.complete(accept)
-    }
-
     // ---- The speaker: this phone driving a desktop ---------------------------------
 
     /** Built by the playback service alongside the Cast and watch speakers. */
-    fun createSpeaker(
+    internal fun createSpeaker(
         localPlayer: () -> ExoPlayer?,
         onChanged: () -> Unit,
-    ): RemoteSpeaker = PcSpeaker(
+    ): PcSpeaker = PcSpeaker(
         localPlayer = localPlayer,
         send = { peer, message -> sessions[peer]?.send(message) != null },
         notPortable = { peer ->
@@ -228,6 +247,7 @@ object LanConnect {
             _speakerVolume.value = active?.let { it.deviceVolume / 100f }
             onChanged()
         },
+        ordersItsQueue = { peer -> _peers.value.any { it.id == peer && it.platform == "android" } },
     ).also { speaker = it }
 
     fun releaseSpeaker() {
@@ -240,6 +260,12 @@ object LanConnect {
     /** The output drawer's row for a desktop. Main thread. */
     fun selectPeer(id: String) {
         if (speaker?.peerId == id && speaker?.active == true) return
+        // A track the desktop can't play stays where it is, on the TV or watch too.
+        val playing = controller?.currentMediaItem?.mediaId
+        if (playing != null && !isPortable(playing)) {
+            speaker?.start(id) // which says why it won't
+            return
+        }
         // One speaker at a time: a receiver lets go first, and the desktop
         // picks the queue up from where the phone's player is.
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
@@ -265,6 +291,8 @@ object LanConnect {
     }
 
     private fun followPeer(id: String) {
+        // A TV is the speaker of its room: a song picked on it plays on it, until its owner says otherwise.
+        if (isTv) return
         val peer = _peers.value.firstOrNull { it.id == id } ?: return
         val state = peer.state?.takeIf { it.active && it.playing } ?: return
         if (speaker?.active == true) return
@@ -373,9 +401,16 @@ object LanConnect {
      */
     fun announceLike(videoId: String, status: LikeStatus) {
         if (!isPortable(videoId)) return
-        val message = Favorite(videoId, status == LikeStatus.LIKE)
+        val message = Favorite(videoId, status == LikeStatus.LIKE, accountMark())
         sessions.values.forEach { it.send(message) }
     }
+
+    /**
+     * Tells accounts apart without naming them: a TV and a phone are often signed in to different ones.
+     * Null when that can't be told, also for the stand-in id an account has until its channels are read.
+     */
+    private fun accountMark(): Int? =
+        AuthStore(app).activeSession?.activeProfileId?.takeUnless { it.startsWith("profile:") }?.hashCode()
 
     fun requestAddons(peerId: String) {
         sessions[peerId]?.send(AddonsRequest)
@@ -416,9 +451,21 @@ object LanConnect {
     // ---- Server ---------------------------------------------------------------------
 
     private fun start() {
-        if (server != null) return
         _enabled.value = true
-        scope.launch {
+        settle()
+    }
+
+    /** Makes the server match the switch, one change at a time: an Off or On that lands during one is settled after it. */
+    private fun settle() {
+        scope.launch { serverLock.withLock {
+            val up = server
+            if (_enabled.value == (up != null)) return@launch
+            if (up != null) {
+                withContext(Dispatchers.Main) { unregisterNsd() }
+                server = null
+                up.stop(500, 1500)
+                return@launch
+            }
             // The default port only if nothing holds it — another BitChord on
             // this phone, say the installed build beside a dev one. CIO binds
             // in a coroutine of its own after start() returns, so a taken port
@@ -452,7 +499,7 @@ object LanConnect {
             port = started.engine.resolvedConnectors().firstOrNull()?.port ?: ConnectProtocol.DEFAULT_PORT
             Log.i(TAG, "listening on $port")
             withContext(Dispatchers.Main) { registerNsd() }
-        }
+        } }
     }
 
     /** Whether [port] can be listened on right now. */
@@ -462,11 +509,9 @@ object LanConnect {
 
     private fun stop() {
         _enabled.value = false
-        unregisterNsd()
+        question.shown.value?.decline()
         sessions.values.forEach { it.close("off") }
-        val s = server
-        server = null
-        scope.launch { s?.stop(500, 1500) }
+        settle()
         main.post { leavePeer(resumeHere = false) }
     }
 
@@ -480,6 +525,8 @@ object LanConnect {
             setAttribute("id", store?.deviceId)
             setAttribute("v", ConnectProtocol.VERSION.toString())
             setAttribute("platform", "android")
+            // What a TV looks for: a phone that can sign it in. See [SignInHandoff].
+            if (!isTv) setAttribute("signin", "1")
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) {
@@ -508,8 +555,10 @@ object LanConnect {
 
     private suspend fun handle(ws: DefaultWebSocketServerSession) {
         val s = store ?: return ws.close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "off"))
-        val hello = (ws.incoming.receive() as? Frame.Text)?.let { decode(it.readText()) } as? Hello
+        val said = (ws.incoming.receive() as? Frame.Text)?.let { decode(it.readText()) } as? Hello
             ?: return ws.close(CloseReason(CloseReason.Codes.PROTOCOL_ERROR, "hello"))
+        // Anyone on the network picks this name, and the owner reads it in a question: one short line.
+        val hello = said.copy(name = said.name.replace(Regex("\\s+"), " ").trim().take(60))
         if (hello.v != ConnectProtocol.VERSION) {
             ws.sendText(ConnectError("version", "BitChord ${BuildConfig.VERSION_NAME} speaks Connect v${ConnectProtocol.VERSION}"))
             return ws.close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "version"))
@@ -550,7 +599,9 @@ object LanConnect {
                 session.run(ready = true)
             }
             is Frame.Text -> {
-                val offer = decode(next.readText()) as? PairOffer
+                val message = decode(next.readText())
+                if (message is SignInRequest) return answerSignIn(ws, s, hello, serverNonce, message)
+                val offer = message as? PairOffer
                     ?: return ws.close(CloseReason(CloseReason.Codes.PROTOCOL_ERROR, "pair"))
                 val key = pair(ws, s, hello, clientNonce, serverNonce, offer) ?: return
                 val session = Session(hello, ws, channelFor(key, clientNonce, serverNonce))
@@ -575,13 +626,11 @@ object LanConnect {
         serverNonce: ByteArray,
         offer: PairOffer,
     ): ByteArray? {
-        if (pairingDecision != null) {
+        if (!question.take()) {
             ws.sendText(ConnectError("busy"))
             ws.close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "busy"))
             return null
         }
-        val decision = CompletableDeferred<Boolean>()
-        pairingDecision = decision
         try {
             val own = ConnectCrypto.generateKeyPair()
             val ownPub = ConnectCrypto.encodePublic(own.public as ECPublicKey)
@@ -591,8 +640,10 @@ object LanConnect {
             ws.sendText(PairOffer(Base64.encodeToString(ownPub, Base64.NO_WRAP)))
             val shared = ConnectCrypto.agree(own, peer)
             val transcript = ConnectCrypto.transcript(hello.id, s.deviceId, clientNonce, serverNonce, clientPub, ownPub)
-            _pairing.value = PairingRequest(hello.name, hello.platform, hello.form, ConnectCrypto.pairingCode(shared, transcript))
-            val accepted = withTimeoutOrNull(90_000) { decision.await() } == true
+            val accepted = question.ask(
+                PairingRequest(hello.name, hello.platform, hello.form, ConnectCrypto.pairingCode(shared, transcript)),
+                hungUp = ws.closeReason,
+            )
             if (!accepted) {
                 ws.sendText(ConnectError("declined"))
                 ws.close(CloseReason(CloseReason.Codes.NORMAL, "declined"))
@@ -612,14 +663,67 @@ object LanConnect {
             _paired.value = s.paired()
             return key
         } finally {
-            _pairing.value = null
-            pairingDecision = null
+            question.release()
         }
+    }
+
+    /** A TV on this network asking to be signed in: the listener checks the code and says so, or nothing is sent. */
+    private suspend fun answerSignIn(
+        ws: DefaultWebSocketServerSession,
+        s: ConnectStore,
+        hello: Hello,
+        serverNonce: ByteArray,
+        request: SignInRequest,
+    ) {
+        val session = if (isTv) null else AuthStore(app).activeSession
+        if (session == null) return ws.sendText(ConnectError("signed-out"))
+        if (!question.take()) return ws.sendText(ConnectError("busy"))
+        try {
+            SignInHandoff.answer(ws, hello, s.deviceId, serverNonce, request) { code ->
+                val asked = PairingRequest(hello.name, hello.platform, hello.form, code, signIn = true)
+                val profile = session.profiles.firstOrNull { it.profileId == session.activeProfileId }
+                SignInAccount(session.cookie, profile?.pageId, profile?.dataSyncId, profile?.authUser)
+                    .takeIf { question.ask(asked, hungUp = ws.closeReason) }
+            }
+        } finally {
+            question.release()
+        }
+    }
+
+    // ---- Calling a phone, which only a TV does -----------------------------------------
+    //
+    // A phone listens and so does a TV, so between those two the TV is the one
+    // that calls. To the phone it is one more device it can play on and control.
+
+    /** Pairs with the phone on [ws]; false unless its owner accepted. [onCode] gets the code to show. */
+    internal suspend fun pairWithPhone(ws: DefaultWebSocketSession, onCode: (String) -> Unit): Boolean {
+        val s = store ?: return false
+        val phone = PhonePairing.ask(ws, s.deviceId, _name.value, onCode) ?: return false
+        s.remember(phone)
+        _paired.value = s.paired()
+        _strangers.update { it - phone.id }
+        return true
+    }
+
+    /** Runs the connection to a phone already paired, until it ends. */
+    internal suspend fun linkPhone(ws: DefaultWebSocketSession) {
+        val s = store ?: return
+        val nonce = ConnectCrypto.nonce()
+        ws.sendText(PhonePairing.hello(s.deviceId, _name.value, nonce))
+        val hello = (ws.incoming.receive() as? Frame.Text)?.let { decode(it.readText()) } as? Hello ?: return
+        val key = s.keyOf(hello.id) ?: return
+        // Only its word, and anyone on the network can say it: the key stays until the two pair again.
+        if (hello.known == false) return _strangers.update { it + hello.id }
+        _strangers.update { it - hello.id }
+        val (c2s, s2c) = ConnectCrypto.sessionKeys(key, nonce, Base64.decode(hello.nonce, Base64.NO_WRAP))
+        val session = Session(hello, ws, ConnectCrypto.Channel(sendKey = c2s, receiveKey = s2c))
+        session.send(Ready(_name.value))
+        session.run(ready = false)
     }
 
     private class Session(
         val hello: Hello,
-        val ws: DefaultWebSocketServerSession,
+        val ws: DefaultWebSocketSession,
         private val channel: ConnectCrypto.Channel,
     ) {
         val id: String get() = hello.id
@@ -699,6 +803,7 @@ object LanConnect {
     }
 
     private fun dispatch(from: String, message: ConnectMessage) {
+        if (isLettingGo(message, from, speaker?.takeIf { it.active }?.peerId) || isLettingGo(message, from, refusedFrom)) return
         when (message) {
             is State -> {
                 val before = _peers.value.firstOrNull { it.id == from }?.state
@@ -713,13 +818,13 @@ object LanConnect {
             is Queue -> {
                 updatePeer(from) { it.copy(queue = message) }
                 speaker?.takeIf { it.peerId == from }?.onQueue(message)
+                    // From a device with nothing playing of its own, it is this one's queue, changed there.
+                    ?: if (_peers.value.any { it.id == from && it.state?.active == false }) receiveQueue(message) else Unit
             }
             is Load -> receiveLoad(from, message)
             is Control -> receiveControl(message)
-            is Release -> {
-                // The desktop took the music back from this phone.
-                if (speaker?.peerId != from || speaker?.active != true) withController { it.pause() }
-            }
+            // The desktop took the music back from this phone.
+            is Release -> withController { it.pause() }
             is DeviceInfo -> {
                 store?.rename(from, message.name)
                 _paired.value = store?.paired().orEmpty()
@@ -731,15 +836,49 @@ object LanConnect {
             is Ping -> sessions[from]?.send(Pong(message.at))
             is LyricsRequest -> scope.launch { answerLyrics(from, message) }
             // The other device already told YouTube; this only repaints.
-            is Favorite -> if (isPortable(message.id)) {
+            is Favorite -> if (isPortable(message.id) && accountMark().let { it == null || message.account == null || it == message.account }) {
                 LikeState.set(message.id, if (message.liked) LikeStatus.LIKE else LikeStatus.INDIFFERENT)
             }
             else -> Unit
         }
     }
 
+    /** Whose music was refused a moment ago. A phone lets go of it next, and that must not pause what plays here. */
+    @Volatile private var refusedFrom: String? = null
+
+    /** Music being handed to this device, still being set up: what is asked of it meanwhile waits, or it would be undone. */
+    private var arriving: Job? = null
+
+    /** A device acting as this one's remote changed what comes next. */
+    private fun receiveQueue(queue: Queue) {
+        if (com.music.bitchord.data.listentogether.ListenTogether.state.value.controlsLocked) return
+        val playing = queue.tracks.getOrNull(queue.index)?.id ?: return
+        withController { c ->
+            scope.launch(Dispatchers.Main) {
+                arriving?.join()
+                if (c.currentMediaItem?.mediaId != playing) return@launch
+                // That device's own music, in its order: the "shuffle" that comes with it finds nothing left
+                // to do, and it sends what follows too, not the list this device was given at first.
+                queue.shuffle?.let {
+                    QueueShuffle.setEnabled(it)
+                    c.sendCustomCommand(SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY), Bundle.EMPTY)
+                }
+                c.takeUpcoming(queue)
+                // That device waits to hear its order was taken, also when it is the one here already.
+                publishSoon()
+            }
+        }
+    }
+
     /** A desktop handing its music to this phone. */
     private fun receiveLoad(from: String, load: Load) {
+        // Refused aloud: the sender has gone quiet, and takes its music back on this answer.
+        if (com.music.bitchord.data.listentogether.ListenTogether.state.value.controlsLocked) {
+            refusedFrom = from
+            main.postDelayed({ refusedFrom = null }, REFUSED_MS)
+            sessions[from]?.send(ConnectError("unplayable"))
+            return
+        }
         if (speaker?.active == true) speaker?.stop(resumeHere = false)
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
         if (WearBridge.watchOutput.value.active) WearBridge.leaveWatchOutput()
@@ -747,11 +886,16 @@ object LanConnect {
         if (songs.isEmpty()) return
         val name = _peers.value.firstOrNull { it.id == from }?.name
         withController { c ->
-            scope.launch(Dispatchers.Main) {
+            arriving?.cancel()
+            arriving = scope.launch(Dispatchers.Main) {
                 c.repeatMode = Repeat.toPlayer(load.repeat)
+                // In the order it came: shuffle left on here is not to shuffle it again.
+                if (load.shuffle != null) QueueShuffle.setEnabled(false)
                 c.playSongs(songs, load.index.coerceIn(songs.indices))
+                load.shuffle?.let(QueueShuffle::setEnabled)
                 c.seekTo(c.currentMediaItemIndex, load.positionMs.coerceAtLeast(0L))
                 if (!load.playing) c.pause()
+                _arrivals.tryEmit(Unit)
                 publishNow()
                 if (name != null) toast(app.getString(R.string.connect_now_playing_here, name))
             }
@@ -772,7 +916,8 @@ object LanConnect {
             if (AppSettings.autoplay.value != on) withController { it.toggleAutoplay() }
             return
         }
-        withController { c ->
+        withController { c -> scope.launch(Dispatchers.Main) {
+            arriving?.join()
             when (control.action) {
                 "play" -> {
                     if (c.playbackState == Player.STATE_IDLE) c.prepare()
@@ -793,7 +938,7 @@ object LanConnect {
                     val at = when {
                         wanted != null && wanted in 0 until c.mediaItemCount &&
                             c.getMediaItemAt(wanted).mediaId == control.id -> wanted
-                        else -> (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it).mediaId == control.id }
+                        else -> control.id?.let(c::indexOf)
                     }
                     if (at != null) {
                         c.seekTo(at, 0L)
@@ -802,7 +947,7 @@ object LanConnect {
                 }
             }
             main.postDelayed(::publishNow, 150)
-        }
+        } }
     }
 
     // ---- Publishing this phone's playback -------------------------------------------------
@@ -831,6 +976,8 @@ object LanConnect {
                     .await()
             }.getOrNull()
             connecting = false
+            // A disconnected one (the service died) is let go, not leaked with its listener.
+            controller?.let { old -> old.removeListener(playerEvents); old.release() }
             controller = c
             c?.addListener(playerEvents)
             val pending = waiting.toList()
@@ -853,6 +1000,9 @@ object LanConnect {
         ) = publishSoon()
 
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) = publishSoon()
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) publishSoon()
+        }
         override fun onIsPlayingChanged(isPlaying: Boolean) = publishSoon()
         override fun onPlaybackStateChanged(playbackState: Int) = publishSoon()
     }
@@ -985,15 +1135,18 @@ object LanConnect {
 
     // ---- Helpers -------------------------------------------------------------------------
 
-    private fun form(): String =
-        if (app.resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"
+    private fun form(): String = when {
+        isTv -> "tv"
+        app.resources.configuration.smallestScreenWidthDp >= 600 -> "tablet"
+        else -> "phone"
+    }
 
     private fun decode(text: String): ConnectMessage? =
         runCatching { ConnectProtocol.json.decodeFromString(ConnectMessage.serializer(), text) }
             .onFailure { Log.d(TAG, "unreadable frame: ${it.message}") }
             .getOrNull()
 
-    private suspend fun DefaultWebSocketServerSession.sendText(message: ConnectMessage) {
+    private suspend fun DefaultWebSocketSession.sendText(message: ConnectMessage) {
         send(Frame.Text(ConnectProtocol.json.encodeToString(ConnectMessage.serializer(), message)))
     }
 
@@ -1005,6 +1158,14 @@ object LanConnect {
         main.post { Toast.makeText(app, message, Toast.LENGTH_SHORT).show() }
     }
 }
+
+/**
+ * A device that was following this one lets go with a pause and a Release when it
+ * is handed the music: obeyed, they would come back to it as the pause of the song
+ * it was just given. [playingOn] is the device this one's music plays on.
+ */
+internal fun isLettingGo(message: ConnectMessage, from: String, playingOn: String?): Boolean =
+    from == playingOn && (message is Release || message is Control && message.action == "pause")
 
 /** What a desktop needs to find and show one of this phone's tracks. */
 internal fun Song.toConnect() = ConnectTrack(
@@ -1018,6 +1179,7 @@ internal fun Song.toConnect() = ConnectTrack(
     thumbnail = thumbnailUrl,
     explicit = isExplicit == true,
     video = isVideo,
+    tier = queueTier,
 )
 
 internal fun ConnectTrack.toSong() = Song(
@@ -1031,7 +1193,42 @@ internal fun ConnectTrack.toSong() = Song(
     albumName = album,
     isVideo = video,
     isExplicit = explicit,
+    queueTier = tier ?: QueueTier.CONTEXT,
 )
+
+/**
+ * What comes next becomes [queue]'s. A song already waiting here keeps its own entry,
+ * and with it its place in its album, which a long list needs to go on from there.
+ * One that stands in for it takes that place: its audio version, where videos are replaced.
+ */
+internal fun Player.takeUpcoming(queue: Queue) {
+    val next = currentMediaItemIndex + 1
+    val waiting = (next until mediaItemCount).map(::getMediaItemAt).toMutableList()
+    val here = waiting.toList()
+    val coming = queue.tracks.drop(queue.index + 1)
+    val another = startedThere(coming.map { it.id }, here.map { it.mediaId }, emptyList())
+    val items = coming.mapIndexed { i, track ->
+        val at = waiting.indexOfFirst { it.mediaId == track.id }
+        if (at < 0) {
+            val item = track.toSong().toMediaItem()
+            val before = here.getOrNull(i)?.takeIf { old -> !another && coming.none { it.id == old.mediaId } } ?: return@mapIndexed item
+            return@mapIndexed QueueShuffle.withQueueMetadata(
+                item, newCanonicalIndex = before.canonicalIndex, newContextCycleId = before.contextCycleId,
+            )
+        }
+        val kept = waiting.removeAt(at)
+        // Choosing one of AutoPlay's songs makes it a chosen one.
+        if (track.tier == null || track.tier == kept.queueTier) kept else QueueShuffle.withQueueMetadata(kept, newTier = track.tier)
+    }
+    QueueShuffle.replaceChanged(this, next, mediaItemCount, items)
+}
+
+/** Where [mediaId] is in the queue: its next turn, or else one that has been. */
+internal fun Player.indexOf(mediaId: String): Int? {
+    val from = currentMediaItemIndex.coerceAtLeast(0)
+    return (from until mediaItemCount).firstOrNull { getMediaItemAt(it).mediaId == mediaId }
+        ?: (0 until from).firstOrNull { getMediaItemAt(it).mediaId == mediaId }
+}
 
 /** "3:45" or "1:02:03" to milliseconds. */
 internal fun parseDurationMs(text: String): Long? {
@@ -1049,4 +1246,6 @@ internal fun formatDuration(ms: Long): String {
 }
 
 /** A YouTube video id: the only kind of track the desktop app can play by itself. */
-internal fun isPortable(id: String): Boolean = Regex("^[A-Za-z0-9_-]{11}$").matches(id)
+internal fun isPortable(id: String): Boolean = PORTABLE_ID.matches(id)
+
+private val PORTABLE_ID = Regex("^[A-Za-z0-9_-]{11}$")

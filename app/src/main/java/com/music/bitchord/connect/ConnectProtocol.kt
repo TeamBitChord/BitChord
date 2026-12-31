@@ -1,5 +1,6 @@
 package com.music.bitchord.connect
 
+import com.music.bitchord.data.model.QueueTier
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -19,6 +20,9 @@ import kotlinx.serialization.json.Json
  *    answers [PairOffer] with its own, and both show [ConnectCrypto.pairingCode].
  *    The listener's user accepts, and the listener's sealed [Ready] is what
  *    tells the dialler to keep the key. Declining is an [ConnectError] then a close.
+ *
+ * A TV dials phones, as a desktop does: [PhonePairing]. To be signed in by one it
+ * sends a [SignInRequest] after the hellos instead, and [SignInHandoff] is the rest.
  *
  * ## Session (binary frames, sealed by [ConnectCrypto.Channel])
  * Whichever device is *playing* publishes [State] and [Queue] as they change.
@@ -104,6 +108,8 @@ data class ConnectTrack(
     val thumbnail: String? = null,
     val explicit: Boolean = false,
     val video: Boolean = false,
+    /** Queued by hand, part of an album, or lined up by AutoPlay. Not said by a computer. */
+    val tier: QueueTier? = null,
 )
 
 @Serializable
@@ -138,6 +144,8 @@ data class Queue(
     /** A window of the queue: [index] is the playing track's place in it. */
     val tracks: List<ConnectTrack>,
     val index: Int,
+    /** Whether this order is a shuffled one, when the sender is the one who put it in order. */
+    val shuffle: Boolean? = null,
 ) : ConnectMessage
 
 /** "Play this here": the sender stops being the speaker and becomes the remote. */
@@ -149,7 +157,8 @@ data class Load(
     val positionMs: Long,
     val playing: Boolean,
     val repeat: String = "off",
-    val shuffle: Boolean = false,
+    /** Whether [tracks] are already shuffled. Not said by a computer. */
+    val shuffle: Boolean? = null,
 ) : ConnectMessage
 
 @Serializable
@@ -203,10 +212,10 @@ data class ConnectAddon(
 @kotlinx.serialization.SerialName("addons")
 data class Addons(val addons: List<ConnectAddon>) : ConnectMessage
 
-/** A song liked or unliked on one device, so the other's star follows at once. */
+/** A song liked or unliked on one device, so the other's star follows at once if [account] is its own too, or unsaid. */
 @Serializable
 @kotlinx.serialization.SerialName("favorite")
-data class Favorite(val id: String, val liked: Boolean) : ConnectMessage
+data class Favorite(val id: String, val liked: Boolean, val account: Int? = null) : ConnectMessage
 
 /**
  * The computer asking for a track's lyrics, so it needn't look them up as

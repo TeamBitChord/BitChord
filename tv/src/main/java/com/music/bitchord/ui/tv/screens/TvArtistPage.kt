@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.tv.screens
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -21,9 +22,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,12 +39,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.music.bitchord.R
 import com.music.bitchord.data.canvas.AppleArtistArt
 import com.music.bitchord.data.canvas.AppleArtistArtRepository
 import com.music.bitchord.data.canvas.appleCatalogue
@@ -60,10 +61,11 @@ import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.tv.components.ProvideTvComfortScrolling
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
 import com.music.bitchord.ui.tv.components.TvArtwork
-import com.music.bitchord.ui.tv.components.TvButton
 import com.music.bitchord.ui.tv.components.TvChromeScrollEffect
 import com.music.bitchord.ui.tv.components.TvErrorState
 import com.music.bitchord.ui.tv.components.TvLockup
+import com.music.bitchord.ui.tv.components.tvCover
+import com.music.bitchord.ui.tv.components.TvReadingDialog
 import com.music.bitchord.ui.tv.components.TvRow
 import com.music.bitchord.ui.tv.components.TvShelf
 import com.music.bitchord.ui.tv.components.TvShelfTitle
@@ -72,6 +74,7 @@ import com.music.bitchord.ui.tv.components.tvClick
 import com.music.bitchord.ui.tv.components.tvInitialFocus
 import com.music.bitchord.ui.tv.components.tvLift
 import com.music.bitchord.ui.tv.components.tvPlatter
+import com.music.bitchord.ui.tv.components.tvTakesFocus
 import com.music.bitchord.ui.tv.theme.TvDimensions
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
@@ -91,11 +94,13 @@ private const val SongsPerColumn = 4
 @Composable
 internal fun TvArtistContent(
     page: DetailPage?,
+    canSubscribe: Boolean,
     title: String,
     artworkUrl: String?,
     playingId: String?,
     isPlaying: Boolean,
     onPlay: (List<Song>, Int) -> Unit,
+    onPlayAll: (List<Song>) -> Unit,
     onShuffle: (List<Song>) -> Unit,
     onSongMenu: (Song) -> Unit,
     onToggleSubscription: () -> Unit,
@@ -133,16 +138,24 @@ internal fun TvArtistContent(
                 contentPadding = PaddingValues(bottom = 45.dp),
                 verticalArrangement = Arrangement.spacedBy(TvDimensions.ShelfSpacing - 11.dp),
             ) {
-                item(key = "hero", contentType = "hero") {
+                // A link that failed has no name or photo: only the message is worth showing.
+                // One with albums and no songs hasn't failed.
+                val failed = page?.songs is UiState.Error && sections.isEmpty()
+                // Nothing to play then: the first release takes the focus Play would have had.
+                val noSongs = page?.songs is UiState.Error
+                val firstCard = if (noSongs && topRelease == null) sections.firstNotNullOfOrNull { it.items.firstOrNull() } else null
+                val name = page?.title ?: title
+                if (!failed || name.isNotBlank()) item(key = "hero", contentType = "hero") {
                     TvArtistHero(
-                        name = page?.title ?: title,
+                        name = name,
                         heroUrl = appleArt?.heroUrl ?: (page?.thumbnailUrl ?: artworkUrl).artworkAt(1280),
                         appleArt = appleArt,
                         stats = listOfNotNull(page?.monthlyListenerCount, page?.subscriberCountText).joinToString(" · "),
                         height = heroHeight,
                         canPlay = songs.isNotEmpty(),
-                        subscribed = page?.subscription?.subscribed,
-                        onPlay = { onPlay(songs, 0) },
+                        showActions = !failed,
+                        subscribed = page?.subscription?.subscribed?.takeIf { canSubscribe },
+                        onPlay = { onPlayAll(songs) },
                         onShuffle = { onShuffle(songs) },
                         onToggleSubscription = onToggleSubscription,
                         onActionsFocused = { scope.launch { listState.animateScrollToItem(0) } },
@@ -151,12 +164,18 @@ internal fun TvArtistContent(
 
                 when (val state = page?.songs) {
                     null, UiState.Loading -> item(key = "loading") {
-                        Box(Modifier.fillMaxWidth().padding(22.dp), contentAlignment = Alignment.Center) {
+                        // Takes focus, or the remote would go on moving around the page underneath.
+                        Box(Modifier.tvTakesFocus().focusable().fillMaxWidth().padding(22.dp), contentAlignment = Alignment.Center) {
                             TvActivityIndicator()
                         }
                     }
-                    is UiState.Error -> item(key = "error") {
-                        TvErrorState(message = state.message, onRetry = onRetry, modifier = Modifier.height(208.dp))
+                    is UiState.Error -> if (failed) item(key = "error") {
+                        TvErrorState(
+                            message = state.message,
+                            onRetry = onRetry,
+                            modifier = if (name.isBlank()) Modifier.fillParentMaxHeight(0.9f) else Modifier.height(208.dp),
+                            retryModifier = Modifier.tvTakesFocus(),
+                        )
                     }
                     is UiState.Success -> Unit
                 }
@@ -164,11 +183,11 @@ internal fun TvArtistContent(
                 if (topRelease != null) {
                     item(key = "latest", contentType = "latest") {
                         Column {
-                            TvShelfTitle(title = "Latest Release")
+                            TvShelfTitle(title = stringResource(R.string.tv_latest_release))
                             TvLatestRelease(
                                 item = topRelease,
                                 onClick = { openShelfItem(topRelease, { onPlay(listOf(it), 0) }, onNavigateToDetail) },
-                                modifier = Modifier.padding(
+                                modifier = Modifier.tvInitialFocus(noSongs).padding(
                                     start = TvDimensions.SafeMarginHorizontal,
                                     top = 11.dp,
                                     bottom = 6.dp,
@@ -183,7 +202,7 @@ internal fun TvArtistContent(
                         val top = remember(songs) { songs.take(MaxTopSongs) }
                         val columns = remember(top) { top.chunked(SongsPerColumn) }
                         Column {
-                            TvShelfTitle(title = "Top Songs")
+                            TvShelfTitle(title = stringResource(R.string.top_songs))
                             TvRow(
                                 items = columns,
                                 key = { it.first().videoId },
@@ -221,10 +240,12 @@ internal fun TvArtistContent(
                             TvLockup(
                                 title = item.title,
                                 subtitle = if (artists) null else item.subtitle,
-                                artworkUrl = item.thumbnailUrl,
+                                artworkUrl = tvCover(item),
                                 circle = artists,
+                                modifier = Modifier.tvInitialFocus(item === firstCard),
                                 width = if (artists) 120.dp else 131.dp,
                                 onClick = { openShelfItem(item, { onPlay(listOf(it), 0) }, onNavigateToDetail) },
+                                onLongClick = item.toSong()?.let { song -> { onSongMenu(song) } },
                             )
                         }
                     }
@@ -235,8 +256,9 @@ internal fun TvArtistContent(
                 if (about != null || stats.isNotEmpty()) {
                     item(key = "about", contentType = "about") {
                         Column {
-                            TvShelfTitle(title = "About ${page?.title ?: title}")
+                            TvShelfTitle(title = stringResource(R.string.about_artist))
                             TvAbout(
+                                title = name,
                                 text = about,
                                 stats = stats,
                                 modifier = Modifier.padding(
@@ -265,6 +287,7 @@ private fun TvArtistHero(
     stats: String,
     height: androidx.compose.ui.unit.Dp,
     canPlay: Boolean,
+    showActions: Boolean,
     subscribed: Boolean?,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
@@ -290,6 +313,7 @@ private fun TvArtistHero(
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
+                        drawRect(HeroTop)
                         drawRect(HeroSide)
                         drawRect(HeroFoot, blendMode = BlendMode.DstIn)
                     },
@@ -328,12 +352,14 @@ private fun TvArtistHero(
                 Spacer(Modifier.height(5.dp))
                 Text(text = stats, style = TvType.Callout, color = Color.White.copy(alpha = 0.72f), maxLines = 1)
             }
+            if (!showActions) return@Column
             Spacer(Modifier.height(16.dp))
             TvActionRow(
                 canPlay = canPlay,
                 onPlay = onPlay,
                 onShuffle = onShuffle,
-                playColor = appleArt?.keyColor?.let { Color(it) },
+                // A pale one would hide the white icon, and look like the focused button.
+                playColor = appleArt?.keyColor?.let { Color(it) }?.takeIf { it.luminance() < 0.3f },
                 subscribed = subscribed,
                 onToggleSubscription = onToggleSubscription,
                 onFocused = onActionsFocused,
@@ -345,6 +371,12 @@ private fun TvArtistHero(
 private val HeroFoot = Brush.verticalGradient(
     0.45f to Color.Black,
     1f to Color.Transparent,
+)
+
+/** Keeps the tab bar readable over a pale photo. */
+private val HeroTop = Brush.verticalGradient(
+    0f to Color.Black.copy(alpha = 0.6f),
+    0.4f to Color.Transparent,
 )
 
 private val HeroSide = Brush.horizontalGradient(
@@ -389,21 +421,30 @@ private fun TvLatestRelease(item: ShelfItem, onClick: () -> Unit, modifier: Modi
 }
 
 /**
- * The blurb and the counts. Focusable, so the remote can reach the foot of the
- * page at all; select opens the whole text.
+ * The blurb and the counts; select opens the whole text when some of it is cut.
+ * [alwaysFocusable] lets the remote reach it, and so the foot of a page, even when none is.
  */
 @Composable
-private fun TvAbout(text: String?, stats: List<String>, modifier: Modifier = Modifier) {
+internal fun TvAbout(
+    title: String,
+    text: String?,
+    stats: List<String>,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 5,
+    alwaysFocusable: Boolean = true,
+) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    var expanded by remember { mutableStateOf(false) }
+    var cut by remember(text) { mutableStateOf(false) }
+    var reading by remember { mutableStateOf(false) }
+    if (reading && text != null) TvReadingDialog(title = title, text = text, onDismiss = { reading = false })
     Column(
         modifier = modifier
             .widthIn(max = 656.dp)
             .heightIn(min = 42.dp)
             .tvLift(interaction, RoundedCornerShape(13.dp), focusedScale = 1.02f, elevation = 11.dp)
             .tvPlatter(interaction, resting = Color.Transparent)
-            .tvClick(interaction, onClick = { expanded = !expanded })
+            .tvClick(interaction, enabled = cut || alwaysFocusable, onClick = { reading = cut })
             .padding(13.dp),
     ) {
         if (text != null) {
@@ -411,8 +452,9 @@ private fun TvAbout(text: String?, stats: List<String>, modifier: Modifier = Mod
                 text = text,
                 style = TvType.Callout,
                 color = if (focused) TvGlass.OnPlatter else TvGlass.TextSecondary,
-                maxLines = if (expanded) Int.MAX_VALUE else 5,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
+                onTextLayout = { cut = it.hasVisualOverflow },
             )
         }
         if (stats.isNotEmpty()) {

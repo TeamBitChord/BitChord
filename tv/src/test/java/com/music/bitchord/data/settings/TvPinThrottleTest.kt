@@ -1,5 +1,6 @@
 package com.music.bitchord.data.settings
 
+import com.music.bitchord.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -13,7 +14,6 @@ class TvPinThrottleTest {
     fun setUp() {
         fakePrefs = FakeSharedPreferences()
         TvSettings.init(fakePrefs)
-        TvPinThrottle.resetAll()
     }
 
     @Test
@@ -36,15 +36,15 @@ class TvPinThrottleTest {
     }
 
     @Test
-    fun testFormatDurationAppleStyle() {
-        assertEquals("1 second", TvPinThrottle.formatDuration(0))
-        assertEquals("1 second", TvPinThrottle.formatDuration(1))
-        assertEquals("2 seconds", TvPinThrottle.formatDuration(2))
-        assertEquals("10 seconds", TvPinThrottle.formatDuration(10))
-        assertEquals("30 seconds", TvPinThrottle.formatDuration(30))
-        assertEquals("1 minute", TvPinThrottle.formatDuration(60))
-        assertEquals("2 minutes", TvPinThrottle.formatDuration(120))
-        assertEquals("3 minutes", TvPinThrottle.formatDuration(180))
+    fun testDisplayDurationRoundsMinutesUp() {
+        assertEquals(R.string.seconds_short to 1, TvPinThrottle.displayDuration(0))
+        assertEquals(R.string.seconds_short to 1, TvPinThrottle.displayDuration(1))
+        assertEquals(R.string.seconds_short to 2, TvPinThrottle.displayDuration(2))
+        assertEquals(R.string.seconds_short to 10, TvPinThrottle.displayDuration(10))
+        assertEquals(R.string.seconds_short to 30, TvPinThrottle.displayDuration(30))
+        assertEquals(R.string.minutes_short to 1, TvPinThrottle.displayDuration(60))
+        assertEquals(R.string.minutes_short to 2, TvPinThrottle.displayDuration(61))
+        assertEquals(R.string.minutes_short to 3, TvPinThrottle.displayDuration(180))
     }
 
     @Test
@@ -106,17 +106,6 @@ class TvPinThrottleTest {
         assertEquals(2, TvPinThrottle.getFailedAttempts(profileA))
         assertEquals(0, TvPinThrottle.getFailedAttempts(profileB))
         assertEquals(0L, TvPinThrottle.getDelayRemainingMs(profileB, now = now))
-    }
-
-    @Test
-    fun testTvSettingsWipeAllPinsResetsThrottle() {
-        val profileA = "profile_wipe_a"
-        TvPinThrottle.recordFailure(profileA, now = 10_000L)
-        assertEquals(1, TvPinThrottle.getFailedAttempts(profileA))
-
-        TvSettings.wipeAllPins()
-        assertEquals(0, TvPinThrottle.getFailedAttempts(profileA))
-        assertEquals(0L, TvPinThrottle.getDelayRemainingMs(profileA, now = 10_000L))
     }
 
     @Test

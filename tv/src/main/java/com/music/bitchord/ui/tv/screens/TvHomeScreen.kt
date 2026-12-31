@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.tv.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,16 +21,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.session.MediaController
+import com.music.bitchord.R
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.data.innertube.InnertubeParser
+import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UiState
-import com.music.bitchord.playback.playSongs
+import com.music.bitchord.data.model.withoutVideos
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.playback.QueueSource
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
 import com.music.bitchord.ui.tv.components.TvCard
@@ -37,10 +46,13 @@ import com.music.bitchord.ui.tv.components.TvEmptyState
 import com.music.bitchord.ui.tv.components.TvErrorState
 import com.music.bitchord.ui.tv.components.ProvideTvFeedScrolling
 import com.music.bitchord.ui.tv.components.TvLockup
+import com.music.bitchord.ui.tv.components.tvCover
 import com.music.bitchord.ui.tv.components.TvShelf
 import com.music.bitchord.ui.tv.components.TvShelfPlaceholder
 import com.music.bitchord.ui.tv.dialogs.TvSongMenu
+import com.music.bitchord.ui.tv.playFrom
 import com.music.bitchord.ui.tv.theme.TvDimensions
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -53,30 +65,34 @@ fun TvHomeScreen(
 ) {
     val homeState by viewModel.home.collectAsState()
     val loadingMore by viewModel.homeLoadingMore.collectAsState()
+    val hideVideos by AppSettings.hideHomeVideos.collectAsState()
     val scope = rememberCoroutineScope()
     var menuSong by remember { mutableStateOf<Song?>(null) }
+    val home = stringResource(R.string.home)
 
     when (val state = homeState) {
         is UiState.Loading -> TvShelvesLoading(modifier)
         is UiState.Error -> TvErrorState(
             message = state.message,
-            onRetry = { viewModel.refresh(MainViewModel.Feed.HOME) },
+            onRetry = { viewModel.loadHome() },
             modifier = modifier,
         )
         is UiState.Success -> {
-            if (state.data.isEmpty()) {
+            val shelves = remember(state.data, hideVideos) { if (hideVideos) state.data.withoutVideos() else state.data }
+            if (shelves.isEmpty()) {
                 TvEmptyState(
-                    title = "Nothing Here Yet",
-                    message = "Sign in from Settings, or check your connection, to see your recommendations.",
+                    title = stringResource(R.string.tv_home_empty),
+                    message = stringResource(R.string.tv_home_empty_message),
                     modifier = modifier,
                 )
             } else {
                 TvShelfFeed(
-                    shelves = state.data,
+                    shelves = shelves,
+                    loaded = state.data.size,
                     loadingMore = loadingMore,
                     onNearEnd = { viewModel.loadMoreHome() },
                     onPlaySong = { song ->
-                        scope.launch { mediaController?.playSongs(listOf(song), 0) }
+                        scope.launch { mediaController?.playFrom(listOf(song), 0, QueueSource(home, PlaybackSourceType.HOME)) }
                         onNavigateToNowPlaying()
                     },
                     onSongMenu = { menuSong = it },
@@ -113,11 +129,15 @@ internal fun TvShelvesLoading(modifier: Modifier = Modifier) {
     }
 }
 
+/** How often the end of a list asks for more while nothing comes. */
+internal const val NEAR_END_RETRY_MS = 15_000L
+
 /**
  * A vertical run of shelves under the tab bar — Home, an Explore category, an
  * artist's releases. With [picksFirst] the first shelf gets the large Top Picks
  * cards; every other shelf is lockups.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TvShelfFeed(
     shelves: List<HomeShelf>,
@@ -127,20 +147,31 @@ internal fun TvShelfFeed(
     modifier: Modifier = Modifier,
     picksFirst: Boolean = false,
     loadingMore: Boolean = false,
+    /** How many shelves have arrived, shown or not: more of only hidden ones must still ask for the next. */
+    loaded: Int = shelves.size,
     onNearEnd: (() -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
 ) {
-    val listState = rememberLazyListState()
+    // A row above and below stays built, so moving a row never waits for one.
+    val listState = rememberLazyListState(cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 240.dp))
     TvChromeScrollEffect(listState)
 
     if (onNearEnd != null) {
         val nearEnd by remember(listState) {
             derivedStateOf {
                 val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                last >= listState.layoutInfo.totalItemsCount - 3
+                last >= listState.layoutInfo.totalItemsCount - 4
             }
         }
-        LaunchedEffect(nearEnd, shelves.size) { if (nearEnd) onNearEnd() }
+        LaunchedEffect(nearEnd, loaded) {
+            // Again and again: without a connection the first ask comes to nothing.
+            while (nearEnd) {
+                // No frames, no asking: the app is not on screen.
+                withFrameNanos { }
+                onNearEnd()
+                delay(NEAR_END_RETRY_MS)
+            }
+        }
     }
 
     // The first shelf's cards rest just under its title: ContentTop, the title's
@@ -182,7 +213,7 @@ internal fun TvShelfFeed(
                     TvCard(
                         title = item.title,
                         subtitle = item.subtitle,
-                        artworkUrl = item.thumbnailUrl,
+                        artworkUrl = tvCover(item),
                         cardWidth = 163.dp,
                         onClick = { onItem(item) },
                         onLongClick = onItemMenu(item),
@@ -197,7 +228,7 @@ internal fun TvShelfFeed(
                     TvLockup(
                         title = item.title,
                         subtitle = null,
-                        artworkUrl = item.thumbnailUrl,
+                        artworkUrl = tvCover(item),
                         circle = true,
                         width = 120.dp,
                         onClick = { onItem(item) },
@@ -212,7 +243,7 @@ internal fun TvShelfFeed(
                     TvLockup(
                         title = item.title,
                         subtitle = item.subtitle,
-                        artworkUrl = item.thumbnailUrl,
+                        artworkUrl = tvCover(item),
                         width = 131.dp,
                         onClick = { onItem(item) },
                         onLongClick = onItemMenu(item),
@@ -220,10 +251,13 @@ internal fun TvShelfFeed(
                 }
             }
         }
-        if (loadingMore) {
+        // Always there: coming and going, it would move the end of the list and ask again and again while offline.
+        if (onNearEnd != null) {
             item(key = "more", contentType = "more") {
-                Box(modifier = Modifier.fillMaxWidth().padding(19.dp), contentAlignment = Alignment.Center) {
-                    TvActivityIndicator()
+                if (loadingMore) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(19.dp), contentAlignment = Alignment.Center) {
+                        TvActivityIndicator()
+                    }
                 }
             }
         }
@@ -237,7 +271,13 @@ private fun HomeShelf.isArtistShelf(): Boolean =
     items.isNotEmpty() && items.count { it.browseId?.startsWith("UC") == true } * 2 > items.size
 
 internal fun ShelfItem.toSong(): Song? = videoId?.let {
-    Song(videoId = it, title = title, artist = subtitle, thumbnailUrl = thumbnailUrl)
+    Song(
+        videoId = it,
+        title = title,
+        artist = InnertubeParser.artistFromSubtitle(subtitle),
+        thumbnailUrl = thumbnailUrl,
+        isVideo = isVideo,
+    )
 }
 
 internal fun browseTypeOf(browseId: String): BrowseType = when {

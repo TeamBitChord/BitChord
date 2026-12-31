@@ -238,6 +238,7 @@ import com.music.bitchord.playback.clearUserQueueWithUndo
 import com.music.bitchord.playback.undoQueueEdit
 import com.music.bitchord.playback.fromAutoplay
 import com.music.bitchord.playback.hasYouTubeOriginal
+import com.music.bitchord.playback.INITIAL_RADIO_TRACKS
 import com.music.bitchord.playback.loadAutoplayTracks
 import com.music.bitchord.playback.playSongs
 import com.music.bitchord.playback.BoundedQueuePlanner
@@ -328,6 +329,7 @@ import com.music.bitchord.ui.components.WebDavConflictAlert
 import com.music.bitchord.ui.components.FieldConfig
 import com.music.bitchord.ui.icons.BitChordIcons
 import androidx.media3.common.Player
+import androidx.media3.common.util.Util
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.model.TopPick
@@ -418,7 +420,6 @@ private const val TOP_FADE_START = 0.55f
 /** How much of the header's height the fade takes to reach full strength. */
 private const val TOP_FADE_RAMP = 0.3f
 
-private const val INITIAL_RADIO_TRACKS = 24
 
 /** Duration of the smooth scroll-to-top animation in milliseconds. */
 private const val SCROLL_TO_TOP_DURATION_MS = 550
@@ -1178,7 +1179,7 @@ private fun BitChordApp(
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].
     DisposableEffect(controller) {
         MusicVideoEngine.attach(controller)
-        onDispose { MusicVideoEngine.attach(null) }
+        onDispose { MusicVideoEngine.detach(controller) }
     }
     // A resume in a party is performed on the instant the server schedules, not
     // when it was pressed, and nothing about the player moves in between — so
@@ -1241,14 +1242,14 @@ private fun BitChordApp(
      * of starting a second of audio that [PartySync] then has to stop.
      */
     val togglePlayPause: () -> Unit = {
-        controller?.let { c ->
+        // Not while a play already waits for the party: its spinner can be tapped too.
+        controller?.takeUnless { ListenTogether.awaitingStart.value }?.let { c ->
             val party = ListenTogether.state.value
             if (party.controlsLocked && !party.playback.isPlaying && !c.isPlaying) {
                 showHostOnlyNotice()
-            } else if (c.isPlaying) {
-                c.pause()
             } else {
-                c.play()
+                // Also stops a song that is still loading.
+                Util.handlePlayPauseButtonAction(c)
             }
         }
     }
@@ -6395,18 +6396,19 @@ private fun BitChordApp(
             )
         }
 
-        // A PC on this network asking to pair (BitChord Connect): both screens
+        // A PC on this network asking to pair (BitChord Connect), or a TV asking
+        // to be signed in: both screens
         // show the same six digits, and the listener says whether they match.
         val connectPairing by com.music.bitchord.connect.LanConnect.pairing.collectAsStateWithLifecycle()
         connectPairing?.let { request ->
             ConfirmationAlert(
                 hazeState = hazeState,
-                title = stringResource(R.string.connect_pair_title, request.name),
+                title = stringResource(if (request.signIn) R.string.connect_sign_in_title else R.string.connect_pair_title, request.name),
                 description = request.code.chunked(3).joinToString(" ") + "\n\n" +
-                    stringResource(R.string.connect_pair_body, request.name),
-                confirmLabel = stringResource(R.string.connect_pair_accept),
-                onConfirm = com.music.bitchord.connect.LanConnect::acceptPairing,
-                onDismiss = com.music.bitchord.connect.LanConnect::declinePairing,
+                    stringResource(if (request.signIn) R.string.connect_sign_in_body else R.string.connect_pair_body, request.name),
+                confirmLabel = stringResource(if (request.signIn) R.string.sign_in else R.string.connect_pair_accept),
+                onConfirm = request::accept,
+                onDismiss = request::decline,
             )
         }
 

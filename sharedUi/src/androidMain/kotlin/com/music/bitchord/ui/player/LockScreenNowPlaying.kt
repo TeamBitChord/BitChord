@@ -4,6 +4,7 @@ import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.model.artworkAt
 import coil3.request.ImageRequest
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -262,7 +264,18 @@ private fun LockTransport(
             skipPrevious = true,
         )
         if (isLoading && !isPlaying) {
-            Box(Modifier.size(LOCK_TOUCH_SIZE), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(LOCK_TOUCH_SIZE)
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClickLabel = stringResource(Res.string.pause),
+                        role = Role.Button,
+                        onClick = onPlayPause,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
                 CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(26.dp))
             }
         } else {

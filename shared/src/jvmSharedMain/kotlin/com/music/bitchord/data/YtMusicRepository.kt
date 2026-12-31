@@ -49,8 +49,9 @@ object YtMusicRepository {
     // answer makes the eventual player switch use the exact rendition whose
     // bytes were warmed, without repeating a 10–30 second catalogue search.
     private val audioVersionCache = ConcurrentHashMap<String, Song>()
-    // Cache for video version lookups from audio tracks (null means no video found).
-    private val videoVersionCache = ConcurrentHashMap<String, Song?>()
+    private val videoVersionCache = ConcurrentHashMap<String, Song>()
+    /** Tracks whose searches all answered and turned up no video. */
+    private val withoutVideo = ConcurrentHashMap.newKeySet<String>()
 
     // (from, to) -> YouTube's own alignment between two versions, kept for
     // both directions so switching back lines up without asking again.
@@ -73,6 +74,12 @@ object YtMusicRepository {
     /** Switching [audioId] back to video returns to [video], the row it was converted from. */
     fun rememberVideoVersion(audioId: String, video: Song) {
         videoVersionCache[audioId] = video
+    }
+
+    /** Asks again for what had no other version: YouTube pairs songs and videos only for somebody signed in. */
+    internal fun onSessionChanged() {
+        withoutVideo.clear()
+        audioVersionCache.entries.removeIf { (videoId, audio) -> audio.videoId == videoId }
     }
 
     /**
@@ -163,6 +170,7 @@ object YtMusicRepository {
                     thumbnailUrl = it.thumbnailUrl,
                     videoId = it.videoId,
                     browseId = null,
+                    isVideo = it.isVideo,
                 )
             },
         )
@@ -481,12 +489,13 @@ object YtMusicRepository {
     suspend fun resolveAudio(song: Song): Song {
         if (!song.isVideo) return song
         audioVersionCache[song.videoId]?.let { return it }
-        officialVersion(song, wantAudio = true)?.let { audio ->
+        val official = officialVersion(song, wantAudio = true).onSuccess { audio ->
+            if (audio == null) return@onSuccess
             audioVersionCache[song.videoId] = audio
             return audio
         }
         val target = TrackMatcher.targetOf(song)
-        var searchFailed = false
+        var searchFailed = official.isFailure
         for (query in TrackMatcher.queries(target)) {
             val candidates = search(query, SearchFilter.SONGS)
                 .onFailure { searchFailed = true }
@@ -524,13 +533,17 @@ object YtMusicRepository {
     suspend fun resolveVideo(song: Song): Song? {
         if (song.isVideo) return null
         videoVersionCache[song.videoId]?.let { return it }
-        officialVersion(song, wantAudio = false)?.let { video ->
+        if (song.videoId in withoutVideo) return null
+        val official = officialVersion(song, wantAudio = false).onSuccess { video ->
+            if (video == null) return@onSuccess
             videoVersionCache[song.videoId] = video
             return video
         }
         val target = TrackMatcher.targetOf(song)
+        var searchFailed = official.isFailure
         for (query in TrackMatcher.queries(target)) {
             val candidates = search(query, SearchFilter.VIDEOS)
+                .onFailure { searchFailed = true }
                 .getOrNull()
                 ?.filterIsInstance<SearchResult.Track>()
                 ?.map { it.song }
@@ -542,32 +555,34 @@ object YtMusicRepository {
             }
         }
         Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
-        videoVersionCache[song.videoId] = null
+        if (!searchFailed) withoutVideo += song.videoId
         return null
     }
 
     /**
      * The other version of [song] as YouTube Music pairs it — the pairing
-     * behind its own Song/Video switch — or null when it offers none. Asked
-     * before any search, because this is an answer rather than a guess: the
+     * behind its own Song/Video switch — or null when it offers none, and a
+     * failure when it never answered.
+     *
+     * Asked before any search, because this is an answer rather than a guess: the
      * search can land on a same-titled cover or a different release, this
      * cannot. Its time map, when there is one, is kept for the service, so
      * the swap seeks straight to the matching moment instead of measuring it.
      *
      * Signed out, YouTube pairs nothing, so the request is not made at all.
      */
-    private suspend fun officialVersion(song: Song, wantAudio: Boolean): Song? {
-        if (Innertube.cookie == null) return null
+    private suspend fun officialVersion(song: Song, wantAudio: Boolean): Result<Song?> {
+        if (Innertube.cookie == null) return Result.success(null)
         val pair = try {
             InnertubeParser.parseVersionPair(Innertube.next(song.videoId), song.videoId, wantAudio)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "version pair lookup failed for '${song.title}': ${e.message}")
-            null
+            return Result.failure(e)
         } ?: run {
             Log.d(TAG, "version pair: YouTube pairs nothing with '${song.title}'")
-            return null
+            return Result.success(null)
         }
         pair.timeMap?.let { map ->
             versionTimeMaps[song.videoId to pair.song.videoId] = map
@@ -578,7 +593,7 @@ object YtMusicRepository {
             "version pair: '${song.title}' -> '${pair.song.title}' (${pair.song.videoId}), " +
                 "segments=${pair.timeMap?.segments?.size ?: 0}",
         )
-        return pair.song
+        return Result.success(pair.song)
     }
 
     /** Signed-in profile for the settings header. Null when signed out. */

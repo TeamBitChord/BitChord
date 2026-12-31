@@ -393,6 +393,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     private var currentLyricsRequest: LyricsRequest? = null
+
+    /** The track [lyrics] were looked up for: the last one until [loadLyrics] has the next one's length. */
+    val lyricsVideoId: String? get() = currentLyricsRequest?.videoId
     private var lyricsGeneration = 0L
     private var selectedLyricsSource: LyricsSource? = null
 
@@ -1878,13 +1881,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _selectedMoodGenre.value = item
         _moodGenreShelves.value = UiState.Loading
         viewModelScope.launch {
-            _moodGenreShelves.value = YtMusicRepository.moodGenreShelves(item.browseId, item.params).fold(
+            val shelves = YtMusicRepository.moodGenreShelves(item.browseId, item.params).fold(
                 onSuccess = { shelves ->
                     if (shelves.isEmpty()) UiState.Error(text(R.string.nothing_to_explore))
                     else UiState.Success(shelves)
                 },
                 onFailure = { UiState.Error(it.friendly()) },
             )
+            // A slow answer may arrive after another mood was opened.
+            if (_selectedMoodGenre.value == item) _moodGenreShelves.value = shelves
         }
     }
 
@@ -3396,7 +3401,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Downloads.recordIdOf(browseId) != null ->
                 nonEmpty(downloadedPlaylist(browseId)) { text(R.string.downloaded_playlist_empty) }
             browseId == "local:downloads" ->
-                nonEmpty(Downloads.getDownloadedSongs(context)) { "No downloaded tracks" }
+                nonEmpty(Downloads.getDownloadedSongs(context)) { text(R.string.no_tracks_here) }
             browseId == CACHE_FOLDER_BROWSE_ID -> cachedSongsState()
             browseId == "local:all" -> if (!LocalMediaRepository.hasStoragePermission(context)) {
                 UiState.Error(text(R.string.storage_required_read))
@@ -4132,6 +4137,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _playlistOwned.value = emptyMap()
         ownershipInFlight.clear()
         _songMenu.value = null
+        _home.value = UiState.Loading
         _library.value = UiState.Loading
         _history.value = UiState.Loading
         if (restoreCached) listenerCache[listenerKey()]?.let { cached ->

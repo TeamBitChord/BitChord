@@ -5,6 +5,7 @@ import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.YouTubeAddressFamily
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.NerdStats
+import com.music.bitchord.data.YtMusicRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -381,6 +382,7 @@ object StreamResolver {
         InnerTubeXResolver.onSessionChanged()
         unplayable.clear()
         UploadedTracks.clear()
+        YtMusicRepository.onSessionChanged()
     }
 
     private const val UNPLAYABLE_TTL_MS = 10 * 60 * 1000L
@@ -1392,6 +1394,7 @@ object StreamResolver {
     suspend fun newPipeVideo(videoId: String, maxHeight: Int): InnerTubeXResolver.VideoStream? =
         extractionGate.withLock {
             withContext(Dispatchers.IO) {
+                init
                 val extractor = ServiceList.YouTube.getStreamExtractor(
                     "https://www.youtube.com/watch?v=$videoId",
                 )

@@ -1,16 +1,11 @@
 package com.music.bitchord.ui.tv.dialogs
 
 import android.view.KeyEvent
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -28,19 +23,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,6 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -56,10 +48,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
@@ -68,20 +62,18 @@ import com.music.bitchord.ui.tv.components.TvDialog
 import com.music.bitchord.ui.tv.components.TvListRow
 import com.music.bitchord.ui.tv.components.TvSegmented
 import com.music.bitchord.ui.tv.components.tvInitialFocus
+import com.music.bitchord.ui.tv.components.tvOnOff
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
 import androidx.compose.foundation.layout.heightIn
-import com.music.bitchord.ui.tv.theme.AppleSpringPreset
 import com.music.bitchord.ui.tv.theme.TvSFProDisplay
-import com.music.bitchord.ui.tv.theme.TvThemeColors
-import com.music.bitchord.ui.tv.theme.appleSpring
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private enum class EqTab(val label: String) {
-    BANDS("Bands"),
-    PRESETS("Presets"),
+private enum class EqTab(@StringRes val label: Int) {
+    BANDS(R.string.equalizer_bands),
+    PRESETS(R.string.equalizer_preset),
 }
 
 /**
@@ -98,39 +90,44 @@ fun TvEqualizerDialog(
     val bands by AppSettings.equalizerBands.collectAsState()
     var tab by remember { mutableStateOf(EqTab.BANDS) }
 
-    val presets: List<Pair<EqualizerPreset, String>> = remember {
+    val presets: List<Pair<EqualizerPreset, Int>> = remember {
         listOf(
-            EqualizerPreset.FLAT to "Flat",
-            EqualizerPreset.ACOUSTIC to "Acoustic",
-            EqualizerPreset.BASS_BOOST to "Bass Booster",
-            EqualizerPreset.BASS_CUT to "Bass Reducer",
-            EqualizerPreset.CLASSICAL to "Classical",
-            EqualizerPreset.ELECTRONIC to "Electronic",
-            EqualizerPreset.HIP_HOP to "Hip-Hop",
-            EqualizerPreset.JAZZ to "Jazz",
-            EqualizerPreset.LOUDNESS to "Loudness",
-            EqualizerPreset.ROCK to "Rock",
-            EqualizerPreset.SPOKEN_WORD to "Spoken Word",
-            EqualizerPreset.TREBLE_BOOST to "Treble Booster",
-            EqualizerPreset.TREBLE_CUT to "Treble Reducer",
-            EqualizerPreset.VOCAL to "Vocal Booster",
-            EqualizerPreset.SMALL_SPEAKERS to "Small Speakers",
-            EqualizerPreset.LATE_NIGHT to "Late Night",
+            EqualizerPreset.FLAT to R.string.eq_preset_flat,
+            EqualizerPreset.ACOUSTIC to R.string.eq_preset_acoustic,
+            EqualizerPreset.BASS_BOOST to R.string.eq_preset_bass_boost,
+            EqualizerPreset.BASS_CUT to R.string.eq_preset_bass_cut,
+            EqualizerPreset.CLASSICAL to R.string.eq_preset_classical,
+            EqualizerPreset.ELECTRONIC to R.string.eq_preset_electronic,
+            EqualizerPreset.HIP_HOP to R.string.eq_preset_hip_hop,
+            EqualizerPreset.JAZZ to R.string.eq_preset_jazz,
+            EqualizerPreset.LOUDNESS to R.string.eq_preset_loudness,
+            EqualizerPreset.ROCK to R.string.eq_preset_rock,
+            EqualizerPreset.SPOKEN_WORD to R.string.eq_preset_spoken_word,
+            EqualizerPreset.TREBLE_BOOST to R.string.eq_preset_treble_boost,
+            EqualizerPreset.TREBLE_CUT to R.string.eq_preset_treble_cut,
+            EqualizerPreset.VOCAL to R.string.eq_preset_vocal,
+            EqualizerPreset.SMALL_SPEAKERS to R.string.eq_preset_small_speakers,
+            EqualizerPreset.LATE_NIGHT to R.string.eq_preset_late_night,
         )
     }
 
-    TvDialog(title = "Equalizer", width = 512.dp, onDismissRequest = onDismiss) {
+    // Up and Down set a fader, so the way off them is past either end of the row.
+    val tabs = remember { FocusRequester() }
+    val reset = remember { FocusRequester() }
+
+    TvDialog(title = stringResource(R.string.equalizer), width = 512.dp, onDismissRequest = onDismiss) {
         TvListRow(
-            title = "Equalizer",
-            value = if (enabled) "On" else "Off",
+            title = stringResource(R.string.equalizer),
+            value = tvOnOff(enabled),
             modifier = Modifier.tvInitialFocus(),
             onClick = { AppSettings.setEqualizerEnabled(!enabled) },
         )
         Spacer(modifier = Modifier.height(14.dp))
         TvSegmented(
-            options = EqTab.entries.map { it.label },
+            options = EqTab.entries.map { stringResource(it.label) },
             selectedIndex = tab.ordinal,
             onSelect = { tab = EqTab.entries[it] },
+            modifier = Modifier.focusRequester(tabs),
         )
         Spacer(modifier = Modifier.height(14.dp))
         when (tab) {
@@ -144,7 +141,6 @@ fun TvEqualizerDialog(
                         TvBandFader(
                             hz = hz,
                             gainDb = bands.getOrElse(index) { 0f },
-                            enabled = enabled,
                             onGainChange = { newDb ->
                                 val updated = bands.toMutableList().also {
                                     while (it.size <= index) it.add(0f)
@@ -159,18 +155,23 @@ fun TvEqualizerDialog(
                                 }
                                 AppSettings.setEqualizerBands(updated)
                             },
+                            modifier = Modifier.focusProperties {
+                                if (index == 0) start = tabs
+                                if (index == EqLayout.MANUAL_BANDS_HZ.lastIndex) end = reset
+                            },
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Up and down set a band. Select resets it.",
+                    text = stringResource(R.string.tv_equalizer_help),
                     style = TvType.Caption,
-                    color = TvGlass.TextTertiary,
+                    color = TvGlass.TextSecondary,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 TvButton(
-                    text = "Reset All",
+                    text = stringResource(R.string.equalizer_reset),
+                    modifier = Modifier.focusRequester(reset),
                     onClick = {
                         AppSettings.setEqualizerBands(List(EqLayout.MANUAL_COUNT) { 0f })
                         AppSettings.setEqualizerPreset(EqualizerPreset.FLAT)
@@ -190,7 +191,7 @@ fun TvEqualizerDialog(
                         enabled && currentPreset == preset
                     }
                     TvListRow(
-                        title = label,
+                        title = stringResource(label),
                         trailingIcon = if (selected) Icons.Default.Check else null,
                         onClick = {
                             AppSettings.setEqualizerEnabled(preset != EqualizerPreset.FLAT)
@@ -211,9 +212,9 @@ fun TvEqualizerDialog(
 private fun TvBandFader(
     hz: Float,
     gainDb: Float,
-    enabled: Boolean,
     onGainChange: (Float) -> Unit,
     onReset: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -226,7 +227,7 @@ private fun TvBandFader(
     }
     val faderScale by animateFloatAsState(
         targetValue = targetScale,
-        animationSpec = appleSpring(AppleSpringPreset.Snappy),
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 400f),
         label = "bandFaderScale",
     )
 
@@ -235,7 +236,7 @@ private fun TvBandFader(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier
+        modifier = modifier
             .graphicsLayer {
                 scaleX = faderScale
                 scaleY = faderScale

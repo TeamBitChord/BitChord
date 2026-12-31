@@ -43,6 +43,12 @@ interface CastSink {
 
     /** The receiver's volume changed, from here or from its own remote. */
     fun onRemoteVolumeChanged()
+
+    /** The receiver's own queue is about to take the place of the one here. */
+    fun onRemoteQueueTaken()
+
+    /** Shuffle was pressed on the receiver, for this phone's music. */
+    fun onRemoteShuffle()
 }
 
 /**

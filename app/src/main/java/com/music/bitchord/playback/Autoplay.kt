@@ -14,6 +14,9 @@ import kotlinx.coroutines.CancellationException
 /** Most AutoPlay-suggested tracks kept queued ahead of the current one at once. */
 const val MAX_QUEUED_AUTOPLAY = 10
 
+/** Songs a station started by the listener begins with. */
+const val INITIAL_RADIO_TRACKS = 24
+
 /**
  * Whether AutoPlay is on for the music this device is playing.
  *

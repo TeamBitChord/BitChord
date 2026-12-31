@@ -1,26 +1,24 @@
 package com.music.bitchord.ui.tv.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import kotlinx.coroutines.delay
 
 /**
  * Animated mini 3-bar equalizer indicator that displays next to the active playing song title,
@@ -35,57 +33,34 @@ fun TvMiniEqualizer(
     barWidth: Dp = 2.dp,
     barSpacing: Dp = 2.dp,
 ) {
-    val transition = rememberInfiniteTransition(label = "miniEqTransition")
-
-    val bar1Height by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 420, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "bar1",
-    )
-
-    val bar2Height by transition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 0.25f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 350, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "bar2",
-    )
-
-    val bar3Height by transition.animateFloat(
-        initialValue = 0.40f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 480, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "bar3",
-    )
-
-    val heights = if (isPlaying) {
-        listOf(bar1Height, bar2Height, bar3Height)
-    } else {
-        listOf(0.40f, 0.70f, 0.40f)
+    // Often the only thing moving on the page, and every step redraws it: about
+    // 15 a second look the same on bars this small, and stop with the screen off.
+    var time by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(isPlaying) {
+        // Still where the TV's animations are turned off.
+        if (!isPlaying || coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
+        while (true) {
+            withFrameMillis { time = it }
+            delay(50)
+        }
     }
-
-    Row(
-        modifier = modifier.height(maxHeight),
-        horizontalArrangement = Arrangement.spacedBy(barSpacing),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        heights.forEach { fraction ->
-            Box(
-                modifier = Modifier
-                    .width(barWidth)
-                    .height(maxHeight * fraction)
-                    .clip(RoundedCornerShape(1.5.dp))
-                    .background(barColor),
+    // Read while drawing, so the bars recompose nothing as they move.
+    Canvas(modifier = modifier.size(width = barWidth * 3 + barSpacing * 2, height = maxHeight)) {
+        PausedBars.forEachIndexed { i, paused ->
+            val height = size.height * if (isPlaying) PlayingBars[i].let { (from, to, millis) ->
+                val step = time % (millis * 2) / millis.toFloat()
+                lerp(from, to, if (step < 1f) step else 2f - step)
+            } else paused
+            drawRoundRect(
+                color = barColor,
+                topLeft = Offset(i * (barWidth + barSpacing).toPx(), size.height - height),
+                size = Size(barWidth.toPx(), height),
+                cornerRadius = CornerRadius(1.5.dp.toPx()),
             )
         }
     }
 }
+
+/** Each bar's low, high and time between them. */
+private val PlayingBars = listOf(Triple(0.35f, 0.95f, 420), Triple(0.85f, 0.25f, 350), Triple(0.40f, 1.0f, 480))
+private val PausedBars = listOf(0.40f, 0.70f, 0.40f)

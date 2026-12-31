@@ -115,7 +115,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.Player
+import androidx.media3.common.util.Util
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import coil3.compose.AsyncImage
@@ -1022,15 +1022,8 @@ private fun MediaCard(
         // At the head of the queue it still restarts the track.
         onPrevious = { controller?.seekToPrevious() },
         onPlayPause = {
-            controller?.let {
-                if (it.isPlaying) {
-                    it.pause()
-                } else {
-                    if (it.playbackState == Player.STATE_ENDED) it.seekTo(0L)
-                    if (it.playbackState == Player.STATE_IDLE) it.prepare()
-                    it.play()
-                }
-            }
+            // Also stops a song that is still loading.
+            controller?.let(Util::handlePlayPauseButtonAction)
         },
         onNext = { controller?.seekToNextMediaItem() },
         onSeek = { controller?.seekTo(it) },

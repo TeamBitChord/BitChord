@@ -1720,6 +1720,8 @@
     <string name="connect_pair_body">请确认%1$s上也显示此代码。网络中已配对的设备可以控制播放并复制插件。</string>
     <string name="connect_pair_accept">配对</string>
     <string name="connect_pair_decline">暂不</string>
+    <string name="connect_sign_in_title">在 %1$s 上登录？</string>
+    <string name="connect_sign_in_body">此电视想使用你的 YouTube Music 账号。仅当这是你本人发起的操作，且 %1$s 也显示此代码时，才批准。</string>
     <string name="connect_playing_on">正在%1$s上播放</string>
     <string name="connect_to_pc">连接到电脑</string>
     <string name="connect_subtitle">通过 Wi-Fi、热点或 USB 在桌面版 BitChord 上播放</string>
@@ -1729,9 +1731,8 @@
     <string name="connect_visible">对电脑可见</string>
     <string name="connect_visible_subtitle">允许此网络中电脑上的 BitChord 发现本手机。只有已配对的电脑才能控制它。</string>
     <string name="connect_this_phone">名称</string>
-    <string name="connect_your_pcs">你的电脑</string>
     <string name="connect_no_pcs">尚未配对任何电脑</string>
-    <string name="connect_how_to_pair">在电脑上打开 BitChord → Devices → Pair a phone，然后在此处接受代码。</string>
+    <string name="connect_how_to_pair">在电脑上，点击 BitChord 播放器中的手机图标并选择这部手机。两边显示相同的代码后，在此点按“配对”。</string>
     <string name="connect_peer_connected">已连接</string>
     <string name="connect_peer_playing">正在播放%1$s</string>
     <string name="connect_peer_away">不在此网络中</string>

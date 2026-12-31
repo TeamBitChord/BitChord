@@ -8,6 +8,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
 import com.music.bitchord.data.listentogether.JamInviteLink
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.EqualizerMode
 import com.music.bitchord.playback.MusicLink
 import com.music.bitchord.playback.PlayerDeepLink
 import com.music.bitchord.playback.rememberMediaController
@@ -25,12 +27,27 @@ import com.music.bitchord.ui.tv.theme.BitChordTvTheme
 class TvActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
+    private var releaseDisplay: () -> Unit = {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Two choices only the phone's settings show. The TV has the equalizer's bands and presets, not the
+        // phone's tone pad; and its own speakers aren't a phone's, which loudness normalization leaves out.
+        AppSettings.setEqualizerMode(EqualizerMode.MANUAL)
+        AppSettings.setLoudnessOffOnSpeaker(false)
+
         // Attach TV Refresh Rate and Display Controller
-        TvRefreshRateController.attach(this)
+        releaseDisplay = TvRefreshRateController.attach(this)
+
+        // Before the composition: "play X" as often as not is what starts the app. Only on a real
+        // start: coming back, from Recents or after the system closed the app, hands over the old request again.
+        if (savedInstanceState == null) {
+            MusicLink.handled()
+            JamInviteLink.handled()
+            PlayerDeepLink.handled()
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) consumeLinks(intent)
+        }
 
         // Make window full edge-to-edge for 1080p/4K television screens
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -60,7 +77,7 @@ class TvActivity : ComponentActivity() {
         consumeLinks(intent)
     }
 
-    private fun consumeLinks(intent: Intent) {
+    private fun consumeLinks(intent: Intent?) {
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
@@ -87,6 +104,6 @@ class TvActivity : ComponentActivity() {
             }
         }
         super.onDestroy()
-        TvRefreshRateController.detach()
+        releaseDisplay()
     }
 }

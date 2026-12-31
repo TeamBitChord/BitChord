@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.tv.components
 
+import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -7,11 +8,13 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -21,7 +24,6 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,6 +37,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -50,23 +53,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -75,17 +86,30 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import androidx.compose.ui.relocation.bringIntoView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
+import com.music.bitchord.R
 import com.music.bitchord.data.model.MoodGenre
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.screens.MOOD_CARD_ASPECT
 import com.music.bitchord.ui.screens.MoodGenreSleeve
 import com.music.bitchord.ui.tv.theme.TvDimensions
@@ -99,12 +123,17 @@ import kotlin.math.floor
 
 private val LiftSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 420f)
 private val LiftDpSpring = spring<Dp>(dampingRatio = 1f, stiffness = 420f)
+private const val PLATTER_MS = 140
 
 /**
  * tvOS focus: the focused element lifts towards the viewer — it grows and casts
  * a soft shadow — and is never outlined. Scale and shadow live on one render
  * layer and are read in the draw phase, so focus moves cost no recomposition of
  * anything beneath this modifier.
+ *
+ * Only something [solid] at rest, such as a cover, hides its own shadow. Around a
+ * platter that is fading it shows as a dark frame, so there it comes once the
+ * platter is white and goes before it fades.
  */
 @Composable
 fun Modifier.tvLift(
@@ -112,6 +141,7 @@ fun Modifier.tvLift(
     shape: Shape,
     focusedScale: Float = 1.08f,
     elevation: Dp = 14.dp,
+    solid: Boolean = false,
 ): Modifier {
     val focused by interactionSource.collectIsFocusedAsState()
     val pressed by interactionSource.collectIsPressedAsState()
@@ -129,12 +159,17 @@ fun Modifier.tvLift(
     )
     val shadow = animateDpAsState(
         targetValue = if (focused && !pressed) elevation else 0.dp,
-        animationSpec = LiftDpSpring,
+        animationSpec = when {
+            solid || pressed -> LiftDpSpring
+            focused -> tween(160, delayMillis = PLATTER_MS)
+            else -> snap()
+        },
         label = "tvLiftShadow",
     )
     return this
         .focusRequester(requester)
         .zIndex(if (focused) 1f else 0f)
+        .then(TvRestingBoundsElement)
         .graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value
@@ -144,6 +179,21 @@ fun Modifier.tvLift(
             ambientShadowColor = Color.Black
             spotShadowColor = Color.Black
         }
+}
+
+/**
+ * Asks for the element to be scrolled into view at its resting size. The size
+ * inside the lift is still growing when focus arrives, and a page that follows
+ * it slides down and back on every press along a row.
+ */
+private data object TvRestingBoundsElement : ModifierNodeElement<TvRestingBoundsNode>() {
+    override fun create() = TvRestingBoundsNode()
+    override fun update(node: TvRestingBoundsNode) = Unit
+}
+
+private class TvRestingBoundsNode : Modifier.Node(), BringIntoViewModifierNode {
+    override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) =
+        bringIntoView { requireLayoutCoordinates().size.toSize().toRect() }
 }
 
 /** Click (and optional long-press) with no ripple; on TV this is also the focus target. */
@@ -173,17 +223,54 @@ fun Modifier.tvPlatter(
 ): Modifier {
     val isFocused by interactionSource.collectIsFocusedAsState()
     val color = animateColorAsState(
-        targetValue = if (isFocused) focused else resting,
-        animationSpec = tween(140),
+        // Clear is black with no alpha: fading to it would pass through grey.
+        targetValue = if (isFocused) focused else if (resting == Color.Transparent) focused.copy(alpha = 0f) else resting,
+        animationSpec = tween(PLATTER_MS),
         label = "tvPlatter",
     )
     return drawBehind { drawRect(color.value) }
 }
 
-/** Puts focus here once, when this first enters composition. */
+/** As long as Android allows between the two halves of a double press. */
+private const val DOUBLE_PRESS_MS = 300L
+
+/**
+ * Whether a press that went down at [pressedAt] was meant for what was here before focus came at [focusedAt]:
+ * the hold that opened this menu, or the second half of a double press.
+ */
+internal fun isStrayPress(pressedAt: Long, focusedAt: Long): Boolean = pressedAt < focusedAt + DOUBLE_PRESS_MS
+
+/** Drops select's stray presses; see [isStrayPress]. */
+internal fun Modifier.tvDropStrayPress(focusedAt: () -> Long): Modifier = onPreviewKeyEvent { event ->
+    isSelectKey(event.nativeKeyEvent.keyCode) && isStrayPress(event.nativeKeyEvent.downTime, focusedAt())
+}
+
+/** Whether this key is the remote's select button, in any of its spellings. */
+internal fun isSelectKey(keyCode: Int): Boolean =
+    keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+        keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+        keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+
+/** Puts focus here once, not again when a list drops this and scrolls back to it. A stray press doesn't choose it. */
 @Composable
 fun Modifier.tvInitialFocus(enabled: Boolean = true): Modifier {
     if (!enabled) return this
+    val requester = remember { FocusRequester() }
+    var given by rememberSaveable { mutableStateOf(false) }
+    val shownAt = remember { if (given) 0L else SystemClock.uptimeMillis() }
+    LaunchedEffect(requester) {
+        if (!given) runCatching { requester.requestFocus() }
+        given = true
+    }
+    return focusRequester(requester).tvDropStrayPress { shownAt }
+}
+
+/**
+ * Puts focus here each time this appears. For the one control of a page that didn't load:
+ * the remote would otherwise still be moving around the page underneath.
+ */
+@Composable
+fun Modifier.tvTakesFocus(): Modifier {
     val requester = remember { FocusRequester() }
     LaunchedEffect(requester) { runCatching { requester.requestFocus() } }
     return focusRequester(requester)
@@ -193,6 +280,7 @@ fun Modifier.tvInitialFocus(enabled: Boolean = true): Modifier {
 // Chrome: the floating tab bar hides once content scrolls under it
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** One per page: the tab's own, and one for each page pushed over it. */
 @Stable
 class TvChrome {
     /** The visible screen has scrolled away from its top; the tab bar steps aside. */
@@ -200,13 +288,6 @@ class TvChrome {
 
     /** Bumped by Back from inside content: the screen scrolls home before the bar takes focus. */
     var scrollToTopRequests by mutableIntStateOf(0)
-
-    /**
-     * Bumped whenever a page comes back into view (a pushed page popped), so
-     * every live page re-reports its scroll state rather than leaving the last
-     * report — the popped page's — standing.
-     */
-    var epoch by mutableIntStateOf(0)
 
     /** Whatever lifted element last had focus — read when a page is pushed, so Back can return to it. */
     var lastFocused: FocusRequester? = null
@@ -220,7 +301,7 @@ fun TvChromeScrollEffect(state: LazyListState) {
     val scrolled by remember(state) {
         derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 32 }
     }
-    LaunchedEffect(scrolled, chrome.epoch) { chrome.contentScrolled = scrolled }
+    LaunchedEffect(scrolled) { chrome.contentScrolled = scrolled }
     val seen = remember { chrome.scrollToTopRequests }
     val requests = chrome.scrollToTopRequests
     LaunchedEffect(requests) { if (requests != seen) state.animateScrollToItem(0) }
@@ -232,7 +313,7 @@ fun TvChromeScrollEffect(state: LazyGridState) {
     val scrolled by remember(state) {
         derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 32 }
     }
-    LaunchedEffect(scrolled, chrome.epoch) { chrome.contentScrolled = scrolled }
+    LaunchedEffect(scrolled) { chrome.contentScrolled = scrolled }
     val seen = remember { chrome.scrollToTopRequests }
     val requests = chrome.scrollToTopRequests
     LaunchedEffect(requests) { if (requests != seen) state.animateScrollToItem(0) }
@@ -242,7 +323,7 @@ fun TvChromeScrollEffect(state: LazyGridState) {
 @Composable
 fun TvChromePinned() {
     val chrome = LocalTvChrome.current
-    LaunchedEffect(chrome.epoch) { chrome.contentScrolled = false }
+    LaunchedEffect(Unit) { chrome.contentScrolled = false }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -290,10 +371,12 @@ fun <T> TvRow(
     spacing: Dp = TvDimensions.CardSpacing,
     top: Dp = 11.dp,
     bottom: Dp = 14.dp,
-    contentType: (T) -> Any? = { null },
     itemContent: @Composable (index: Int, item: T) -> Unit,
 ) {
-    val state = rememberLazyListState()
+    // YouTube can repeat an item within a shelf, and a repeated key crashes the row.
+    val unique = remember(items) { items.distinctBy(key) }
+    // A feed readies the next row ahead of time, but only two of its cards unless told how many show.
+    val state = rememberLazyListState(prefetchStrategy = remember { LazyListPrefetchStrategy(nestedPrefetchItemCount = 8) })
     var first by remember { mutableIntStateOf(state.firstVisibleItemIndex) }
     var focused by remember { mutableIntStateOf(-1) }
     // Entering the row from above or below lands on its first card in view —
@@ -325,13 +408,18 @@ fun <T> TvRow(
             horizontalArrangement = Arrangement.spacedBy(spacing),
             modifier = modifier
                 .fillMaxWidth()
-                .focusProperties { onEnter = { runCatching { entry.requestFocus() } } }
+                // Only the arrows arrive at the first card in view: Back asks for the card it left.
+                .focusProperties {
+                    onEnter = { if (requestedFocusDirection != FocusDirection.Enter) runCatching { entry.requestFocus() } }
+                }
                 .focusGroup(),
         ) {
-            itemsIndexed(items = items, key = { _, item -> key(item) }, contentType = { _, item -> contentType(item) }) { index, item ->
+            itemsIndexed(items = unique, key = { _, item -> key(item) }) { index, item ->
                 Box(
                     modifier = Modifier
                         .then(if (index == first) Modifier.focusRequester(entry) else Modifier)
+                        // Past the last card the row just stops: a held press would otherwise jump to a button above it.
+                        .focusProperties { if (index == unique.lastIndex) end = FocusRequester.Cancel }
                         .onFocusChanged { if (it.hasFocus) focused = index },
                 ) {
                     itemContent(index, item)
@@ -393,6 +481,7 @@ fun TvArtwork(
     glyph: ImageVector = Icons.Rounded.MusicNote,
 ) {
     val model = remember(url, px) { url.artworkAt(px) ?: url }
+    var barred by remember(model) { mutableStateOf(false) }
     Box(
         modifier = modifier
             .clip(shape)
@@ -410,11 +499,20 @@ fun TvArtwork(
                 model = model,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().scale(if (barred) 4f / 3f else 1f),
+                onSuccess = { barred = tvHasBlackBars(model, it.result.image.width, it.result.image.height) },
             )
         }
     }
 }
+
+/**
+ * YouTube's 4:3 stills hold a 16:9 picture between black bars; a third larger, a
+ * square crop loses them. Asked of the picture that arrived, not its address:
+ * a video without a large still answers with a 4:3 one.
+ */
+internal fun tvHasBlackBars(url: String, width: Int, height: Int): Boolean =
+    "ytimg.com/" in url && width * 2 < height * 3 && width > height
 
 /**
  * The tvOS lockup: artwork that lifts on focus with its caption below. The
@@ -430,9 +528,7 @@ fun TvLockup(
     modifier: Modifier = Modifier,
     width: Dp = 128.dp,
     circle: Boolean = false,
-    aspectRatio: Float = 1f,
     onLongClick: (() -> Unit)? = null,
-    overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -447,21 +543,24 @@ fun TvLockup(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(aspectRatio)
-                .tvLift(interaction, shape)
-                .tvClick(interaction, onLongClick = onLongClick, onClick = onClick),
+                .aspectRatio(1f)
+                .tvLift(interaction, shape, solid = true)
+                .tvClick(interaction, onLongClick = onLongClick, onClick = onClick)
+                // The caption sits outside the focus target, so TalkBack needs it here.
+                .semantics { contentDescription = listOfNotNull(title, subtitle?.takeIf { it.isNotBlank() }).joinToString() },
         ) {
             TvArtwork(
                 url = artworkUrl,
-                shape = shape,
+                // The lift clips it already; a second rounded clip costs a pass per card.
+                shape = RectangleShape,
                 modifier = Modifier.fillMaxSize(),
             )
-            overlay?.invoke(this)
         }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer { translationY = captionDrop.value.toPx() }
+                .clearAndSetSemantics {}
                 .padding(top = 8.dp),
             horizontalAlignment = if (circle) Alignment.CenterHorizontally else Alignment.Start,
         ) {
@@ -472,6 +571,7 @@ fun TvLockup(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = if (circle) TextAlign.Center else TextAlign.Start,
+                modifier = Modifier.tvMarquee(focused),
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
@@ -481,11 +581,21 @@ fun TvLockup(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = if (circle) TextAlign.Center else TextAlign.Start,
+                    modifier = Modifier.tvMarquee(focused),
                 )
             }
         }
     }
 }
+
+/** Runs a cut-off line past while its card or row has focus, unless motion is reduced. */
+@Composable
+internal fun Modifier.tvMarquee(focused: Boolean): Modifier =
+    if (focused && !AppSettings.reduceAnimation.collectAsState().value) {
+        basicMarquee(initialDelayMillis = 900, velocity = 36.dp)
+    } else {
+        this
+    }
 
 /** A shelf heading, aligned to the safe margin. */
 @Composable
@@ -535,21 +645,11 @@ fun <T> TvShelf(
     key: (T) -> Any,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    spacing: Dp = TvDimensions.CardSpacing,
-    contentType: (T) -> Any? = { null },
-    trailing: (@Composable RowScope.() -> Unit)? = null,
     itemContent: @Composable (T) -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        TvShelfTitle(title = title, subtitle = subtitle, trailing = trailing)
-        TvRow(
-            items = items,
-            key = key,
-            spacing = spacing,
-            contentType = contentType,
-        ) { _, item ->
-            itemContent(item)
-        }
+        TvShelfTitle(title = title, subtitle = subtitle)
+        TvRow(items = items, key = key) { _, item -> itemContent(item) }
     }
 }
 
@@ -570,6 +670,7 @@ fun TvTabPill(
     modifier: Modifier = Modifier,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     leading: (@Composable () -> Unit)? = null,
+    horizontalPadding: Dp = 16.dp,
 ) {
     val focused by interactionSource.collectIsFocusedAsState()
     Row(
@@ -580,7 +681,8 @@ fun TvTabPill(
             .tvLift(interactionSource, CircleShape, focusedScale = 1f, elevation = 0.dp)
             .tvPlatter(interactionSource, resting = if (selected) TvGlass.FillSelected else Color.Transparent)
             .tvClick(interactionSource, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .semantics { this.selected = selected }
+            .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -614,7 +716,8 @@ fun TvTabIcon(
             .size(29.dp)
             .tvLift(interactionSource, CircleShape, focusedScale = 1f, elevation = 0.dp)
             .tvPlatter(interactionSource, resting = if (selected) TvGlass.FillSelected else Color.Transparent)
-            .tvClick(interactionSource, onClick = onClick),
+            .tvClick(interactionSource, onClick = onClick)
+            .semantics { this.selected = selected },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -638,11 +741,15 @@ fun TvSegmented(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val current = remember { FocusRequester() }
     Row(
         modifier = modifier
             .clip(CircleShape)
             .background(TvGlass.Bar)
-            .padding(3.dp),
+            .padding(3.dp)
+            // Arrives on the choice in force, not on whichever segment is nearest.
+            .focusProperties { onEnter = { runCatching { current.requestFocus() } } }
+            .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -651,6 +758,7 @@ fun TvSegmented(
                 label = label,
                 selected = index == selectedIndex,
                 onClick = { onSelect(index) },
+                modifier = if (index == selectedIndex) Modifier.focusRequester(current) else Modifier,
             )
         }
     }
@@ -745,6 +853,10 @@ fun TvListRow(
     }
 }
 
+/** A switch row's value. */
+@Composable
+fun tvOnOff(on: Boolean): String = stringResource(if (on) R.string.proxy_on else R.string.off)
+
 /** Uppercase-free tvOS group header above a run of [TvListRow]s. */
 @Composable
 fun TvListHeader(title: String, modifier: Modifier = Modifier) {
@@ -788,12 +900,22 @@ fun TvSongRow(
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         if (showArtwork) {
-            TvArtwork(
-                url = song.thumbnailUrl,
-                px = 160,
-                shape = RoundedCornerShape(5.dp),
-                modifier = Modifier.size(34.dp),
-            )
+            Box(contentAlignment = Alignment.Center) {
+                TvArtwork(
+                    url = tvCover(song),
+                    px = 160,
+                    shape = RoundedCornerShape(5.dp),
+                    modifier = Modifier.size(34.dp),
+                )
+                if (isCurrent) {
+                    Box(
+                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(5.dp)).background(Color.Black.copy(alpha = 0.55f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TvMiniEqualizer(isPlaying = isPlaying)
+                    }
+                }
+            }
         } else {
             Box(modifier = Modifier.width(21.dp), contentAlignment = Alignment.CenterStart) {
                 if (isCurrent) {
@@ -813,6 +935,7 @@ fun TvSongRow(
                 color = if (isCurrent && !focused) TvGlass.AppleRed else primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.tvMarquee(focused),
             )
             if (song.artist.isNotBlank()) {
                 Text(
@@ -844,10 +967,11 @@ fun TvMoodCard(
     val interaction = remember { MutableInteractionSource() }
     MoodGenreSleeve(
         item = item,
-        titleStyle = TvType.Body.copy(fontSize = 14.sp),
+        // White on a pale stripe needs the help from across a room.
+        titleStyle = TvType.Body.copy(shadow = Shadow(Color.Black.copy(alpha = 0.55f), blurRadius = 10f)),
         modifier = modifier
             .aspectRatio(MOOD_CARD_ASPECT)
-            .tvLift(interaction, RoundedCornerShape(13.dp), focusedScale = 1.07f)
+            .tvLift(interaction, RoundedCornerShape(13.dp), focusedScale = 1.07f, solid = true)
             .tvClick(interaction, onClick = onClick),
     )
 }
@@ -974,6 +1098,11 @@ fun TvTextField(
                     android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
                         focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down); true
                     }
+                    // With nothing typed there is no cursor to move either.
+                    android.view.KeyEvent.KEYCODE_DPAD_LEFT ->
+                        value.isEmpty() && focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Left)
+                    android.view.KeyEvent.KEYCODE_DPAD_RIGHT ->
+                        value.isEmpty() && focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)
                     else -> false
                 }
             }

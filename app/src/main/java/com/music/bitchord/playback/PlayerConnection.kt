@@ -21,10 +21,12 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.util.Util
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
+import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.ArtistRef
 import com.music.bitchord.data.model.NOTIFICATION_ART_PX
 import com.music.bitchord.data.model.PlaybackSourceType
@@ -85,7 +87,7 @@ data class PlayerState(
      */
     val durationMs: Long = 0L,
     val error: String? = null,
-    /** True while ExoPlayer is buffering — including our own stream-URL resolution. */
+    /** True while ExoPlayer is buffering to play — including our own stream-URL resolution. Paused, it waits for play. */
     val isLoading: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val queue: List<Song> = emptyList(),
@@ -498,7 +500,7 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
                 isPlaying = playing,
                 durationMs = player.duration.coerceAtLeast(0L),
                 error = error,
-                isLoading = player.playbackState == Player.STATE_BUFFERING,
+                isLoading = player.playbackState == Player.STATE_BUFFERING && !Util.shouldShowPlayButton(player),
                 repeatMode = player.repeatMode,
                 queueRepeatMode = queueRepeat,
                 queuePresentationPending = queuePending,
@@ -1061,6 +1063,8 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
         SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY),
         Bundle.EMPTY,
     ).await()
+    // Refused just now, and the listener told: sent anyway, the new queue would show until the refusal arrives.
+    if (ListenTogether.state.value.controlsLocked) return
     // A queue started while shuffle is on goes in shuffled rather than being
     // played out of order — see [QueueShuffle]. The track the user picked still
     // leads, so it ends up at the top instead of at [startIndex].
