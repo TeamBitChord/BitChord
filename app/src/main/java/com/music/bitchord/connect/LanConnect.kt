@@ -250,8 +250,8 @@ object LanConnect {
 
     /** The output drawer's row for a desktop. Main thread. */
     fun selectPeer(id: String) {
-        if (speaker?.peerId == id && speaker?.active == true) return
         if (refusedInParty()) return
+        if (speaker?.peerId == id && speaker?.active == true) return
         // One speaker at a time: a receiver lets go first, and the desktop
         // picks the queue up from where the phone's player is.
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
