@@ -138,8 +138,6 @@
     <string name="waiting">đang chờ</string>
     <string name="widget_next">Tiếp theo</string>
     <string name="widget_previous">Trước</string>
-    <string name="podcast_skip_back">Lùi 15 giây</string>
-    <string name="podcast_skip_forward">Tới 30 giây</string>
     <string name="wired_headphones">Wired headphones</string>
     <string name="usb_audio">USB audio</string>
     <string name="hdmi_output">HDMI</string>
@@ -163,6 +161,8 @@
     <string name="playlist">danh sách phát</string>
     <string name="playlist_action">Danh sách phát</string>
     <string name="playlists">Danh sách phát</string>
+    <string name="podcast_skip_back">Lùi 15 giây</string>
+    <string name="podcast_skip_forward">Tới 30 giây</string>
     <string name="recent_search_edit">Chỉnh sửa “%1$s”</string>
     <string name="recent_search_remove">Xóa “%1$s” khỏi tìm kiếm gần đây</string>
     <string name="recent_searches">Tìm kiếm gần đây</string>

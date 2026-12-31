@@ -138,8 +138,6 @@
     <string name="waiting">等待中</string>
     <string name="widget_next">下一首</string>
     <string name="widget_previous">上一首</string>
-    <string name="podcast_skip_back">倒退 15 秒</string>
-    <string name="podcast_skip_forward">快轉 30 秒</string>
     <string name="wired_headphones">Wired headphones</string>
     <string name="usb_audio">USB audio</string>
     <string name="hdmi_output">HDMI</string>
@@ -163,6 +161,8 @@
     <string name="playlist">播放列表</string>
     <string name="playlist_action">播放列表</string>
     <string name="playlists">播放列表</string>
+    <string name="podcast_skip_back">倒退 15 秒</string>
+    <string name="podcast_skip_forward">快轉 30 秒</string>
     <string name="recent_search_edit">編輯“%1$s”</string>
     <string name="recent_search_remove">從最近搜尋中移除“%1$s”</string>
     <string name="recent_searches">最近搜尋</string>

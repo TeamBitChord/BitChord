@@ -138,8 +138,6 @@
     <string name="waiting">en attente</string>
     <string name="widget_next">Suivant</string>
     <string name="widget_previous">Précédent</string>
-    <string name="podcast_skip_back">Reculer de 15 secondes</string>
-    <string name="podcast_skip_forward">Avancer de 30 secondes</string>
     <string name="wired_headphones">Wired headphones</string>
     <string name="usb_audio">USB audio</string>
     <string name="hdmi_output">HDMI</string>
@@ -163,6 +161,8 @@
     <string name="playlist">playlist</string>
     <string name="playlist_action">Playlist</string>
     <string name="playlists">Playlists</string>
+    <string name="podcast_skip_back">Reculer de 15 secondes</string>
+    <string name="podcast_skip_forward">Avancer de 30 secondes</string>
     <string name="recent_search_edit">Modifier « %1$s »</string>
     <string name="recent_search_remove">Retirer « %1$s » des recherches récentes</string>
     <string name="recent_searches">Recherches récentes</string>

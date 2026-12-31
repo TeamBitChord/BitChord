@@ -156,8 +156,6 @@
     <string name="waiting">väntar</string>
     <string name="widget_next">Nästa</string>
     <string name="widget_previous">Föregående</string>
-    <string name="podcast_skip_back">15 sekunder bakåt</string>
-    <string name="podcast_skip_forward">30 sekunder framåt</string>
     <string name="wired_headphones">Trådbundna hörlurar</string>
     <string name="usb_audio">USB-ljud</string>
     <string name="hdmi_output">HDMI</string>
@@ -181,6 +179,8 @@
     <string name="playlist">spellista</string>
     <string name="playlist_action">Spellista</string>
     <string name="playlists">Spellistor</string>
+    <string name="podcast_skip_back">15 sekunder bakåt</string>
+    <string name="podcast_skip_forward">30 sekunder framåt</string>
     <string name="recent_search_edit">Redigera ”%1$s”</string>
     <string name="recent_search_remove">Ta bort ”%1$s” från senaste sökningar</string>
     <string name="recent_searches">Senaste sökningar</string>

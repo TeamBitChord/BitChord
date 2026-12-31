@@ -141,8 +141,6 @@
     <string name="waiting">대기 중</string>
     <string name="widget_next">다음</string>
     <string name="widget_previous">이전</string>
-    <string name="podcast_skip_back">15초 뒤로</string>
-    <string name="podcast_skip_forward">30초 앞으로</string>
     <string name="wired_headphones">유선 헤드폰</string>
     <string name="usb_audio">USB 오디오</string>
     <string name="hdmi_output">HDMI</string>
@@ -167,6 +165,8 @@
     <string name="playlist">재생목록</string>
     <string name="playlist_action">재생목록</string>
     <string name="playlists">재생목록</string>
+    <string name="podcast_skip_back">15초 뒤로</string>
+    <string name="podcast_skip_forward">30초 앞으로</string>
     <string name="recent_search_edit">“%1$s” 수정</string>
     <string name="recent_search_remove">최근 검색어에서 “%1$s” 삭제</string>
     <string name="recent_searches">최근 검색어</string>

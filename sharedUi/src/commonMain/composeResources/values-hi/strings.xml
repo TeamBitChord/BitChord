@@ -138,8 +138,6 @@
     <string name="waiting">प्रतीक्षा में</string>
     <string name="widget_next">अगला</string>
     <string name="widget_previous">पिछला</string>
-    <string name="podcast_skip_back">15 सेकंड पीछे</string>
-    <string name="podcast_skip_forward">30 सेकंड आगे</string>
     <string name="wired_headphones">Wired headphones</string>
     <string name="usb_audio">USB audio</string>
     <string name="hdmi_output">HDMI</string>
@@ -163,6 +161,8 @@
     <string name="playlist">प्लेलिस्ट</string>
     <string name="playlist_action">प्लेलिस्ट</string>
     <string name="playlists">प्लेलिस्ट</string>
+    <string name="podcast_skip_back">15 सेकंड पीछे</string>
+    <string name="podcast_skip_forward">30 सेकंड आगे</string>
     <string name="recent_search_edit">“%1$s” संपादित करें</string>
     <string name="recent_search_remove">हाल की खोजों से “%1$s” हटाएं</string>
     <string name="recent_searches">हाल की खोजें</string>

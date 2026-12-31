@@ -138,8 +138,6 @@
     <string name="waiting">ожидание</string>
     <string name="widget_next">Далее</string>
     <string name="widget_previous">Назад</string>
-    <string name="podcast_skip_back">Назад на 15 секунд</string>
-    <string name="podcast_skip_forward">Вперёд на 30 секунд</string>
     <string name="wired_headphones">Wired headphones</string>
     <string name="usb_audio">USB audio</string>
     <string name="hdmi_output">HDMI</string>
@@ -163,6 +161,8 @@
     <string name="playlist">плейлист</string>
     <string name="playlist_action">Плейлист</string>
     <string name="playlists">Плейлисты</string>
+    <string name="podcast_skip_back">Назад на 15 секунд</string>
+    <string name="podcast_skip_forward">Вперёд на 30 секунд</string>
     <string name="recent_search_edit">Изменить «%1$s»</string>
     <string name="recent_search_remove">Удалить «%1$s» из недавних запросов</string>
     <string name="recent_searches">Недавние запросы</string>
