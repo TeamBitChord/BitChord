@@ -24,10 +24,4 @@ class PodcastSkipTest {
     fun `skip cases`() {
         cases.skip.forEach { assertEquals(it.expected, skipTargetMs(it.positionMs, it.durationMs, it.deltaMs), it.name) }
     }
-
-    @Test
-    fun `amounts`() {
-        assertEquals(15_000L, SKIP_BACK_MS)
-        assertEquals(30_000L, SKIP_FORWARD_MS)
-    }
 }

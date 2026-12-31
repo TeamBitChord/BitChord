@@ -24,8 +24,8 @@ import org.jetbrains.compose.resources.painterResource
  * unmirrored. Decorative: the button around it carries the label.
  */
 @Composable
-fun EpisodeSkipGlyph(seconds: Int, forward: Boolean, tint: Color, size: Dp, modifier: Modifier = Modifier) {
-    Box(modifier.size(size).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+fun EpisodeSkipGlyph(forward: Boolean, tint: Color, size: Dp) {
+    Box(Modifier.size(size).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         Icon(
             painter = painterResource(Res.drawable.ic_player_replay),
             contentDescription = null,
@@ -34,7 +34,7 @@ fun EpisodeSkipGlyph(seconds: Int, forward: Boolean, tint: Color, size: Dp, modi
         )
         // The arrow's circle sits a little low in its box; so does the number.
         Text(
-            text = seconds.toString(),
+            text = if (forward) "30" else "15",
             color = tint,
             // From dp: the number has to stay inside the arrow at any font size.
             fontSize = with(LocalDensity.current) { (size * 0.28f).toSp() },

@@ -548,7 +548,6 @@ internal fun MiniEpisodeSkipBack(tint: Color, slot: Dp, enabled: Boolean, onClic
         modifier = Modifier.size(slot).semantics { contentDescription = label },
     ) {
         EpisodeSkipGlyph(
-            seconds = 15,
             forward = false,
             tint = tint.copy(alpha = if (enabled) 1f else 0.3f),
             size = 26.dp,

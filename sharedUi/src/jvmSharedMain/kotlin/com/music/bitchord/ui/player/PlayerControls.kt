@@ -705,7 +705,7 @@ internal fun TransportRow(
             skipPrevious = true,
         )
         if (onSkipBack != null) {
-            EpisodeSkipButton(SKIP_BACK_SECONDS, forward = false, compact, enabled = skipsEnabled, onSkipBack)
+            EpisodeSkipButton(forward = false, compact, enabled = skipsEnabled, onSkipBack)
         }
         if (isLoading) {
             // Same footprint as the play/pause target — a smaller box here
@@ -729,7 +729,7 @@ internal fun TransportRow(
             )
         }
         if (onSkipForward != null) {
-            EpisodeSkipButton(SKIP_FORWARD_SECONDS, forward = true, compact, enabled = skipsEnabled, onSkipForward)
+            EpisodeSkipButton(forward = true, compact, enabled = skipsEnabled, onSkipForward)
         }
         TransportGlyph(
             icon = Res.drawable.ic_player_next,
@@ -745,17 +745,15 @@ internal fun TransportRow(
     }
 }
 
-private const val SKIP_BACK_SECONDS = 15
-private const val SKIP_FORWARD_SECONDS = 30
-
-/** A podcast skip in the transport row: smaller than previous/next, a full 48dp to hit. */
+/** A podcast skip in the transport row: 48dp to hit, giving way where the row is too narrow for five buttons. */
 @Composable
-private fun EpisodeSkipButton(seconds: Int, forward: Boolean, compact: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun RowScope.EpisodeSkipButton(forward: Boolean, compact: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     val label = stringResource(if (forward) Res.string.podcast_skip_forward else Res.string.podcast_skip_back)
     val alpha by animateFloatAsState(targetValue = if (enabled) 1f else 0.3f, label = "episodeSkipAlpha")
     Box(
         modifier = Modifier
+            .weight(1f, fill = false)
             .size(48.dp)
             .clickable(enabled = enabled, onClickLabel = label, role = Role.Button) {
                 haptics.play(if (forward) Haptic.SkipNext else Haptic.SkipPrevious)
@@ -764,7 +762,7 @@ private fun EpisodeSkipButton(seconds: Int, forward: Boolean, compact: Boolean, 
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        EpisodeSkipGlyph(seconds, forward, tint = Color.White.copy(alpha = alpha), size = if (compact) 28.dp else 34.dp)
+        EpisodeSkipGlyph(forward, tint = Color.White.copy(alpha = alpha), size = if (compact) 28.dp else 34.dp)
     }
 }
 
