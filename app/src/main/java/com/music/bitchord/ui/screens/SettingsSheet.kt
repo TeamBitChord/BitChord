@@ -881,6 +881,11 @@ fun SettingsScreen(
                         onClick = { AppSettings.setSmartFadeEnabled(!smartFade) },
                     )
                     if (smartFade) {
+                        var editingTransition by remember { mutableStateOf(false) }
+                        androidx.compose.material3.TextButton(onClick = { editingTransition = true }) {
+                            androidx.compose.material3.Text("Customize transition")
+                        }
+                        if (editingTransition) TransitionEditor { editingTransition = false }
                         val artwork by AppSettings.autoMixArtwork.collectAsStateWithLifecycle()
                         SettingsSubRow(
                             title = automixSameAlbumTitle,

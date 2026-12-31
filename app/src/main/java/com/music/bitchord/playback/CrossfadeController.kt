@@ -434,7 +434,8 @@ class CrossfadeController(
     }
 
     private fun lanesFor(plan: TransitionPlan) = Lanes(
-        style = MixStyleId.of(plan.mixStyle)?.let { MixStyles[it] } ?: MixStyles[MixStyleId.CROSSFADE],
+        style = MixStyleId.of(plan.mixStyle)?.let { com.music.bitchord.playback.smart.CustomTransitions.apply(MixStyles[it]) }
+            ?: MixStyles[MixStyleId.CROSSFADE],
         advanced = true,
         echoSeconds = plan.echoSeconds,
     )
