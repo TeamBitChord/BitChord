@@ -492,7 +492,7 @@ fun TvNowPlayingScreen(
                 song = song,
                 cover = cover.takeIf { videoShown },
                 isPlaying = isPlaying,
-                pausable = playerState.pausable,
+                pausable = isPlaying || playerState.isLoading,
                 isLoading = playerState.isLoading || videoPending,
                 position = position,
                 durationMs = durationMs,

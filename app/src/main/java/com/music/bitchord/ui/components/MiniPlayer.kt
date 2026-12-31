@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.music.bitchord.R
 
 import androidx.compose.foundation.background
@@ -475,11 +477,12 @@ fun MiniPlayer(
                 )
             }
             if (isLoading) {
-                Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
+                val pause = stringResource(R.string.pause)
+                IconButton(onClick = onPlayPause, modifier = Modifier.size(GLYPH_SLOT)) {
                     CircularProgressIndicator(
                         color = MaterialTheme.colorScheme.onBackground,
                         strokeWidth = 2.dp,
-                        modifier = Modifier.size(SPINNER_SIZE),
+                        modifier = Modifier.size(SPINNER_SIZE).semantics { contentDescription = pause },
                     )
                 }
             } else {
