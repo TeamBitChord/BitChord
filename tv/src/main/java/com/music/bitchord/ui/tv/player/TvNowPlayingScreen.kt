@@ -253,6 +253,13 @@ fun TvNowPlayingScreen(
     // rather than cross the screen and back at every song.
     var lyricsBeside by remember { mutableStateOf(!loadedLyrics.isNullOrEmpty()) }
     LaunchedEffect(hasLyrics, findingLyrics) { if (!findingLyrics) lyricsBeside = hasLyrics }
+    // A search that never answers gives the place back.
+    LaunchedEffect(song.videoId, findingLyrics) {
+        if (findingLyrics) {
+            delay(15_000)
+            lyricsBeside = false
+        }
+    }
     val showLyrics = lyricsWanted && (hasLyrics || findingLyrics && lyricsBeside)
     val hasVideoLyrics = lyrics?.let(EmbeddedLyrics::isSynced) == true
     val lyricsAvailable = findingLyrics && lyricsBeside || if (videoShown) hasVideoLyrics else hasLyrics
