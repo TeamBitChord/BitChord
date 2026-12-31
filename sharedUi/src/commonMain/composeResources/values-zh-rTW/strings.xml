@@ -7,16 +7,16 @@
     <string name="audio_output_playing">Playing here</string>
     <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">自動混音 · 當前歌曲：%1$s · 下一首：%2$s</string>
-    <string name="automix_not_supported_video">影片類歌曲不支援 Automix</string>
-    <string name="automix_stopped_in_party">Automix：一起聽期間已停止</string>
+    <string name="automix_not_supported_video">音樂影片不支援 Automix</string>
+    <string name="automix_stopped_in_party">Automix：使用「一起聽」時已停止</string>
     <string name="automix_stopped_karaoke">Automix：卡拉 OK 開啟時暫停</string>
     <string name="automix_waiting_cool">Automix：等待手機降溫</string>
     <string name="autoplay">AutoPlay</string>
-    <string name="autoplay_empty_description">相似音樂將繼續播放</string>
+    <string name="autoplay_empty_description">接著會播放類似的音樂</string>
     <string name="autoplay_off">AutoPlay 已關閉</string>
     <string name="autoplay_on">AutoPlay 已開啟</string>
-    <string name="autoplay_queue_description">相似音樂，已選定接下來播放</string>
-    <string name="bit_depth">%1$d 位</string>
+    <string name="autoplay_queue_description">接下來將播放為你挑選的相似歌曲</string>
+    <string name="bit_depth">%1$d 位元</string>
     <string name="cancel">取消</string>
     <string name="cast">Cast</string>
     <string name="cast_casting">Casting</string>
@@ -29,7 +29,7 @@
     <string name="data_saver">Data-Saver</string>
     <string name="decrease_lyrics_offset">Decrease lyrics offset</string>
     <string name="downgraded_from">↓ 來自 %1$s</string>
-    <string name="drag_to_reorder">拖動以重新排序</string>
+    <string name="drag_to_reorder">拖曳以重新排序</string>
     <string name="failed">失敗</string>
     <string name="hi_res_lossless">Hi-Res 無損</string>
     <string name="high_quality">高品質</string>
@@ -38,10 +38,10 @@
     <string name="instrumental">純音樂</string>
     <string name="like">喜歡</string>
     <string name="listen_together">一起聽</string>
-    <string name="listen_together_away">暫離 — 位置為其保留</string>
+    <string name="listen_together_away">暫離中，已保留名額</string>
     <string name="listen_together_host">主持人</string>
     <string name="listen_together_in_party">派對中 · %1$s</string>
-    <string name="listen_together_jam">%1$s 的同聽</string>
+    <string name="listen_together_jam">%1$s 的派對</string>
     <string name="listen_together_jam_unnamed">一起聽</string>
     <string name="listen_together_manage">管理</string>
     <string name="listen_together_open">一起聽</string>
@@ -49,8 +49,8 @@
     <string name="listen_together_you">你</string>
     <string name="mixing">混音中</string>
     <string name="lossless">無損</string>
-    <string name="lyrics_already_in_language">歌詞已經是%1$s</string>
-    <string name="lyrics_already_romanized">這些歌詞已經是拉丁字母</string>
+    <string name="lyrics_already_in_language">歌詞已經是 %1$s</string>
+    <string name="lyrics_already_romanized">這些歌詞已使用拉丁字母</string>
     <string name="lyrics_by">歌詞來自 %1$s</string>
     <string-array name="lyrics_intro_lines">
         <item>節奏落地啦</item>
@@ -67,7 +67,7 @@
         <item>第一個音符響起</item>
     </string-array>
     <string-array name="lyrics_loading_lines">
-        <item>正在獲取歌詞</item>
+        <item>正在取得歌詞</item>
         <item>正在尋找歌詞</item>
         <item>正在抓取歌詞段落</item>
         <item>歌詞載入中</item>
@@ -85,23 +85,23 @@
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
     <string name="lyrics_provider_current">當前來源</string>
-    <string name="lyrics_provider_fetching">正在獲取歌詞…</string>
-    <string name="lyrics_provider_found">已找到歌詞 · 點按以使用</string>
-    <string name="lyrics_provider_not_fetched">點按以獲取</string>
-    <string name="lyrics_provider_not_found">未找到歌詞</string>
-    <string name="lyrics_romanization_unavailable">這些歌詞無法轉換為羅馬音</string>
-    <string name="lyrics_romanized">羅馬音發音</string>
+    <string name="lyrics_provider_fetching">正在取得歌詞…</string>
+    <string name="lyrics_provider_found">已找到歌詞 · 輕觸即可使用</string>
+    <string name="lyrics_provider_not_fetched">輕觸以取得歌詞</string>
+    <string name="lyrics_provider_not_found">找不到歌詞</string>
+    <string name="lyrics_romanization_unavailable">無法將這首歌的歌詞轉為羅馬拼音</string>
+    <string name="lyrics_romanized">羅馬拼音</string>
     <string name="lyrics_saved_with_download">歌詞已隨此次下載儲存</string>
     <string name="lyrics_share_pick_limit">卡片已滿</string>
-    <string name="lyrics_translated_to">已翻譯為%1$s</string>
+    <string name="lyrics_translated_to">已翻譯成 %1$s</string>
     <string name="lyrics_translation_unavailable">翻譯目前不可用</string>
     <string name="medium_quality">Medium Quality</string>
     <string name="mono">單聲道</string>
     <string name="more">更多</string>
-    <string name="next_from">接下來來自：%1$s</string>
+    <string name="next_from">下一首來自 %1$s</string>
     <string name="next_in_queue">佇列中的下一首</string>
     <string name="no_lyrics_for_track">此曲目沒有歌詞</string>
-    <string name="no_lyrics_found">未找到歌詞</string>
+    <string name="no_lyrics_found">找不到歌詞</string>
     <string name="now_playing">正在播放</string>
     <string name="open_lyrics">Lyrics</string>
     <string name="pause">暫停</string>
@@ -112,11 +112,11 @@
     <string name="queue">播放佇列</string>
     <string name="remove_from_liked">從喜歡的音樂中移除</string>
     <string name="remove_from_queue">從播放佇列中移除</string>
-    <string name="repeat_all">全部迴圈</string>
-    <string name="repeat_off">迴圈已關閉</string>
-    <string name="repeat_one">單曲迴圈</string>
-    <string name="romanize_lyrics">羅馬音歌詞</string>
-    <string name="romanizing_lyrics">正在轉換為羅馬音…</string>
+    <string name="repeat_all">全部重複播放</string>
+    <string name="repeat_off">已關閉重複播放</string>
+    <string name="repeat_one">單曲重複播放</string>
+    <string name="romanize_lyrics">將歌詞轉為羅馬拼音</string>
+    <string name="romanizing_lyrics">正在轉換為羅馬拼音…</string>
     <string name="show_original_lyrics">顯示原歌詞</string>
     <string name="shuffle_off">隨機播放已關閉</string>
     <string name="shuffle_on">隨機播放已開啟</string>
@@ -132,7 +132,7 @@
     <string name="karaoke_stem_bass">貝斯</string>
     <string name="karaoke_stem_other">樂器</string>
     <string name="karaoke_device_too_slow">卡拉 OK 需要高效能手機。這支手機速度不夠，無法流暢執行。</string>
-    <string name="translating_lyrics_to">正在翻譯為%1$s…</string>
+    <string name="translating_lyrics_to">正在翻譯成 %1$s…</string>
     <string name="up_next">接下來播放</string>
     <string name="upgrading_quality">正在升級音質</string>
     <string name="waiting">等待中</string>
@@ -151,18 +151,18 @@
     <string name="clear_search">清除搜尋</string>
     <string name="downloaded">已下載</string>
     <string name="explore">探索</string>
-    <string name="library">資料庫</string>
-    <string name="library_sign_in_description">登入 Google 賬號即可檢視你喜歡的歌曲、播放列表和 YouTube Music 歷史記錄。</string>
-    <string name="new_playlist">新建播放列表</string>
+    <string name="library">媒體庫</string>
+    <string name="library_sign_in_description">登入 Google 帳號即可查看你喜歡的歌曲、播放清單和 YouTube Music 收聽記錄。</string>
+    <string name="new_playlist">新增播放清單</string>
     <string name="on_device">裝置內</string>
-    <string name="personalized_recommendations">獲取個性化推薦</string>
+    <string name="personalized_recommendations">取得個人化推薦</string>
     <string name="pinned">已固定</string>
     <string name="play_next">下一首播放</string>
-    <string name="playlist">播放列表</string>
-    <string name="playlist_action">播放列表</string>
-    <string name="playlists">播放列表</string>
-    <string name="recent_search_edit">編輯“%1$s”</string>
-    <string name="recent_search_remove">從最近搜尋中移除“%1$s”</string>
+    <string name="playlist">播放清單</string>
+    <string name="playlist_action">播放清單</string>
+    <string name="playlists">播放清單</string>
+    <string name="recent_search_edit">編輯「%1$s」</string>
+    <string name="recent_search_remove">從最近搜尋中移除「%1$s」</string>
     <string name="recent_searches">最近搜尋</string>
     <string name="replay_subtitle">你的熱門歌曲、藝人、專輯和流派</string>
     <string name="retry">重試</string>
@@ -176,7 +176,7 @@
     <string name="shelf_chart">排行榜</string>
     <string name="shelf_charts">排行榜</string>
     <string name="shelf_concerts">演唱會</string>
-    <string name="shelf_featured_playlists_for_you">為你推薦的播放列表</string>
+    <string name="shelf_featured_playlists_for_you">為你推薦的播放清單</string>
     <string name="shelf_for_you">為你推薦</string>
     <string name="shelf_forgotten_favorites">被遺忘的最愛</string>
     <string name="shelf_from_the_community">來自社群</string>
@@ -194,9 +194,9 @@
     <string name="shelf_single">單曲</string>
     <string name="shelf_song_item">歌曲</string>
     <string name="shelf_top_music_videos">熱門音樂影片</string>
-    <string name="shelf_top_tunes_right_now">當前熱門金曲</string>
+    <string name="shelf_top_tunes_right_now">當下熱門歌曲</string>
     <string name="shelf_trending">熱門趨勢</string>
-    <string name="shelf_trending_community_playlists">熱門社群播放列表</string>
+    <string name="shelf_trending_community_playlists">熱門社群播放清單</string>
     <string name="shelf_youtube_charts">YouTube 排行榜</string>
     <string name="show_all">檢視全部</string>
     <string name="sign_in">登入</string>
@@ -210,20 +210,20 @@
     <string name="import_spotify_subtitle">從播放列表連結</string>
     <string name="search_library_empty">搜尋本地音樂資料夾中的歌曲。</string>
     <string name="search_library_hint">歌曲、藝人和專輯</string>
-    <string name="search_library_no_results">本地音樂中沒有與「%1$s」匹配的內容。</string>
+    <string name="search_library_no_results">本機音樂中找不到符合「%1$s」的內容。</string>
     <string name="add_to_queue">新增到播放佇列</string>
     <string name="queue_selected_count">已選擇 %1$d 項</string>
     <string name="queue_select_all">全選</string>
     <string name="queue_select">選擇</string>
     <string name="queue_close_selection">關閉選擇模式</string>
-    <string name="queue_add_to_playlist">播放列表</string>
+    <string name="queue_add_to_playlist">播放清單</string>
     <string name="queue_download">下載</string>
     <string name="queue_selection_remove">移除</string>
-    <string name="queue_add_all_to_playlist">全部新增到播放列表</string>
-    <string name="mixes_yours">你的混音</string>
-    <string name="mixes_none">暫無混音。繼續收聽，YouTube Music 會為你生成混音。</string>
+    <string name="queue_add_all_to_playlist">全部新增到播放清單</string>
+    <string name="mixes_yours">你的合輯</string>
+    <string name="mixes_none">目前還沒有合輯。繼續聽歌，YouTube Music 就會為你製作專屬合輯。</string>
     <string name="home_chip_empty">這裡暫時沒有內容。</string>
-    <string name="library_search_in">在%1$s中搜尋</string>
+    <string name="library_search_in">在「%1$s」中搜尋</string>
     <string name="library_search_no_matches">找不到「%1$s」的結果</string>
     <string name="library_search_no_matches_hint">請嘗試換個拼法或關鍵字再搜尋。</string>
     <string name="library_view_list">清單檢視</string>
