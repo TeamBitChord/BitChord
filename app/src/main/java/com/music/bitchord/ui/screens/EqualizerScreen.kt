@@ -52,6 +52,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -706,7 +707,8 @@ private fun BalanceControl(
     val currentOnChange by rememberUpdatedState(onChange)
 
     Column(Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Left stays on the left: the slider below is drawn that way in every language.
+        Row(horizontalArrangement = Arrangement.Absolute.Left, verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.equalizer_balance_left),
                 style = MaterialTheme.typography.bodyLarge,
@@ -714,7 +716,7 @@ private fun BalanceControl(
             )
             Text(
                 text = String.format(Locale.getDefault(), "%.2f", balance),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f),

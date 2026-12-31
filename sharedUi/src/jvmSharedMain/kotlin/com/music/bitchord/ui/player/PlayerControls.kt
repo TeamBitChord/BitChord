@@ -126,6 +126,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -279,7 +280,8 @@ internal fun PlayerScrubber(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (dodged) Modifier.brightRowChrome(true) else Modifier.additiveChrome(chrome)),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                // The bar fills from the left in every language, so its times stay in that order.
+                horizontalArrangement = Arrangement.Absolute.SpaceBetween,
             ) {
                 Text(
                     text = formatTime((shown * durationMs).toLong()),
@@ -292,7 +294,7 @@ internal fun PlayerScrubber(
                     } else {
                         "-" + formatTime(durationMs - (shown * durationMs).toLong())
                     },
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Ltr),
                     color = timeColor,
                 )
             }
@@ -684,7 +686,8 @@ internal fun TransportRow(
         modifier = Modifier.fillMaxWidth(),
         // SpaceAround, not SpaceEvenly: the outer margins take half a gap, so
         // the three buttons spread a little further apart from each other.
-        horizontalArrangement = Arrangement.SpaceAround,
+        // Absolute: the glyphs point along the seek bar, which isn't mirrored either.
+        horizontalArrangement = Arrangement.Absolute.SpaceAround,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TransportGlyph(
@@ -749,36 +752,39 @@ internal fun VolumeRow(
     onValueChangeFinished: () -> Unit,
 ) {
     val chrome = LocalPlayerChrome.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            Icons.AutoMirrored.Rounded.VolumeDown,
-            contentDescription = null,
-            tint = if (chrome) brightRowInk() else chromeWhite(0.5f),
-            modifier = Modifier.size(20.dp).brightRowChrome(chrome),
-        )
-        Spacer(Modifier.width(10.dp))
-        val ink = sliderInk()
-        ThinSlider(
-            value = value(),
-            onValueChange = onValueChange,
-            onValueChangeFinished = onValueChangeFinished,
-            idleHeight = 6.dp,
-            activeHeight = 10.dp,
-            modifier = Modifier.weight(1f),
-            vibrant = ink != null,
-            activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
-            inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
-        )
-        Spacer(Modifier.width(10.dp))
-        Icon(
-            Icons.AutoMirrored.Rounded.VolumeUp,
-            contentDescription = null,
-            tint = if (chrome) brightRowInk() else chromeWhite(0.5f),
-            modifier = Modifier.size(20.dp).brightRowChrome(chrome),
-        )
+    // Quiet on the left, loud on the right: the bar isn't mirrored.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.AutoMirrored.Rounded.VolumeDown,
+                contentDescription = null,
+                tint = if (chrome) brightRowInk() else chromeWhite(0.5f),
+                modifier = Modifier.size(20.dp).brightRowChrome(chrome),
+            )
+            Spacer(Modifier.width(10.dp))
+            val ink = sliderInk()
+            ThinSlider(
+                value = value(),
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+                idleHeight = 6.dp,
+                activeHeight = 10.dp,
+                modifier = Modifier.weight(1f),
+                vibrant = ink != null,
+                activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
+                inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
+            )
+            Spacer(Modifier.width(10.dp))
+            Icon(
+                Icons.AutoMirrored.Rounded.VolumeUp,
+                contentDescription = null,
+                tint = if (chrome) brightRowInk() else chromeWhite(0.5f),
+                modifier = Modifier.size(20.dp).brightRowChrome(chrome),
+            )
+        }
     }
 }
 
