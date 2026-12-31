@@ -2787,11 +2787,9 @@ private fun BitChordApp(
             },
             episodeSpeed = rememberEpisodeSpeed(displayedSong, partyState.inParty),
             onCycleSpeed = {
-                showKey(displayedSong.artist)?.let { show ->
-                    val next = nextSpeed(AppSettings.playbackSpeed.value)
-                    ShowSpeedStore.set(show, next)
-                    AppSettings.applyItemSpeed(next)
-                }
+                val next = nextSpeed(AppSettings.playbackSpeed.value)
+                showKey(displayedSong.artist)?.let { ShowSpeedStore.set(it, next) }
+                AppSettings.playbackSpeed.value = next
             },
             currentPlaybackSong = { controller?.currentMediaItem?.toSong() },
             onBlockedControl = showHostOnlyNotice,

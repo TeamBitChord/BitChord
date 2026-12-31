@@ -7,9 +7,6 @@ package com.music.bitchord.playback.podcast
  */
 val SPEED_STEPS = listOf(1.0f, 1.2f, 1.5f, 1.75f, 2.0f, 0.8f)
 
-/** The most shows whose speed is kept; the least recently set go first. */
-const val MAX_SHOWS = 200
-
 /** The step after [current]; a speed off the list (an old setting) goes back to 1×. */
 fun nextSpeed(current: Float): Float {
     val i = SPEED_STEPS.indexOf(current)

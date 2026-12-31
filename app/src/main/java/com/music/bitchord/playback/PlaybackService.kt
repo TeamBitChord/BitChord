@@ -2726,13 +2726,11 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun applyCurrentItemSpeed() {
         val song = player?.currentMediaItem?.toSong()
-        AppSettings.applyItemSpeed(
-            speedFor(
-                isPodcast = song?.isPodcast == true,
-                saved = ShowSpeedStore.get(showKey(song?.artist)),
-                musicSpeed = AppSettings.musicSpeed.value,
-                inParty = ListenTogether.state.value.inParty,
-            ),
+        AppSettings.playbackSpeed.value = speedFor(
+            isPodcast = song?.isPodcast == true,
+            saved = ShowSpeedStore.get(showKey(song?.artist)),
+            musicSpeed = AppSettings.musicSpeed,
+            inParty = ListenTogether.state.value.inParty,
         )
     }
 
