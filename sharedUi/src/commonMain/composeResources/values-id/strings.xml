@@ -138,7 +138,6 @@
     <string name="waiting">menunggu</string>
     <string name="widget_next">Berikutnya</string>
     <string name="widget_previous">Sebelumnya</string>
-    <string name="playback_speed_label">Kecepatan putar, %1$s</string>
     <string name="wired_headphones">Wired headphones</string>
     <string name="usb_audio">USB audio</string>
     <string name="hdmi_output">HDMI</string>
@@ -159,6 +158,7 @@
     <string name="personalized_recommendations">Dapatkan rekomendasi yang dipersonalisasi</string>
     <string name="pinned">Disematkan</string>
     <string name="play_next">Putar berikutnya</string>
+    <string name="playback_speed_label">Kecepatan putar, %1$s</string>
     <string name="playlist">playlist</string>
     <string name="playlist_action">Playlist</string>
     <string name="playlists">Playlist</string>

@@ -156,7 +156,6 @@
     <string name="waiting">väntar</string>
     <string name="widget_next">Nästa</string>
     <string name="widget_previous">Föregående</string>
-    <string name="playback_speed_label">Uppspelningshastighet, %1$s</string>
     <string name="wired_headphones">Trådbundna hörlurar</string>
     <string name="usb_audio">USB-ljud</string>
     <string name="hdmi_output">HDMI</string>
@@ -177,6 +176,7 @@
     <string name="personalized_recommendations">Få personliga rekommendationer</string>
     <string name="pinned">Fästa</string>
     <string name="play_next">Spela härnäst</string>
+    <string name="playback_speed_label">Uppspelningshastighet, %1$s</string>
     <string name="playlist">spellista</string>
     <string name="playlist_action">Spellista</string>
     <string name="playlists">Spellistor</string>

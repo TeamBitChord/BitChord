@@ -211,13 +211,13 @@ import com.music.bitchord.data.sources.TrackMatcher
 import com.music.bitchord.ui.screens.SpotifyCanvasAuthScreen
 import com.music.bitchord.ui.screens.SpotifyLibraryScreen
 import com.music.bitchord.data.spotify.SPOTIFY_PAGE_PREFIX
-import com.music.bitchord.playback.ShowSpeedStore
-import com.music.bitchord.playback.podcast.nextSpeed
-import com.music.bitchord.playback.podcast.showKey
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.LinkRequest
 import com.music.bitchord.playback.MusicLink
 import com.music.bitchord.playback.OriginalVersion
+import com.music.bitchord.playback.ShowSpeedStore
+import com.music.bitchord.playback.podcast.nextSpeed
+import com.music.bitchord.playback.podcast.showKey
 import com.music.bitchord.playback.PlayerDeepLink
 import com.music.bitchord.playback.QueueBuilder
 import com.music.bitchord.playback.QueueCoordinator
@@ -2780,6 +2780,11 @@ private fun BitChordApp(
             },
             onNext = { controller?.seekToNextMediaItem() },
             onPrevious = { controller?.seekToPrevious() },
+            previousRestarts = {
+                controller?.let {
+                    it.currentPosition > it.maxSeekToPreviousPosition || !it.hasPreviousMediaItem()
+                } ?: true
+            },
             episodeSpeed = rememberEpisodeSpeed(displayedSong, partyState.inParty),
             onCycleSpeed = {
                 showKey(displayedSong.artist)?.let { show ->
@@ -2787,11 +2792,6 @@ private fun BitChordApp(
                     ShowSpeedStore.set(show, next)
                     AppSettings.applyItemSpeed(next)
                 }
-            },
-            previousRestarts = {
-                controller?.let {
-                    it.currentPosition > it.maxSeekToPreviousPosition || !it.hasPreviousMediaItem()
-                } ?: true
             },
             currentPlaybackSong = { controller?.currentMediaItem?.toSong() },
             onBlockedControl = showHostOnlyNotice,
@@ -7081,6 +7081,23 @@ private fun HomeLayoutEditorHost(
 }
 
 /**
+ * The speed the player's button shows for [song], or null for no button. Episodes only, and
+ * only where a speed is heard: not in a party (one speed for everyone), nor on Cast, a PC,
+ * the watch or bit-perfect output, which all ignore the setting.
+ */
+@Composable
+private fun rememberEpisodeSpeed(song: Song, inParty: Boolean): Float? {
+    val speed by AppSettings.playbackSpeed.collectAsStateWithLifecycle()
+    val cast by CastController.state.collectAsStateWithLifecycle()
+    val pc by com.music.bitchord.connect.LanConnect.speakerPeer.collectAsStateWithLifecycle()
+    val watch by com.music.bitchord.wear.WearBridge.watchOutput.collectAsStateWithLifecycle()
+    val bitPerfect by BitPerfectOutput.ready.collectAsStateWithLifecycle()
+    return speed.takeIf {
+        song.isPodcast && !inParty && !cast.casting && pc == null && !watch.active && !bitPerfect
+    }
+}
+
+/**
  * The Home rows as the feed would draw them, for [HomeLayoutDialog].
  *
  * Held outside the composition because [BitChordApp] is already at the JVM's
@@ -7121,20 +7138,3 @@ private fun homeSectionsFor(
         add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, moodsTitle))
     }
 }.distinctBy { it.key }
-
-/**
- * The speed the player's button shows for [song], or null for no button. Episodes only, and
- * only where a speed is heard: not in a party (one speed for everyone), nor on Cast, a PC,
- * the watch or bit-perfect output, which all ignore the setting.
- */
-@Composable
-private fun rememberEpisodeSpeed(song: Song, inParty: Boolean): Float? {
-    val speed by AppSettings.playbackSpeed.collectAsStateWithLifecycle()
-    val cast by CastController.state.collectAsStateWithLifecycle()
-    val pc by com.music.bitchord.connect.LanConnect.speakerPeer.collectAsStateWithLifecycle()
-    val watch by com.music.bitchord.wear.WearBridge.watchOutput.collectAsStateWithLifecycle()
-    val bitPerfect by BitPerfectOutput.ready.collectAsStateWithLifecycle()
-    return speed.takeIf {
-        song.isPodcast && !inParty && !cast.casting && pc == null && !watch.active && !bitPerfect
-    }
-}

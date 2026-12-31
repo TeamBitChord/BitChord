@@ -735,6 +735,9 @@ internal fun TransportRow(
     }
 }
 
+/** ThinSlider's fixed touch target at the volume bar's size: 10dp + 22dp. */
+internal val VOLUME_ROW_HEIGHT = 32.dp
+
 /**
  * An episode's speed, in the quality badge's place under the scrubber: the
  * transport row already holds five controls for an episode. A tap steps to the
@@ -770,9 +773,6 @@ internal fun EpisodeSpeedButton(speed: Float, onClick: () -> Unit, modifier: Mod
 
 /** "1×", "1.5×", "1.75×": a whole speed without its ".0". */
 internal fun speedText(speed: Float): String = speed.toString().removeSuffix(".0") + "×"
-
-/** ThinSlider's fixed touch target at the volume bar's size: 10dp + 22dp. */
-internal val VOLUME_ROW_HEIGHT = 32.dp
 
 /** The volume bar between its two speaker glyphs. */
 @Composable

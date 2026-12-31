@@ -80,12 +80,12 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.guava.future
-import com.music.bitchord.playback.podcast.showKey
-import com.music.bitchord.playback.podcast.speedFor
 import com.music.bitchord.playback.audio.DspChain
 import com.music.bitchord.playback.cast.CastController
 import com.music.bitchord.playback.cast.CastPlayback
 import com.music.bitchord.playback.cast.CastSink
+import com.music.bitchord.playback.podcast.showKey
+import com.music.bitchord.playback.podcast.speedFor
 import com.music.bitchord.playback.cast.RemoteSpeaker
 import com.music.bitchord.playback.cast.Speakers
 import com.music.bitchord.playback.cast.CastStream
@@ -2720,6 +2720,23 @@ class PlaybackService : MediaLibraryService() {
         )
 
     /**
+     * Sets [AppSettings.playbackSpeed] for the item now current: a podcast episode
+     * plays at its show's saved speed, music at [AppSettings.musicSpeed]. Every
+     * player, the car and Discord read that one flow, so they all follow.
+     */
+    private fun applyCurrentItemSpeed() {
+        val song = player?.currentMediaItem?.toSong()
+        AppSettings.applyItemSpeed(
+            speedFor(
+                isPodcast = song?.isPodcast == true,
+                saved = ShowSpeedStore.get(showKey(song?.artist)),
+                musicSpeed = AppSettings.musicSpeed.value,
+                inParty = ListenTogether.state.value.inParty,
+            ),
+        )
+    }
+
+    /**
      * Whether Like is offered for [item] — the player's own rule, so no surface
      * shows a heart the player doesn't: there has to be an account to record it
      * against, unless it uses device likes, which are kept in the
@@ -2737,23 +2754,6 @@ class PlaybackService : MediaLibraryService() {
         } else {
             LikeState.overrides.value[song.videoId] == LikeStatus.LIKE
         }
-    }
-
-    /**
-     * Sets [AppSettings.playbackSpeed] for the item now current: a podcast episode
-     * plays at its show's saved speed, music at [AppSettings.musicSpeed]. Every
-     * player, the car and Discord read that one flow, so they all follow.
-     */
-    private fun applyCurrentItemSpeed() {
-        val song = player?.currentMediaItem?.toSong()
-        AppSettings.applyItemSpeed(
-            speedFor(
-                isPodcast = song?.isPodcast == true,
-                saved = ShowSpeedStore.get(showKey(song?.artist)),
-                musicSpeed = AppSettings.musicSpeed.value,
-                inParty = ListenTogether.state.value.inParty,
-            ),
-        )
     }
 
     /** Favorite and Shuffle: the only actions shown on the phone notification. */
