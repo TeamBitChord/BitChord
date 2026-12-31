@@ -1714,4 +1714,6 @@
     <string name="disable_artist_video_subtitle">在藝人頁面和首頁精選推薦中顯示靜態相片，而非循環影片</string>
     <string name="keep_screen_on">保持螢幕開啟</string>
     <string name="keep_screen_on_subtitle">開啟「正在播放」時保持螢幕開啟；裝置的螢幕逾時設定不變</string>
+    <string name="pause_for_external_media">其他媒體播放時暫停</string>
+    <string name="pause_for_external_media_subtitle">播放 WhatsApp 語音、Reels 或 YouTube 時自動暫停並在結束後恢復；忽略通知與遊戲</string>
 </resources>

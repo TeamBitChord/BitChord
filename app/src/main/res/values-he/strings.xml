@@ -1784,4 +1784,6 @@
     <string name="connect_footer">פועל באותה רשת Wi-Fi או Ethernet, בנקודה החמה של הטלפון ובשיתוף אינטרנט דרך USB. מחשב משויך מתחבר מחדש בעצמו, גם אחרי הפעלה מחדש או שינוי כתובת IP.</string>
     <string name="connect_download_pc">הורדת BitChord למחשב</string>
     <string name="connect_download_pc_subtitle">אפליקציית המחשב, בחינם ב-GitHub</string>
+    <string name="pause_for_external_media">השהה עבור מדיה אחרת</string>
+    <string name="pause_for_external_media_subtitle">השהה אוטומטית בעת הפעלת שמע מוואטסאפ, רילס או יוטיוב והמשך לאחר מכן; מתעלם מהתראות וממשחקים</string>
 </resources>

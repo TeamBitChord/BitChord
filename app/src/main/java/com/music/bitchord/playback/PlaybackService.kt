@@ -761,6 +761,9 @@ class PlaybackService : MediaLibraryService() {
      * the becoming-noisy pause on a disconnect) do not set this.
      */
     private var manuallyPaused: Boolean = false
+    private var interruptionPauseInProgress: Boolean = false
+    private var interruptionResumeInProgress: Boolean = false
+    private var externalMediaPauseController: ExternalMediaPauseController? = null
 
     private fun isBluetoothAudioOutput(info: AudioDeviceInfo): Boolean =
         info.isSink && AudioRouting.kindOf(info.type) == AudioRouting.Kind.BLUETOOTH
@@ -1360,6 +1363,18 @@ class PlaybackService : MediaLibraryService() {
             if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
                 crossfade?.cancelAutoMixVisual()
             }
+            if (playWhenReady && !speakers.active && !interruptionResumeInProgress) {
+                val allowed = externalMediaPauseController?.onPlaybackStarting() ?: true
+                if (!allowed) {
+                    interruptionPauseInProgress = true
+                    player?.playWhenReady = false
+                    interruptionPauseInProgress = false
+                    return
+                }
+            }
+            if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY) {
+                externalMediaPauseController?.onBecomingNoisy()
+            }
             // Something started the phone's own player while a receiver is the
             // speaker — an internal path, since the session player's door
             // already sends a listener's play to the receiver. The phone goes
@@ -1369,7 +1384,12 @@ class PlaybackService : MediaLibraryService() {
             // The only place the *reason* can be read. A party has to tell a
             // pause the listener asked for from one another app imposed, and
             // [Player] does not keep the answer around to be asked later.
-            partySync?.onPlayWhenReadyChanged(playWhenReady, reason)
+            val effectiveReason = if (!playWhenReady && interruptionPauseInProgress) {
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
+            } else {
+                reason
+            }
+            partySync?.onPlayWhenReadyChanged(playWhenReady, effectiveReason)
         }
 
         /**
@@ -1506,6 +1526,7 @@ class PlaybackService : MediaLibraryService() {
             // the way; a resumed track is when it may continue.
             updateSmartBufferHold(exoPlayer)
             if (state == Player.STATE_ENDED) {
+                externalMediaPauseController?.onPlaybackEnded()
                 SleepTimer.cancel()
                 // The queue ran dry: this track's smart-buffered copy is done.
                 // Cancel any in-flight copy and retire the current one; a
@@ -2334,6 +2355,46 @@ class PlaybackService : MediaLibraryService() {
             ?.filter(::isBluetoothAudioOutput)
             ?.mapTo(connectedBluetoothSinks) { it.id }
         audioManager?.registerAudioDeviceCallback(outputDeviceCallback, null)
+        externalMediaPauseController = ExternalMediaPauseController(
+            context = this,
+            audioManager = audioManager,
+            scope = scope,
+            ownMediaStreams = {
+                (if (player?.isPlaying == true) 1 else 0) +
+                    (if (spare?.isPlaying == true) 1 else 0)
+            },
+            isPlaybackActive = { !speakers.active && player?.playWhenReady == true },
+            canAutoResume = {
+                !manuallyPaused &&
+                    !speakers.active &&
+                    player?.currentMediaItem != null &&
+                    player?.playbackState != Player.STATE_ENDED
+            },
+            onPauseForInterruption = {
+                val active = player ?: return@ExternalMediaPauseController
+                if (!active.playWhenReady) return@ExternalMediaPauseController
+                interruptionPauseInProgress = true
+                active.playWhenReady = false
+                interruptionPauseInProgress = false
+            },
+            onResumePlayback = {
+                val active = player ?: return@ExternalMediaPauseController
+                if (active.playWhenReady || manuallyPaused || speakers.active) return@ExternalMediaPauseController
+                interruptionResumeInProgress = true
+                active.playWhenReady = true
+                interruptionResumeInProgress = false
+            },
+            onSetDuckVolume = { volume ->
+                if (spare?.isPlaying != true) {
+                    player?.volume = volume
+                }
+            },
+            onRestoreVolume = {
+                if (spare?.isPlaying != true) {
+                    player?.volume = 1f
+                }
+            },
+        ).also { it.start(AppSettings.pauseForExternalMedia.value) }
         applyOutputRoute()
 
         AppSettings.audioSessionId.value = exoPlayer.audioSessionId
@@ -2505,7 +2566,14 @@ class PlaybackService : MediaLibraryService() {
         crossfade,
         onUserIntent = { invalidateQueueUndo(); partySync?.onLocalIntent() },
         onQueueUndoRouteChanged = { queueUndoRouteRevision++; invalidateQueueUndo() },
-        onManualPlaybackState = { playing -> manuallyPaused = !playing },
+        onManualPlaybackState = { playing ->
+            manuallyPaused = !playing
+            if (playing) {
+                externalMediaPauseController?.onManualPlay()
+            } else {
+                externalMediaPauseController?.onManualPauseOrStop()
+            }
+        },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
         cast = speakers,
@@ -4737,7 +4805,7 @@ class PlaybackService : MediaLibraryService() {
         .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness, karaoke))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
-        .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
+        .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession && !AppSettings.pauseForExternalMedia.value)
         .setHandleAudioBecomingNoisy(ownsSession)
         // Keeps the CPU awake while this player is playing. Normal output gets
         // that from Android's audio server, but direct USB and AAudio exclusive
@@ -4815,7 +4883,10 @@ class PlaybackService : MediaLibraryService() {
      * the song you are listening to, which is whichever one the session is on.
      */
     private fun setSessionOwner(target: ExoPlayer, owns: Boolean) {
-        target.setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ owns)
+        target.setAudioAttributes(
+            AUDIO_ATTRIBUTES,
+            /* handleAudioFocus = */ owns && !AppSettings.pauseForExternalMedia.value,
+        )
         target.setHandleAudioBecomingNoisy(owns)
     }
 
@@ -8970,6 +9041,12 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.skipSilence.collect { on -> eachPlayer { it.skipSilenceEnabled = on } }
         }
         scope.launch {
+            AppSettings.pauseForExternalMedia.drop(1).collect { enabled ->
+                player?.let { setSessionOwner(it, owns = true) }
+                externalMediaPauseController?.setEnabled(enabled)
+            }
+        }
+        scope.launch {
             // The queue as it stands is re-judged at once, rather than at the
             // next track, and read-ahead may have been warming a video.
             AppSettings.preferMusicOnly.drop(1).collect {
@@ -9700,6 +9777,8 @@ class PlaybackService : MediaLibraryService() {
         castPlayback.release()
         closeAudioEffectSession()
         bluetoothTracker.stop()
+        externalMediaPauseController?.stop()
+        externalMediaPauseController = null
         audioManager?.unregisterAudioDeviceCallback(outputDeviceCallback)
         partySync?.stop()
         partySync = null

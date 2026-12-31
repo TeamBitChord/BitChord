@@ -1731,4 +1731,6 @@
     <string name="connect_footer">Aynı Wi-Fi veya Ethernet ağında, bu telefonun erişim noktasında ve USB üzerinden internet paylaşımında çalışır. Eşleştirilen bilgisayar, yeniden başlatma veya IP adresi değişikliğinden sonra bile kendiliğinden yeniden bağlanır.</string>
     <string name="connect_download_pc">Bilgisayar için BitChord\'u indir</string>
     <string name="connect_download_pc_subtitle">Masaüstü uygulaması, GitHub\'da ücretsiz</string>
+    <string name="pause_for_external_media">Diğer medyalar için duraklat</string>
+    <string name="pause_for_external_media_subtitle">WhatsApp sesi, Reels veya YouTube oynatılırken otomatik duraklatır ve bitince devam eder; bildirimleri ve oyunları yok sayar</string>
 </resources>

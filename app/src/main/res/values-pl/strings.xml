@@ -1826,4 +1826,6 @@
     <string name="connect_footer">Działa w tej samej sieci Wi-Fi lub Ethernet, przez hotspot tego telefonu i przez udostępnianie internetu przez USB. Sparowany komputer łączy się ponownie sam, nawet po restarcie lub zmianie adresu IP.</string>
     <string name="connect_download_pc">Pobierz BitChord na komputer</string>
     <string name="connect_download_pc_subtitle">Aplikacja na komputer, za darmo na GitHubie</string>
+    <string name="pause_for_external_media">Wstrzymuj dla innych multimediów</string>
+    <string name="pause_for_external_media_subtitle">Automatycznie wstrzymuj przy dźwięku z WhatsApp, Reels lub YouTube i wznawiaj po zakończeniu; ignoruje powiadomienia i gry</string>
 </resources>

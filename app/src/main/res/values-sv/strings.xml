@@ -1639,4 +1639,6 @@
     <string name="connect_footer">Fungerar i samma Wi-Fi- eller Ethernet-nätverk, via telefonens surfzon och via USB-internetdelning. En parkopplad dator återansluter själv, även efter omstart eller byte av IP-adress.</string>
     <string name="connect_download_pc">Ladda ner BitChord för dator</string>
     <string name="connect_download_pc_subtitle">Datorappen, gratis på GitHub</string>
+    <string name="pause_for_external_media">Pausa för andra medier</string>
+    <string name="pause_for_external_media_subtitle">Pausa automatiskt när WhatsApp-ljud, Reels eller YouTube spelas och återuppta efteråt; ignorerar aviseringar och spel</string>
 </resources>

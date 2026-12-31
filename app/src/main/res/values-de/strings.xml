@@ -1774,4 +1774,6 @@
     <string name="connect_footer">Funktioniert im selben WLAN- oder Ethernet-Netzwerk, über den Hotspot dieses Telefons und per USB-Tethering. Ein gekoppelter PC verbindet sich von selbst wieder, auch nach einem Neustart oder einem Wechsel der IP-Adresse.</string>
     <string name="connect_download_pc">BitChord für PC herunterladen</string>
     <string name="connect_download_pc_subtitle">Die Desktop-App, kostenlos auf GitHub</string>
+    <string name="pause_for_external_media">Bei anderen Medien pausieren</string>
+    <string name="pause_for_external_media_subtitle">Automatisch pausieren bei WhatsApp-Audio, Reels oder YouTube und danach fortsetzen; ignoriert Benachrichtigungen und Spiele</string>
 </resources>

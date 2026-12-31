@@ -1746,4 +1746,6 @@
     <string name="connect_footer">同じWi-FiまたはEthernetネットワーク、このスマートフォンのテザリング、USBテザリングで利用できます。ペア設定したPCは、再起動やIPアドレスの変更後も自動で再接続します。</string>
     <string name="connect_download_pc">PC版BitChordをダウンロード</string>
     <string name="connect_download_pc_subtitle">デスクトップアプリ（GitHubで無料）</string>
+    <string name="pause_for_external_media">他のメディア再生時に一時停止</string>
+    <string name="pause_for_external_media_subtitle">WhatsApp音声・リール・YouTubeの再生時に自動一時停止し終了後に再開します（通知やゲームは無視）</string>
 </resources>

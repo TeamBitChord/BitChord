@@ -1718,4 +1718,6 @@
     <string name="connect_footer">Funziona sulla stessa rete Wi-Fi o Ethernet, sull’hotspot di questo telefono e tramite tethering USB. Un PC associato si riconnette da solo, anche dopo un riavvio o un cambio di indirizzo IP.</string>
     <string name="connect_download_pc">Scarica BitChord per PC</string>
     <string name="connect_download_pc_subtitle">L’app desktop, gratis su GitHub</string>
+    <string name="pause_for_external_media">Metti in pausa per altri contenuti</string>
+    <string name="pause_for_external_media_subtitle">Mette in pausa automaticamente quando partono audio WhatsApp, Reel o YouTube e riprende dopo; ignora notifiche e giochi</string>
 </resources>

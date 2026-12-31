@@ -1745,4 +1745,6 @@
     <string name="connect_footer">Berfungsi di jaringan Wi-Fi atau Ethernet yang sama, di hotspot ponsel ini, dan lewat tethering USB. PC yang sudah tersambung akan terhubung kembali sendiri, bahkan setelah dimulai ulang atau berganti alamat IP.</string>
     <string name="connect_download_pc">Unduh BitChord untuk PC</string>
     <string name="connect_download_pc_subtitle">Aplikasi desktop, gratis di GitHub</string>
+    <string name="pause_for_external_media">Jeda untuk media lain</string>
+    <string name="pause_for_external_media_subtitle">Jeda otomatis saat audio WhatsApp, Reels, atau YouTube diputar dan lanjutkan setelahnya; mengabaikan notifikasi dan game</string>
 </resources>

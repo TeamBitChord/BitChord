@@ -324,6 +324,7 @@ fun SettingsScreen(
     val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
     val hideSongStatus by AppSettings.hideSongStatus.collectAsStateWithLifecycle()
     val autoPlayOnBluetoothConnection by AppSettings.autoPlayOnBluetoothConnection.collectAsStateWithLifecycle()
+    val pauseForExternalMedia by AppSettings.pauseForExternalMedia.collectAsStateWithLifecycle()
     val showQueueHistory by AppSettings.showQueueHistory.collectAsStateWithLifecycle()
     val swipeToPlayNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
     val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
@@ -1120,6 +1121,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setAutoPlayOnBluetoothConnection(!autoPlayOnBluetoothConnection) },
+                )
+            }
+            val pauseForExternalMediaTitle = stringResource(R.string.pause_for_external_media)
+            row(pauseForExternalMediaTitle, "audio", "focus", "pause", "resume", "media", "whatsapp", "youtube", "reels") {
+                SettingsRow(
+                    icon = SfIcons.MusicOff,
+                    title = pauseForExternalMediaTitle,
+                    subtitle = stringResource(R.string.pause_for_external_media_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = pauseForExternalMedia,
+                            onCheckedChange = AppSettings::setPauseForExternalMedia,
+                        )
+                    },
+                    onClick = { AppSettings.setPauseForExternalMedia(!pauseForExternalMedia) },
                 )
             }
             val spatialAudioTitle = stringResource(R.string.spatial_audio)

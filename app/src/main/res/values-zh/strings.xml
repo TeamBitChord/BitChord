@@ -1745,4 +1745,6 @@
     <string name="connect_footer">适用于同一 Wi-Fi 或以太网、本手机的热点以及 USB 网络共享。已配对的电脑会自动重新连接，即使重启或 IP 地址变更后也一样。</string>
     <string name="connect_download_pc">下载电脑版 BitChord</string>
     <string name="connect_download_pc_subtitle">桌面应用，在 GitHub 上免费获取</string>
+    <string name="pause_for_external_media">其他媒体播放时暂停</string>
+    <string name="pause_for_external_media_subtitle">播放 WhatsApp 语音、Reels 或 YouTube 时自动暂停并在结束后恢复；忽略通知和游戏</string>
 </resources>

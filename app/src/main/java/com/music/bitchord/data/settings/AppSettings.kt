@@ -519,6 +519,12 @@ object AppSettings {
     /** Automatically resume playback when a Bluetooth audio device connects. */
     val autoPlayOnBluetoothConnection = MutableStateFlow(false)
 
+    /**
+     * Automatically pause for external media apps (e.g. YouTube, Reels, WhatsApp voice/video)
+     * and resume once they finish, while ignoring notifications and games.
+     */
+    val pauseForExternalMedia = MutableStateFlow(true)
+
     /** Whether the queue is held in shuffled order (Mix button). */
     val shuffleEnabled = MutableStateFlow(false)
 
@@ -1313,6 +1319,7 @@ object AppSettings {
         }.getOrDefault(AppFont.DEFAULT)
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         autoPlayOnBluetoothConnection.value = prefs.getBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, false)
+        pauseForExternalMedia.value = prefs.getBoolean(KEY_PAUSE_FOR_EXTERNAL_MEDIA, true)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
@@ -1580,6 +1587,11 @@ object AppSettings {
     fun setAutoPlayOnBluetoothConnection(value: Boolean) {
         autoPlayOnBluetoothConnection.value = value
         prefs.edit().putBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, value).apply()
+    }
+
+    fun setPauseForExternalMedia(value: Boolean) {
+        pauseForExternalMedia.value = value
+        prefs.edit().putBoolean(KEY_PAUSE_FOR_EXTERNAL_MEDIA, value).apply()
     }
 
     fun setShuffleEnabled(value: Boolean) {
@@ -2882,6 +2894,7 @@ object AppSettings {
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION = "auto_play_on_bluetooth_connection"
+    private const val KEY_PAUSE_FOR_EXTERNAL_MEDIA = "pause_for_external_media"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
     private const val KEY_REPEAT_MODE = "repeat_mode"
     private const val KEY_NERD_STATS = "show_nerd_stats"
