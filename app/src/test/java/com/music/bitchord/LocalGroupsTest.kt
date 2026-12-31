@@ -17,6 +17,27 @@ class LocalGroupsTest {
         Song(videoId = id, title = title, artist = artist, thumbnailUrl = null, albumName = album, trackNumber = track)
 
     @Test
+    fun smartDownloads_isOnePlaylistWithPrivatePathsRemoved() {
+        val first = song("one", "First").copy(localUri = "file:///private/one")
+        val second = song("two", "Second").copy(thumbnailUrl = "cover")
+        val group = requireNotNull(LocalGroups.smartPlaylist("Smart downloads", listOf(first, second), emptySet()))
+        assertEquals(BrowseType.PLAYLIST, LocalGroups.typeOf(group.browseId))
+        assertEquals(listOf("one", "two"), group.songs.map { it.videoId })
+        assertTrue(group.songs.all { it.localUri == null })
+        assertEquals("cover", group.thumbnailUrl)
+        assertNull(group.downloadId)
+    }
+
+    @Test
+    fun smartDownloads_excludesManualCopiesAndHidesEmptyPlaylist() {
+        val songs = listOf(song("one", "First"), song("two", "Second"))
+        val group = LocalGroups.smartPlaylist("Smart downloads", songs, setOf("one"))
+        assertEquals(listOf("two"), group?.songs?.map { it.videoId })
+        assertNull(LocalGroups.smartPlaylist("Smart downloads", songs, setOf("one", "two")))
+        assertNull(LocalGroups.smartPlaylist("Smart downloads", emptyList(), emptySet()))
+    }
+
+    @Test
     fun pageIds_roundTripNamesWithColons() {
         val id = LocalGroups.albumPageId("local:downloads", "Live: At The Hall")
         assertEquals("local:downloads", LocalGroups.folderOf(id))

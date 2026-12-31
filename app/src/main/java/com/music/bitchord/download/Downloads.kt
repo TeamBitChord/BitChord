@@ -899,7 +899,10 @@ object Downloads {
     private val recordLock = Any()
 
     /** Returns all downloaded songs whose files still exist on disk. */
-    suspend fun getDownloadedSongs(context: Context): List<Song> = withContext(Dispatchers.IO) {
+    suspend fun getDownloadedSongs(
+        context: Context,
+        includeSmart: Boolean = true,
+    ): List<Song> = withContext(Dispatchers.IO) {
         val metaMap = _savedMetadata.value
         val result = mutableListOf<Song>()
         val seenUris = mutableSetOf<String>()
@@ -965,8 +968,22 @@ object Downloads {
                 },
             )
         }
+        // Flat consumers such as Android Auto still need the entire offline library.
+        if (!includeSmart) return@withContext result
+        val smartLabel = context.getString(com.music.bitchord.R.string.smart_downloads)
+        for (song in SmartDownloads.songs.value.values) {
+            if (song.videoId !in _saved.value) {
+                // Resolve by id at playback time. Never advertise the private path as
+                // a user file to local-file actions such as WebDAV upload.
+                result.add(song.copy(localUri = null, downloadFormat = smartLabel))
+            }
+        }
         result
     }
+
+    /** Playback can use a temporary copy without treating it as a manual download. */
+    fun playbackUri(videoId: String): String? = verifiedSavedUri(videoId)
+        ?: SmartDownloads.songs.value[videoId]?.localUri?.takeUnless(::isMissingLocalFile)
 
     /**
      * Returns the available files for one downloaded collection, in its saved

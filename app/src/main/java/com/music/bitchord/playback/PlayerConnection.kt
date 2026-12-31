@@ -855,7 +855,7 @@ fun Song.toMediaItem(): MediaItem {
     // that has become stale since it was created. Checking only the lookup
     // leaves that path unguarded.
     val offlineUri = localUri?.takeUnless(Downloads::isMissingLocalFile)
-        ?: Downloads.verifiedSavedUri(videoId)
+        ?: Downloads.playbackUri(videoId)
     val uriString = offlineUri ?: when {
         videoId.startsWith("content://") || videoId.startsWith("file://") -> videoId
         // Title, artist and runtime ride along in the URI because they are what
@@ -905,7 +905,11 @@ fun Song.toMediaItem(): MediaItem {
             // YouTube cover goes at the size every video has: a larger one is a
             // 404 for an old upload, and a blank lock screen. It is also read
             // back as the queue row's thumbnail, which wants no 1280px copy.
-            .setArtworkUri(artworkAt(NOTIFICATION_ART_PX)?.let { youTubeThumbnailFallback(it) ?: it }?.toUri())
+            .setArtworkUri(
+                com.music.bitchord.download.SmartDownloads.songs.value[videoId]?.thumbnailUrl
+                    ?.takeIf { it.startsWith("file://") }?.toUri()
+                    ?: artworkAt(NOTIFICATION_ART_PX)?.let { youTubeThumbnailFallback(it) ?: it }?.toUri()
+            )
             // System media surfaces (One UI's Now Bar, Android Auto, Assistant)
             // classify a session by its media type; untyped sessions get treated
             // as generic audio and lose the music-specific card.

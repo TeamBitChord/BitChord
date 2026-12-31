@@ -454,6 +454,11 @@ internal fun <T> loadedWhole(songs: List<T>, continuation: String?): List<T> =
 
 
 class MainActivity : AppCompatActivity() {
+    override fun onStart() {
+        super.onStart()
+        com.music.bitchord.download.SmartDownloads.onOpen(applicationContext)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -1131,7 +1136,16 @@ private fun BitChordApp(
     val downloadIdFor: (String?) -> String? = { id ->
         id?.let { Downloads.recordIdOf(it) ?: it }?.takeIf { it in savedCollections }
     }
-    LaunchedEffect(savedDownloads, savedCollections, topDetail?.browseId) {
+    // Background download progress should not recompose the entire app.
+    val smartSongs = when (topDetail?.browseId) {
+        "local:downloads", LocalGroups.SMART_DOWNLOADS ->
+            com.music.bitchord.download.SmartDownloads.songs.collectAsStateWithLifecycle().value
+        else -> emptyMap()
+    }
+    // Only the playlist itself needs a new track list for each transfer.
+    // The Downloads folder reads its playlist row directly from smartSongs.
+    val smartReloadKey = if (topDetail?.browseId == LocalGroups.SMART_DOWNLOADS) smartSongs else smartSongs.isEmpty()
+    LaunchedEffect(savedDownloads, smartReloadKey, savedCollections, topDetail?.browseId) {
         val openPage = topDetail ?: return@LaunchedEffect
         val open = openPage.browseId
         // A downloaded playlist's page is a snapshot of the same folder and goes
@@ -1141,7 +1155,8 @@ private fun BitChordApp(
         // An album or artist out of one of those folders goes stale with it.
         val folder = LocalGroups.folderOf(open) ?: open
         if (openPage.songs !is UiState.Loading &&
-            (folder == "local:downloads" || folder == CACHE_FOLDER_BROWSE_ID || Downloads.recordIdOf(open) != null ||
+            (folder == "local:downloads" || open == LocalGroups.SMART_DOWNLOADS ||
+                folder == CACHE_FOLDER_BROWSE_ID || Downloads.recordIdOf(open) != null ||
                 com.music.bitchord.data.spotify.LocalPlaylistStore.getPlaylist(open) != null)
         ) {
             viewModel.reloadLocalDetail(open)
@@ -3483,6 +3498,12 @@ private fun BitChordApp(
                                         sort = folderSortOf(page.browseId),
                                         viewType = folderViewTypeOf(page.browseId),
                                         collections = downloadCollections,
+                                        smartPlaylist = if (isDownloads) {
+                                            val title = stringResource(R.string.smart_downloads)
+                                            remember(title, smartSongs, savedDownloads) {
+                                                LocalGroups.smartPlaylist(title, smartSongs.values, savedDownloads.keys)
+                                            }
+                                        } else null,
                                         selectable = isDownloads || isCache,
                                         onOpenGroup = viewModel::openLocalGroup,
                                         onGroupLongPress = { group ->

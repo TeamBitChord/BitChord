@@ -119,6 +119,7 @@ class LocalFolder(
     val viewType: LibraryViewType,
     /** Downloads only: the releases those files were asked for as — see [LocalGroups.albumsOf]. */
     val collections: List<DownloadedCollection> = emptyList(),
+    val smartPlaylist: LocalGroup? = null,
     /**
      * Downloads only: holding a song or an album selects it, for [onDelete] and
      * [onUpload] to act on, and the row's ⋮ carries the actions sheet instead.
@@ -287,6 +288,24 @@ internal fun LazyListScope.localFolderItems(
                 NewPlaylistRow(palette, onClick = create)
                 FolderDivider(palette)
             }
+        }
+    }
+
+    // Pin the managed playlist above both list and grid layouts. It is never
+    // part of a bulk deletion or upload of manually downloaded songs.
+    if (state.tab == LocalFolderTab.SONGS && !state.selecting) {
+        folder.smartPlaylist?.takeIf { it.title.contains(query, ignoreCase = true) }?.let { playlist ->
+            item(key = playlist.browseId) {
+                AlbumRow(
+                    group = playlist,
+                    palette = palette,
+                    selected = false,
+                    onClick = folder.onOpenGroup,
+                    onLongPress = { folder.onOpenGroup(playlist) },
+                )
+                if (songs.isNotEmpty()) FolderDivider(palette)
+            }
+            if (songs.isEmpty()) return
         }
     }
 

@@ -5241,7 +5241,7 @@ class PlaybackService : MediaLibraryService() {
         when (uri.scheme) {
             "file", "content", "smb" -> return
         }
-        if (Downloads.verifiedSavedUri(mediaId) != null) return
+        if (Downloads.playbackUri(mediaId) != null) return
         // A whole copy already in the playback cache is served from disk today;
         // there is nothing left for this to add.
         if (AudioCache.isFullyCached(uri)) return
@@ -6287,7 +6287,8 @@ class PlaybackService : MediaLibraryService() {
         } ?: return false
         val mime = format.sampleMimeType ?: return false
         val videoId = uri.getQueryParameter("v") ?: return false
-        val downloaded = com.music.bitchord.download.Downloads.savedUri(this, videoId) != null
+        val downloaded = Downloads.savedUri(this, videoId) != null ||
+            videoId in com.music.bitchord.download.SmartDownloads.songs.value
         if (downloaded) return false
         val target = SourceResolver.targetIn(uri)
         val expectedSec = target.durationSec
@@ -7422,7 +7423,7 @@ class PlaybackService : MediaLibraryService() {
         if (!localPath.isNullOrBlank()) {
             return true
         }
-        if (Downloads.verifiedSavedUri(mediaId) != null) {
+        if (Downloads.playbackUri(mediaId) != null) {
             return true
         }
         return false
@@ -7511,7 +7512,7 @@ class PlaybackService : MediaLibraryService() {
             return Uri.fromFile(java.io.File(localPath))
         }
 
-        val downloadedUri = Downloads.verifiedSavedUri(mediaId)
+        val downloadedUri = Downloads.playbackUri(mediaId)
         if (downloadedUri != null) {
             return Uri.parse(downloadedUri)
         }

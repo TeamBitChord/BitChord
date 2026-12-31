@@ -65,6 +65,14 @@ object EmbeddedLyrics {
      * Touches the filesystem, so it runs on [Dispatchers.IO] regardless of
      * where it is called from.
      */
+    suspend fun forSmartDownload(context: Context, videoId: String): List<LyricLine>? =
+        withContext(Dispatchers.IO) {
+            if (!com.music.bitchord.download.SmartDownloadPolicy.youtubeId.matches(videoId)) return@withContext null
+            val file = File(context.noBackupFilesDir, "smart-audio/$videoId.lrc")
+            if (file.length() !in 1..MAX_TAG_BYTES.toLong()) return@withContext null
+            runCatching { linesOf(file.readText())?.withBackgroundVocals() }.getOrNull()
+        }
+
     suspend fun forUri(context: Context, uriString: String): List<LyricLine>? =
         withContext(Dispatchers.IO) {
             val raw = runCatching { read(context, Uri.parse(uriString)) }

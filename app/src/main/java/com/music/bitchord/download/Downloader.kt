@@ -65,6 +65,7 @@ object Downloader {
      *   exported Music-folder destination.
      * @param onProgress called as bytes land, with the running total and the
      *   full size. Never called with a total of zero.
+     * @param reserveBytes reserves the full length and returns a verified resume offset, or zero.
      * @return how many bytes were written.
      */
     suspend fun fetch(
@@ -74,11 +75,13 @@ object Downloader {
         requireM4a: Boolean,
         sink: OutputStream,
         onProgress: (written: Long, total: Long) -> Unit,
+        reserveBytes: (Long) -> Long = { 0L },
     ): Long = withContext(Dispatchers.IO) {
         var url = stream.url
         val total = contentLength(url) ?: error("Track unavailable: no length to fetch")
 
-        var position = 0L
+        var position = reserveBytes(total)
+        require(position in 0..total)
         var reresolved = false
         val buffer = ByteArray(BUFFER_BYTES)
 

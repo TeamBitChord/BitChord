@@ -47,6 +47,23 @@ object LocalGroups {
      * segment of its own, so it is never mistaken for one of the folders.
      */
     const val PREFIX = "local:group:"
+    const val SMART_DOWNLOADS = "${PREFIX}smart-downloads"
+
+    /** A live playlist, independent of the saved collections and their delete actions. */
+    fun smartPlaylist(title: String, tracks: Collection<Song>, manualIds: Set<String>): LocalGroup? {
+        // Resolve private files by id during playback, never through local-file actions.
+        val songs = tracks.filterNot { it.videoId in manualIds }.map { it.copy(localUri = null) }
+        if (songs.isEmpty()) return null
+        return LocalGroup(
+            browseId = SMART_DOWNLOADS,
+            title = title,
+            subtitle = "",
+            thumbnailUrl = songs.firstNotNullOfOrNull { it.thumbnailUrl?.takeIf(String::isNotBlank) },
+            type = BrowseType.PLAYLIST,
+            songs = songs,
+        )
+    }
+
     private const val ALBUM = "album"
     private const val ARTIST = "artist"
     private const val FOLDER = "folder"
@@ -80,7 +97,7 @@ object LocalGroups {
 
     /** What kind of page [browseId] is, or null if it isn't a grouping. */
     fun typeOf(browseId: String): BrowseType? =
-        parse(browseId)?.let {
+        if (browseId == SMART_DOWNLOADS) BrowseType.PLAYLIST else parse(browseId)?.let {
             when (it.kind) {
                 ALBUM -> BrowseType.ALBUM
                 // A directory is a list somebody put together by hand, which is
