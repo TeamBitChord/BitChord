@@ -140,7 +140,7 @@ object MixStrategy {
         for (s in STRATEGIES) {
             if (!s.applies(f)) continue
             val selected = pick(s.candidates(f), f)
-            var style = MixStyles[selected]
+            var style = CustomTransitions.apply(MixStyles[selected])
             var substitute: String? = null
             if (style.onGrid && style.minBars > f.barsAvailable) {
                 val shorter = if (style.beatMatched && f.barsAvailable >= MixStyles[MixStyleId.QUICK_SWAP].minBars) {

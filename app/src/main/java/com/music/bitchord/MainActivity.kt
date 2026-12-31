@@ -1761,6 +1761,57 @@ private fun BitChordApp(
      * destroy the queue already playing. Once ready, the whole old queue is
      * replaced in one Media3 operation.
      */
+    // Custom Mix: songs the listener picked as seeds.
+    val mixSeeds = remember { androidx.compose.runtime.mutableStateListOf<Song>() }
+    val toggleMixSeed: (Song) -> Unit = { song ->
+        if (!mixSeeds.removeAll { it.videoId == song.videoId }) {
+            if (mixSeeds.size < 5) {
+                mixSeeds.add(song)
+            } else {
+                Toast.makeText(context, R.string.custom_mix_full, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val playCustomMix: () -> Unit = {
+        if (controller != null && !refusedByHost() && mixSeeds.isNotEmpty()) {
+            val request = ++playRequestGeneration
+            val seeds = mixSeeds.toList()
+            val label = context.getString(R.string.custom_mix)
+            scope.launch {
+                // A seed whose station fails to load still plays itself.
+                val stations = seeds.map { seed ->
+                    loadAutoplayTracks(
+                        existing = seeds,
+                        seedSong = seed,
+                        limit = INITIAL_RADIO_TRACKS,
+                    ).getOrNull().orEmpty()
+                }
+                if (request != playRequestGeneration) return@launch
+                val activeController = controller ?: return@launch
+                // One from each station in turn, so no seed dominates.
+                val longest = stations.maxOfOrNull { it.size } ?: 0
+                val blended = (0 until longest).flatMap { i -> stations.mapNotNull { it.getOrNull(i) } }
+                val added = com.music.bitchord.playback.QueueBuilder.extend(seeds, blended, INITIAL_RADIO_TRACKS)
+                if (added.isEmpty()) {
+                    Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                val mix = (seeds + added).map {
+                    it.copy(
+                        radioName = label,
+                        playbackSource = label,
+                        playbackSourceType = PlaybackSourceType.HOME,
+                        playbackSourceId = null,
+                    )
+                }
+                activeRadioSeed = null
+                activeController.beginRadioQueue()
+                activeController.playSongs(mix, 0)
+                activeController.commitRadioQueue()
+                mixSeeds.clear()
+            }
+        }
+    }
     val startRadio: (Song) -> Unit = { song ->
         val originalController = controller
         if (originalController != null && !refusedByHost()) {
@@ -4845,6 +4896,10 @@ private fun BitChordApp(
                 onPlayNext = { playNext(song); songActions = null },
                 onAddToQueue = { addToQueue(song); songActions = null },
                 onStartRadio = { startRadio(song); songActions = null },
+                inCustomMix = mixSeeds.any { it.videoId == song.videoId },
+                customMixCount = mixSeeds.size,
+                onToggleCustomMix = { toggleMixSeed(song); songActions = null },
+                onPlayCustomMix = { playCustomMix(); songActions = null },
                 // Stays open: the row it replaces itself with is the
                 // progress, and closing the sheet would hide the only
                 // answer to "did that work?".
