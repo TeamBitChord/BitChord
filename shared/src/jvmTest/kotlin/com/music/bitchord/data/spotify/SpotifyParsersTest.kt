@@ -399,4 +399,119 @@ class SpotifyParsersTest {
         assertEquals("Nemzzz", recents[0].artist)
         assertEquals("2:25", recents[0].durationText)
     }
+
+    @Test
+    fun parsesYouTubeWebSearchForSpotifyAudioBridge() {
+        val root = json.parseToJsonElement(
+            """
+            {
+              "contents": {
+                "twoColumnSearchResultsRenderer": {
+                  "primaryContents": {
+                    "sectionListRenderer": {
+                      "contents": [
+                        {
+                          "itemSectionRenderer": {
+                            "contents": [
+                              {
+                                "videoRenderer": {
+                                  "videoId": "fHI8X4OXluQ",
+                                  "title": { "runs": [{ "text": "The Weeknd - Blinding Lights (Official Audio)" }] },
+                                  "ownerText": { "runs": [{ "text": "The Weeknd - Topic" }] },
+                                  "lengthText": { "simpleText": "3:22" },
+                                  "thumbnail": { "thumbnails": [{ "url": "https://i.ytimg.com/vi/fHI8X4OXluQ/hqdefault.jpg" }] }
+                                }
+                              },
+                              {
+                                "videoRenderer": {
+                                  "videoId": "fHI8X4OXluQ",
+                                  "title": { "runs": [{ "text": "Duplicate" }] }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+            """.trimIndent(),
+        ).jsonObject
+
+        val candidates = SpotifyAudioBridge.parseYouTubeWebSearch(root)
+        assertEquals(1, candidates.size)
+        assertEquals("fHI8X4OXluQ", candidates[0].videoId)
+        assertEquals("The Weeknd - Blinding Lights (Official Audio)", candidates[0].title)
+        assertEquals("The Weeknd", candidates[0].artist)
+        assertEquals("3:22", candidates[0].durationText)
+    }
+
+    @Test
+    fun parsesPathfinderLibraryAlbumsAndArtists() {
+        val albumsRoot = json.parseToJsonElement(
+            """
+            {
+              "data": {
+                "me": {
+                  "libraryV3": {
+                    "items": [
+                      {
+                        "item": {
+                          "__typename": "AlbumResponseWrapper",
+                          "_uri": "spotify:album:al99",
+                          "data": {
+                            "uri": "spotify:album:al99",
+                            "name": "After Hours",
+                            "artists": { "items": [{ "profile": { "name": "The Weeknd" } }] },
+                            "coverArt": { "sources": [{ "url": "https://i.scdn.co/ah.jpg", "width": 640 }] }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+            """.trimIndent(),
+        ).jsonObject
+
+        val albums = SpotifyParsers.parsePathfinderLibraryAlbums(albumsRoot)
+        assertEquals(1, albums.size)
+        assertEquals("spotify:album:al99", albums[0].browseId)
+        assertEquals("After Hours", albums[0].title)
+        assertEquals("The Weeknd", albums[0].subtitle)
+
+        val artistsRoot = json.parseToJsonElement(
+            """
+            {
+              "data": {
+                "me": {
+                  "libraryV3": {
+                    "items": [
+                      {
+                        "item": {
+                          "__typename": "ArtistResponseWrapper",
+                          "_uri": "spotify:artist:ar99",
+                          "data": {
+                            "uri": "spotify:artist:ar99",
+                            "profile": { "name": "The Weeknd" },
+                            "visuals": { "avatarImage": { "sources": [{ "url": "https://i.scdn.co/tw.jpg", "width": 640 }] } }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+            """.trimIndent(),
+        ).jsonObject
+
+        val artists = SpotifyParsers.parsePathfinderLibraryArtists(artistsRoot)
+        assertEquals(1, artists.size)
+        assertEquals("spotify:artist:ar99", artists[0].browseId)
+        assertEquals("The Weeknd", artists[0].title)
+    }
 }

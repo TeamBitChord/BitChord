@@ -705,6 +705,49 @@ object SpotifyParsers {
         return Triple(playlists, library.int("totalCount") ?: rawItems.size, rawItems.size)
     }
 
+    fun parsePathfinderLibraryAlbums(root: JsonObject): List<ShelfItem> {
+        val library = root.obj("data")?.obj("me")?.obj("libraryV3") ?: return emptyList()
+        return library.arr("items").orEmpty().mapNotNull { el ->
+            val wrapper = el.asObj()?.obj("item") ?: return@mapNotNull null
+            val typeName = wrapper.str("__typename").orEmpty()
+            if (!typeName.contains("Album", ignoreCase = true)) return@mapNotNull null
+            val data = wrapper.obj("data") ?: return@mapNotNull null
+            val uri = wrapper.str("_uri") ?: data.str("uri") ?: return@mapNotNull null
+            val name = data.str("name")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val artists = parsePathfinderArtistNames(data.obj("artists"))
+            val cover = largestSources(data.obj("coverArt")?.arr("sources"))
+            ShelfItem(
+                title = name,
+                subtitle = artists.ifBlank { "Album" },
+                thumbnailUrl = cover,
+                videoId = null,
+                browseId = SpotifyIds.album(uri),
+            )
+        }
+    }
+
+    fun parsePathfinderLibraryArtists(root: JsonObject): List<ShelfItem> {
+        val library = root.obj("data")?.obj("me")?.obj("libraryV3") ?: return emptyList()
+        return library.arr("items").orEmpty().mapNotNull { el ->
+            val wrapper = el.asObj()?.obj("item") ?: return@mapNotNull null
+            val typeName = wrapper.str("__typename").orEmpty()
+            if (!typeName.contains("Artist", ignoreCase = true)) return@mapNotNull null
+            val data = wrapper.obj("data") ?: return@mapNotNull null
+            val uri = wrapper.str("_uri") ?: data.str("uri") ?: return@mapNotNull null
+            val name = data.obj("profile")?.str("name")?.takeIf { it.isNotBlank() }
+                ?: data.str("name")?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            val avatar = largestSources(data.obj("visuals")?.obj("avatarImage")?.arr("sources"))
+            ShelfItem(
+                title = name,
+                subtitle = "Artist",
+                thumbnailUrl = avatar,
+                videoId = null,
+                browseId = SpotifyIds.artist(uri),
+            )
+        }
+    }
+
     fun parseRestUserPlaylists(root: JsonObject): Triple<List<UserPlaylist>, Int, Int> {
         val rawItems = root.arr("items").orEmpty()
         val playlists = rawItems.mapNotNull { el ->

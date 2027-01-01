@@ -294,7 +294,7 @@ object StreamResolver {
 
         val targetVideoId = if (com.music.bitchord.data.model.SpotifyIds.isTrack(videoId)) {
             com.music.bitchord.data.spotify.SpotifyAudioBridge.resolveAudioVideoId(videoId)
-                ?: throw PermanentlyUnplayableException("No fallback audio stream found for $videoId")
+                ?: throw IOException("No fallback audio stream found for $videoId")
         } else {
             videoId
         }

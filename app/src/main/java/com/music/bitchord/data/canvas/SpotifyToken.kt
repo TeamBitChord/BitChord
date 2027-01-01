@@ -221,13 +221,8 @@ object SpotifyToken {
             setCookie("https://accounts.spotify.com/", "sp_dc=$cookie; Domain=.spotify.com; Path=/; Secure")
             flush()
         }
-        // Clear stale cached web-player token storage so open.spotify.com mints/refreshes cleanly.
-        runCatching {
-            val storage = WebStorage.getInstance()
-            SPOTIFY_ORIGINS.forEach { storage.deleteOrigin(it) }
-        }
 
-        val pageUrl = AtomicReference<String?>(null)
+        val pageUrl = AtomicReference<String?>("https://open.spotify.com/")
         var webView: WebView? = null
         var probeRunnable: Runnable? = null
 
@@ -241,6 +236,15 @@ object SpotifyToken {
                     loadWithOverviewMode = true
                     useWideViewPort = true
                 }
+                // Give the offscreen WebView real viewport bounds and active timers so Chromium
+                // hydrates Spotify's desktop React player reliably on aggressive OEM power profiles.
+                measure(
+                    android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(1920, android.view.View.MeasureSpec.EXACTLY),
+                )
+                layout(0, 0, 1080, 1920)
+                onResume()
+                resumeTimers()
                 fingerprint.applyDesktopPlayerBrowser(this)
                 cookieManager.setAcceptThirdPartyCookies(this, true)
                 addJavascriptInterface(TokenBridge(deferred) { pageUrl.get() }, BRIDGE_NAME)
@@ -389,7 +393,10 @@ object SpotifyToken {
             }
           };
           var isToken = function (u) {
-            try { return String(u).indexOf('/api/token') !== -1; } catch (e) { return false; }
+            try {
+              var s = String(u);
+              return s.indexOf('/api/token') !== -1 || s.indexOf('/get_access_token') !== -1;
+            } catch (e) { return false; }
           };
           var origFetch = window.fetch;
           if (origFetch) {
@@ -493,14 +500,12 @@ object SpotifyToken {
      * desktop Linux Chrome UA and persistent `device_id` as the WebView, matching
      * Revera's `SpotifyHttp.mintClientToken`.
      */
+    private const val DEFAULT_WEB_CLIENT_ID = "d8a5ed958d274c2e8ee717e6a4b0971d"
+
     @Synchronized
     fun clientToken(): String? {
         val now = System.currentTimeMillis()
-        val clientId = cachedClientId
-        if (clientId == null) {
-            Log.w(TAG, "no client id yet (access token not minted); skipping client token")
-            return null
-        }
+        val clientId = cachedClientId ?: DEFAULT_WEB_CLIENT_ID
         cachedClientToken?.let { token ->
             val sameClient = cachedClientTokenClientId.isNullOrEmpty() || cachedClientTokenClientId == clientId
             if (sameClient && now < clientTokenExpiresAtMs - CLIENT_TOKEN_MARGIN_MS) return token

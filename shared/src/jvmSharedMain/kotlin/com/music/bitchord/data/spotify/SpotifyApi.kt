@@ -34,6 +34,7 @@ import java.util.Locale
 object SpotifyHashes {
     const val LIBRARY_V3 = "390c78e5b951029bad359785e69b07b536a509c581cbcd0aded5e5067f187455"
     const val FETCH_PLAYLIST = "21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf"
+    const val FETCH_PLAYLIST_LEGACY = "346811f856fb0b7e4f6c59f8ebea78dd081c6e2fb01b77c954b26259d5fc6763"
     const val FETCH_LIBRARY_TRACKS = "087278b20b743578a6262c2b0b4bcd20d879c503cc359a2285baf083ef944240"
     const val SEARCH_TRACKS_V1 = "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751"
     const val SEARCH_TRACKS = "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751"
@@ -361,7 +362,9 @@ object SpotifyApi {
             ?.let { runCatching { it.jsonArray }.getOrNull() }
             ?.firstOrNull()
             ?.let { runCatching { it.jsonObject["message"]?.jsonPrimitive?.contentOrNull }.getOrNull() }
-        if (!gqlError.isNullOrBlank() && parsed["data"] == null) {
+        val dataElement = parsed["data"]
+        val hasData = dataElement != null && dataElement !is kotlinx.serialization.json.JsonNull
+        if (!gqlError.isNullOrBlank() && !hasData) {
             throw IOException("$label failed: $gqlError")
         }
         return parsed

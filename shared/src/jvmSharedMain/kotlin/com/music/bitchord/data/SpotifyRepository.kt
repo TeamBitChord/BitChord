@@ -730,17 +730,31 @@ object SpotifyRepository {
             val playlistsAsync = async { runCatching { fetchAllUserPlaylists(limitPages = 6) }.getOrDefault(emptyList()) }
             val albumsAsync = async {
                 runCatching {
-                    SpotifyParsers.parseRestSavedAlbums(
-                        SpotifyApi.restGet("me/albums", mapOf("limit" to "50"), requireUser = true),
+                    val vars = libraryV3Vars(filter = "Albums", limit = 50, offset = 0)
+                    SpotifyParsers.parsePathfinderLibraryAlbums(
+                        SpotifyApi.gql("libraryV3", SpotifyHashes.LIBRARY_V3, vars, requireUser = true),
                     )
-                }.getOrDefault(emptyList())
+                }.getOrElse {
+                    runCatching {
+                        SpotifyParsers.parseRestSavedAlbums(
+                            SpotifyApi.restGet("me/albums", mapOf("limit" to "50"), requireUser = true),
+                        )
+                    }.getOrDefault(emptyList())
+                }
             }
             val artistsAsync = async {
                 runCatching {
-                    SpotifyParsers.parseRestFollowedArtists(
-                        SpotifyApi.restGet("me/following", mapOf("type" to "artist", "limit" to "50"), requireUser = true),
+                    val vars = libraryV3Vars(filter = "Artists", limit = 50, offset = 0)
+                    SpotifyParsers.parsePathfinderLibraryArtists(
+                        SpotifyApi.gql("libraryV3", SpotifyHashes.LIBRARY_V3, vars, requireUser = true),
                     )
-                }.getOrDefault(emptyList())
+                }.getOrElse {
+                    runCatching {
+                        SpotifyParsers.parseRestFollowedArtists(
+                            SpotifyApi.restGet("me/following", mapOf("type" to "artist", "limit" to "50"), requireUser = true),
+                        )
+                    }.getOrDefault(emptyList())
+                }
             }
 
             val likedPage = likedAsync.await()
@@ -875,24 +889,34 @@ object SpotifyRepository {
     }
 
     private suspend fun fetchLikedPage(offset: Int): SpotifyParsers.ParsedPlaylistPage {
+        var gqlError: Throwable? = null
         val gql = runCatching {
             val vars = buildJsonObject {
                 put("offset", offset)
-                put("limit", TRACK_PAGE_SIZE)
+                put("limit", 50)
             }
             SpotifyParsers.parsePathfinderLikedTracksPage(
                 SpotifyApi.gql("fetchLibraryTracks", SpotifyHashes.FETCH_LIBRARY_TRACKS, vars, requireUser = true),
                 offset = offset,
             )
+        }.onFailure { err ->
+            if (err is CancellationException) throw err
+            gqlError = err
+            Log.w(TAG, "fetchLibraryTracks GQL failed: ${err.message}")
         }.getOrNull()
         if (gql != null) return gql
 
-        val root = SpotifyApi.restGet(
-            "me/tracks",
-            mapOf("limit" to "50", "offset" to offset.toString(), "market" to SpotifyApi.currentMarket),
-            requireUser = true,
-        )
-        return SpotifyParsers.parseRestLikedTracksPage(root, offset)
+        return try {
+            val root = SpotifyApi.restGet(
+                "me/tracks",
+                mapOf("limit" to "50", "offset" to offset.toString(), "market" to SpotifyApi.currentMarket),
+                requireUser = true,
+            )
+            SpotifyParsers.parseRestLikedTracksPage(root, offset)
+        } catch (restErr: Throwable) {
+            if (restErr is CancellationException) throw restErr
+            throw gqlError ?: restErr
+        }
     }
 
     private suspend fun fetchPlaylistSongPage(
@@ -901,31 +925,59 @@ object SpotifyRepository {
         includeMeta: Boolean = true,
     ): SongPage {
         val rawId = SpotifyIds.raw(browseId)
+        val requireUser = SpotifyApi.isSignedIn
+        var gqlError: Throwable? = null
         val parsed = runCatching {
             val vars = buildJsonObject {
                 put("uri", "spotify:playlist:$rawId")
                 put("offset", offset)
-                put("limit", TRACK_PAGE_SIZE)
-                put("enableWatchFeedEntrypoint", true)
+                put("limit", 50)
+                put("enableWatchFeedEntrypoint", false)
                 put("includeEpisodeContentRatingsV2", true)
             }
             SpotifyParsers.parsePathfinderPlaylistPage(
-                SpotifyApi.gql("fetchPlaylist", SpotifyHashes.FETCH_PLAYLIST, vars),
+                SpotifyApi.gql("fetchPlaylist", SpotifyHashes.FETCH_PLAYLIST, vars, requireUser = requireUser),
                 offset = offset,
             )
-        }.getOrElse {
-            if (offset == 0 && includeMeta) {
-                SpotifyParsers.parseRestPlaylistMeta(
-                    SpotifyApi.restGet("playlists/$rawId", mapOf("market" to SpotifyApi.currentMarket)),
-                )
-            } else {
-                SpotifyParsers.parseRestPlaylistTracksPage(
-                    SpotifyApi.restGet(
-                        "playlists/$rawId/tracks",
-                        mapOf("limit" to "100", "offset" to offset.toString(), "market" to SpotifyApi.currentMarket),
-                    ),
-                    offset = offset,
-                )
+        }.recoverCatching { firstErr ->
+            if (firstErr is CancellationException) throw firstErr
+            gqlError = firstErr
+            Log.w(TAG, "fetchPlaylist primary GQL failed for $rawId: ${firstErr.message}; trying legacy hash")
+            val legacyVars = buildJsonObject {
+                put("uri", "spotify:playlist:$rawId")
+                put("offset", offset)
+                put("limit", 50)
+                put("enableWatchFeedEntrypoint", false)
+            }
+            SpotifyParsers.parsePathfinderPlaylistPage(
+                SpotifyApi.gql("fetchPlaylist", SpotifyHashes.FETCH_PLAYLIST_LEGACY, legacyVars, requireUser = requireUser),
+                offset = offset,
+            )
+        }.getOrElse { secondErr ->
+            if (secondErr is CancellationException) throw secondErr
+            val primaryErr = gqlError ?: secondErr
+            try {
+                if (offset == 0 && includeMeta) {
+                    SpotifyParsers.parseRestPlaylistMeta(
+                        SpotifyApi.restGet(
+                            "playlists/$rawId",
+                            mapOf("market" to SpotifyApi.currentMarket),
+                            requireUser = requireUser,
+                        ),
+                    )
+                } else {
+                    SpotifyParsers.parseRestPlaylistTracksPage(
+                        SpotifyApi.restGet(
+                            "playlists/$rawId/tracks",
+                            mapOf("limit" to "50", "offset" to offset.toString(), "market" to SpotifyApi.currentMarket),
+                            requireUser = requireUser,
+                        ),
+                        offset = offset,
+                    )
+                }
+            } catch (restErr: Throwable) {
+                if (restErr is CancellationException) throw restErr
+                throw primaryErr
             }
         }
         SpotifyAudioBridge.rememberAll(parsed.songs)
@@ -1173,36 +1225,50 @@ object SpotifyRepository {
         ) + playlists.map { ShelfItem(it.title, it.subtitle, it.thumbnailUrl, null, it.browseId) }
     }
 
+    private fun libraryV3Vars(filter: String, limit: Int, offset: Int): JsonObject = buildJsonObject {
+        putJsonArray("filters") { add(filter) }
+        put("order", null as String?)
+        put("textFilter", "")
+        putJsonArray("features") {
+            add("LIKED_SONGS")
+            add("YOUR_EPISODES_V2")
+            add("PRERELEASES")
+            add("PRERELEASES_V2")
+            add("CLIPS")
+            add("EVENTS")
+        }
+        put("limit", limit)
+        put("offset", offset)
+        put("flatten", false)
+        putJsonArray("expandedFolders") {}
+        put("folderUri", null as String?)
+        put("includeFoldersWhenFlattening", true)
+    }
+
     private suspend fun fetchAllUserPlaylists(limitPages: Int): List<UserPlaylist> {
         val out = mutableListOf<UserPlaylist>()
         var offset = 0
         var pages = 0
         while (pages++ < limitPages) {
+            var gqlErr: Throwable? = null
             val (items, total, raw) = runCatching {
-                val vars = buildJsonObject {
-                    putJsonArray("filters") { add("Playlists") }
-                    put("order", null as String?)
-                    put("textFilter", "")
-                    putJsonArray("features") {
-                        add("LIKED_SONGS")
-                        add("YOUR_EPISODES_V2")
-                        add("PRERELEASES")
-                        add("EVENTS")
-                    }
-                    put("limit", 50)
-                    put("offset", offset)
-                    put("flatten", true)
-                    putJsonArray("expandedFolders") {}
-                    put("folderUri", null as String?)
-                    put("includeFoldersWhenFlattening", false)
-                }
+                val vars = libraryV3Vars(filter = "Playlists", limit = 50, offset = offset)
                 SpotifyParsers.parsePathfinderLibraryPlaylists(
                     SpotifyApi.gql("libraryV3", SpotifyHashes.LIBRARY_V3, vars, requireUser = true),
                 )
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+                gqlErr = err
+                Log.w(TAG, "libraryV3 playlists failed: ${err.message}")
             }.getOrElse {
-                SpotifyParsers.parseRestUserPlaylists(
-                    SpotifyApi.restGet("me/playlists", mapOf("limit" to "50", "offset" to offset.toString()), requireUser = true),
-                )
+                try {
+                    SpotifyParsers.parseRestUserPlaylists(
+                        SpotifyApi.restGet("me/playlists", mapOf("limit" to "50", "offset" to offset.toString()), requireUser = true),
+                    )
+                } catch (restErr: Throwable) {
+                    if (restErr is CancellationException) throw restErr
+                    throw gqlErr ?: restErr
+                }
             }
             out += items
             offset += raw

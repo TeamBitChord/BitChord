@@ -117,22 +117,42 @@ object SpotifyAudioBridge {
                 listOf(listOf(target.title, target.artist).filter { it.isNotBlank() }.joinToString(" "))
             }
             var fallbackCandidate: Song? = null
+
+            // 1. Try YouTube Music anonymous search (Songs filter, then unfiltered music, then unfiltered including videos).
             for (query in queries) {
                 if (query.isBlank()) continue
-                val candidates = searchAnonymousCandidates(query, SearchFilter.SONGS.params)
-                    .ifEmpty { searchAnonymousCandidates(query, null) }
+                val candidates = searchAnonymousMusicCandidates(query, SearchFilter.SONGS.params, includeVideos = false)
+                    .ifEmpty { searchAnonymousMusicCandidates(query, null, includeVideos = false) }
+                    .ifEmpty { searchAnonymousMusicCandidates(query, null, includeVideos = true) }
                 if (candidates.isEmpty()) continue
                 if (fallbackCandidate == null) fallbackCandidate = candidates.first()
                 TrackMatcher.best(candidates, target)?.let { return@withContext it.videoId }
             }
+
+            // 2. Fallback to plain www.youtube.com WEB search ("<title> <artist> audio", then raw query).
+            // Works globally (including regions where YouTube Music returns 0 songs) and finds Official Audio uploads.
+            val primaryQuery = queries.firstOrNull { it.isNotBlank() }
+                ?: listOf(target.title, target.artist).filter { it.isNotBlank() }.joinToString(" ")
+            val webQueries = listOf("$primaryQuery audio", primaryQuery).distinct().filter { it.isNotBlank() }
+            for (query in webQueries) {
+                val webCandidates = searchYouTubeWebCandidates(query)
+                if (webCandidates.isEmpty()) continue
+                if (fallbackCandidate == null) fallbackCandidate = webCandidates.first()
+                TrackMatcher.best(webCandidates, target)?.let { return@withContext it.videoId }
+            }
+
             fallbackCandidate?.videoId
         }
 
-    private suspend fun searchAnonymousCandidates(query: String, params: String?): List<Song> {
+    private suspend fun searchAnonymousMusicCandidates(
+        query: String,
+        params: String?,
+        includeVideos: Boolean,
+    ): List<Song> {
         val response = runCatching {
             Innertube.search(query, params, anonymous = true)
         }.getOrNull() ?: return emptyList()
-        return InnertubeParser.parseSearch(response).mapNotNull { row ->
+        return InnertubeParser.parseSearchPage(response, includeVideos = includeVideos).rows.mapNotNull { row ->
             when (row) {
                 is SearchResult.TopTrack -> row.song
                 is SearchResult.Track -> row.song
@@ -140,4 +160,83 @@ object SpotifyAudioBridge {
             }
         }
     }
+
+    private suspend fun searchYouTubeWebCandidates(query: String): List<Song> {
+        val response = runCatching {
+            Innertube.searchYouTubeWeb(query)
+        }.getOrNull() ?: return emptyList()
+        return parseYouTubeWebSearch(response)
+    }
+
+    /** Extracts playable video candidates from `www.youtube.com/youtubei/v1/search` (`videoRenderer` nodes). */
+    internal fun parseYouTubeWebSearch(root: kotlinx.serialization.json.JsonObject): List<Song> {
+        val renderers = mutableListOf<kotlinx.serialization.json.JsonObject>()
+        collectVideoRenderers(root, renderers)
+        val seen = HashSet<String>()
+        return renderers.mapNotNull { vr ->
+            val videoId = vr["videoId"]?.asStringOrNull()?.takeIf { VIDEO_ID_REGEX.matches(it) }
+                ?: return@mapNotNull null
+            if (!seen.add(videoId)) return@mapNotNull null
+            val title = readRunsText(vr["title"])?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val channel = readRunsText(vr["ownerText"])
+                ?: readRunsText(vr["longBylineText"])
+                ?: readRunsText(vr["shortBylineText"])
+                ?: ""
+            val durationText = (vr["lengthText"] as? kotlinx.serialization.json.JsonObject)
+                ?.get("simpleText")?.asStringOrNull()
+                ?: readRunsText(vr["lengthText"])
+            val thumb = (vr["thumbnail"] as? kotlinx.serialization.json.JsonObject)
+                ?.get("thumbnails")?.let { it as? kotlinx.serialization.json.JsonArray }
+                ?.lastOrNull()?.let { it as? kotlinx.serialization.json.JsonObject }
+                ?.get("url")?.asStringOrNull()
+            Song(
+                videoId = videoId,
+                title = title,
+                artist = channel.removeSuffix(" - Topic").trim(),
+                thumbnailUrl = thumb,
+                durationText = durationText,
+                isVideo = false,
+            )
+        }
+    }
+
+    private fun collectVideoRenderers(
+        node: kotlinx.serialization.json.JsonElement,
+        out: MutableList<kotlinx.serialization.json.JsonObject>,
+    ) {
+        if (out.size >= 25) return
+        when (node) {
+            is kotlinx.serialization.json.JsonObject -> {
+                (node["videoRenderer"] as? kotlinx.serialization.json.JsonObject)?.let { out += it }
+                for (v in node.values) {
+                    if (out.size >= 25) return
+                    collectVideoRenderers(v, out)
+                }
+            }
+            is kotlinx.serialization.json.JsonArray -> {
+                for (el in node) {
+                    if (out.size >= 25) return
+                    collectVideoRenderers(el, out)
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun readRunsText(node: kotlinx.serialization.json.JsonElement?): String? {
+        val obj = node as? kotlinx.serialization.json.JsonObject ?: return null
+        obj["simpleText"]?.asStringOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
+        val runs = obj["runs"] as? kotlinx.serialization.json.JsonArray ?: return null
+        return runs.mapNotNull { (it as? kotlinx.serialization.json.JsonObject)?.get("text")?.asStringOrNull() }
+            .joinToString("")
+            .trim()
+            .takeIf { it.isNotBlank() }
+    }
+
+    private fun kotlinx.serialization.json.JsonElement.asStringOrNull(): String? =
+        (this as? kotlinx.serialization.json.JsonPrimitive)
+            ?.takeIf { it !is kotlinx.serialization.json.JsonNull }
+            ?.content
+
+    private val VIDEO_ID_REGEX = Regex("^[A-Za-z0-9_-]{11}$")
 }
