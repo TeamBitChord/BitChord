@@ -4,6 +4,17 @@ import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.model.artworkAt
 import coil3.request.ImageRequest
 import android.content.Context
+import kotlin.math.sin
+import kotlin.math.PI
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,14 +109,19 @@ fun LockScreenNowPlaying(
 ) {
     CompositionLocalProvider(LocalPlayerChrome provides true) {
         Column(modifier.fillMaxWidth()) {
-            SlidingSongInfo(
-                song = song,
-                transition = swipe.transition,
-                modifier = Modifier.fillMaxWidth().additiveChrome(true),
-            ) { infoSong -> LockCredits(infoSong) }
-            Spacer(Modifier.height(10.dp))
-            LockScrubber(positionMs = positionMs, durationMs = durationMs, onSeek = onSeek)
-            Spacer(Modifier.height(4.dp))
+            Box(Modifier.fillMaxWidth()) {
+                SlidingSongInfo(
+                    song = song,
+                    transition = swipe.transition,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 46.dp).additiveChrome(true),
+                ) { infoSong -> LockCredits(infoSong) }
+                LockWaveform(isPlaying, Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = 24.dp))
+            }
+            // The slider takes more height than it draws; held to Apple's spacing.
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(22.dp), contentAlignment = Alignment.Center) {
+                LockScrubber(positionMs = positionMs, durationMs = durationMs, onSeek = onSeek)
+            }
+            Spacer(Modifier.height(2.dp))
             LockTransport(
                 isPlaying = isPlaying,
                 isLoading = isLoading,
@@ -118,6 +134,36 @@ fun LockScreenNowPlaying(
                 onNext = onNext,
                 lyricsOpen = lyricsOpen,
                 onToggleLyrics = onToggleLyrics,
+            )
+        }
+    }
+}
+
+/** The little bars at the card's corner, moving while the song plays. */
+@Composable
+private fun LockWaveform(isPlaying: Boolean, modifier: Modifier = Modifier) {
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val phase = if (isPlaying && !reduceAnimation) {
+        rememberInfiniteTransition(label = "lockWave").animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
+            label = "lockWavePhase",
+        )
+    } else {
+        null
+    }
+    Canvas(modifier.size(20.dp, 14.dp)) {
+        val heights = floatArrayOf(0.22f, 0.45f, 0.85f, 1f, 0.7f, 0.25f)
+        val step = size.width / heights.size
+        heights.forEachIndexed { i, rest ->
+            val move = phase?.let { 0.65f + 0.35f * sin(it.value + i * 1.7f) } ?: 1f
+            val h = (size.height * rest * move).coerceAtLeast(step * 0.55f)
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.45f),
+                topLeft = Offset(i * step, (size.height - h) / 2f),
+                size = Size(step * 0.55f, h),
+                cornerRadius = CornerRadius(step * 0.3f),
             )
         }
     }
@@ -234,68 +280,77 @@ private fun LockTransport(
     )
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (canLike) {
-            // Dodged into the cover as the lyrics glyph is, outlined or filled.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            if (canLike) {
+                // Dodged into the cover as the lyrics glyph is, outlined or filled.
+                BottomGlyph(
+                    icon = if (liked) BitChordIcons.StarFilled else BitChordIcons.Star,
+                    contentDescription = stringResource(if (liked) Res.string.remove_from_liked else Res.string.like),
+                    onClick = onToggleLike,
+                    haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
+                    iconSize = 25.dp,
+                    vibrant = true,
+                )
+            } else {
+                Spacer(Modifier.size(34.dp))
+            }
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            TransportGlyph(
+                icon = Res.drawable.ic_player_previous,
+                contentDescription = stringResource(Res.string.widget_previous),
+                size = LOCK_SKIP_SIZE,
+                touchSize = LOCK_TOUCH_SIZE,
+                heightScale = PLAYER_SKIP_HEIGHT_SCALE,
+                onClick = onPrevious,
+                haptic = Haptic.SkipPrevious,
+                skipMotion = previousMotion,
+                skipPrevious = true,
+            )
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            if (isLoading && !isPlaying) {
+                Box(Modifier.size(LOCK_TOUCH_SIZE), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(26.dp))
+                }
+            } else {
+                TransportGlyph(
+                    icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
+                    contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+                    size = LOCK_PLAY_SIZE,
+                    touchSize = LOCK_TOUCH_SIZE,
+                    onClick = onPlayPause,
+                    haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
+                    playPauseMotion = playPauseMotion,
+                )
+            }
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            TransportGlyph(
+                icon = Res.drawable.ic_player_next,
+                contentDescription = stringResource(Res.string.widget_next),
+                size = LOCK_SKIP_SIZE,
+                touchSize = LOCK_TOUCH_SIZE,
+                heightScale = PLAYER_SKIP_HEIGHT_SCALE,
+                onClick = onNext,
+                enabled = hasNext,
+                haptic = Haptic.SkipNext,
+                skipMotion = nextMotion,
+            )
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            // The main player's own lyrics button: dodged into the cover, and lit
+            // while the lyrics are up.
             BottomGlyph(
-                icon = if (liked) BitChordIcons.StarFilled else BitChordIcons.Star,
-                contentDescription = stringResource(if (liked) Res.string.remove_from_liked else Res.string.like),
-                onClick = onToggleLike,
-                haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
-                iconSize = 25.dp,
+                icon = BitChordIcons.LyricsQuote,
+                contentDescription = stringResource(if (lyricsOpen) Res.string.close_lyrics else Res.string.open_lyrics),
+                onClick = onToggleLyrics,
+                highlighted = lyricsOpen,
                 vibrant = true,
             )
-        } else {
-            Spacer(Modifier.size(34.dp))
         }
-        TransportGlyph(
-            icon = Res.drawable.ic_player_previous,
-            contentDescription = stringResource(Res.string.widget_previous),
-            size = LOCK_SKIP_SIZE,
-            touchSize = LOCK_TOUCH_SIZE,
-            heightScale = PLAYER_SKIP_HEIGHT_SCALE,
-            onClick = onPrevious,
-            haptic = Haptic.SkipPrevious,
-            skipMotion = previousMotion,
-            skipPrevious = true,
-        )
-        if (isLoading && !isPlaying) {
-            Box(Modifier.size(LOCK_TOUCH_SIZE), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(26.dp))
-            }
-        } else {
-            TransportGlyph(
-                icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
-                contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                size = LOCK_PLAY_SIZE,
-                touchSize = LOCK_TOUCH_SIZE,
-                onClick = onPlayPause,
-                haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
-                playPauseMotion = playPauseMotion,
-            )
-        }
-        TransportGlyph(
-            icon = Res.drawable.ic_player_next,
-            contentDescription = stringResource(Res.string.widget_next),
-            size = LOCK_SKIP_SIZE,
-            touchSize = LOCK_TOUCH_SIZE,
-            heightScale = PLAYER_SKIP_HEIGHT_SCALE,
-            onClick = onNext,
-            enabled = hasNext,
-            haptic = Haptic.SkipNext,
-            skipMotion = nextMotion,
-        )
-        // The main player's own lyrics button: dodged into the cover, and lit
-        // while the lyrics are up.
-        BottomGlyph(
-            icon = BitChordIcons.LyricsQuote,
-            contentDescription = stringResource(if (lyricsOpen) Res.string.close_lyrics else Res.string.open_lyrics),
-            onClick = onToggleLyrics,
-            highlighted = lyricsOpen,
-            vibrant = true,
-        )
     }
 }
 
