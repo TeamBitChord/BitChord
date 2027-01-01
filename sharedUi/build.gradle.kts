@@ -44,12 +44,6 @@ kotlin {
         }
     }
 
-    jvm {
-        compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_17)
-        }
-    }
-
     applyDefaultHierarchyTemplate()
 
     compilerOptions {
@@ -57,13 +51,10 @@ kotlin {
     }
 
     sourceSets {
-        // Both targets are JVMs, so the UI is written once against the JDK here
-        // rather than in commonMain.
         val jvmSharedMain by creating {
             dependsOn(commonMain.get())
         }
         androidMain.get().dependsOn(jvmSharedMain)
-        jvmMain.get().dependsOn(jvmSharedMain)
 
         commonMain.dependencies {
             api(project(":shared"))
@@ -80,17 +71,6 @@ kotlin {
             api("dev.chrisbanes.haze:haze-materials:1.3.1")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
-        }
-        // Compiled against what the desktop actually resolves, not the phone's
-        // pin — see the CMP_DESKTOP comment at the top of this file. Skia's
-        // Matrix33 changed shape between skiko 0.9 and 0.15, and bytecode built
-        // against 0.9 NoSuchMethodError'd the desktop's 0.15 at draw time.
-        jvmMain.dependencies {
-            api("org.jetbrains.compose.ui:ui-desktop:$CMP_DESKTOP")
-        }
-        jvmTest.dependencies {
-            implementation(kotlin("test"))
-            implementation("junit:junit:4.13.2")
         }
         androidMain.dependencies {
             // The phone's own versions, so nothing here moves them.

@@ -152,8 +152,16 @@ BitChord is an independent, community-driven third-party audio player and client
 
 <div align="center">
 
-<h1><a id="license"></a>License</h1>
+<h1><a id="license"></a>License & Credits</h1>
 
 This project is licensed under the **GNU General Public License v3.0 (GPLv3)**. See the [LICENSE](LICENSE) file for details.
+
+Spotify playback, Web Player bridge, native Widevine engine, and Soloist Android adaptation are ported from GPL-3.0 open-source projects:
+
+- **Myspoti / Revera**: https://github.com/kota-zo/myspoti (GPL-3.0)
+- **Square**: https://github.com/Lelonio/Square (GPL-3.0)
+- **Spotifast**: https://github.com/crmne/spotifast (GPL-3.0)
+
+See [licenses/THIRD_PARTY_NOTICES.md](licenses/THIRD_PARTY_NOTICES.md) and [soloist/README.md](soloist/README.md) for full copyright and LGPL/GPL runtime library notices. Any distributed APK must be accompanied by the complete corresponding source code under GPL-3.0.
 
 </div>
