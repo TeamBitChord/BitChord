@@ -142,7 +142,6 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             SourceRegistry.init(this)
             AndroidStreamHooks.initInnerTubeX(this)
             CanvasCache.init(this)
-            runCatching { kotlinx.coroutines.runBlocking { Innertube.ensureVisitorData() } }
         }
         // Restore active Spotify session (migrates any legacy spotify_spdc_token automatically).
         val restoredSession = authStore.activeSession
@@ -249,8 +248,23 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // thread, because deleting files is not something the first frame should
         // wait for, and the age guard means nothing in flight can match.
         CoroutineScope(Dispatchers.IO).launch {
+            com.music.bitchord.data.spotify.SpotifyAudioBridge.init(filesDir)
             Downloads.reclaimOrphanedPackages(this@BitChordApplication)
             Downloads.reclaimOrphanedArtwork(this@BitChordApplication)
+        }
+        // Warm YouTube visitorData and Spotify tokens off the startup path so the first
+        // browse/play request hits warm credentials with zero cold-start stall.
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { Innertube.ensureVisitorData() }
+        }
+        if (SpotifyToken.currentSpDc().isNotBlank()) {
+            CoroutineScope(Dispatchers.IO).launch {
+                runCatching {
+                    if (SpotifyToken.accessToken() != null) {
+                        SpotifyToken.clientToken()
+                    }
+                }
+            }
         }
         // Listens queued before the app was killed go out now rather than
         // waiting for the next play to trigger a flush. Off the joined thread:

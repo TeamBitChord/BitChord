@@ -701,6 +701,7 @@ object AudioCache {
         if (playable.isEmpty()) return
         if (notedSongs.size > MAX_NOTED_SONGS) notedSongs.clear()
         playable.forEach { notedSongs[it.videoId] = it }
+        com.music.bitchord.data.spotify.SpotifyAudioBridge.prefetch(playable, limit = 2)
         if (!::cache.isInitialized) return
         scope.launch {
             val keys = cache.keys

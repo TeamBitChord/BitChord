@@ -128,11 +128,32 @@ object SpotifyRepository {
     val sessionIdentity: String?
         get() = SpotifyApi.sessionIdentity
 
+    private class CachedEntry<T>(val value: T, val at: Long)
+
+    private const val PAGE_CACHE_TTL_MS = 120_000L
+    private const val MAX_CACHED_PAGES = 40
+    private val browsePageCache = ConcurrentHashMap<String, CachedEntry<SongPage>>()
+    private val artistPageCache = ConcurrentHashMap<String, CachedEntry<ArtistPage>>()
+
+    private fun invalidatePageCaches(browseId: String? = null) {
+        if (browseId == null) {
+            browsePageCache.clear()
+            artistPageCache.clear()
+        } else {
+            browsePageCache.remove(browseId)
+            browsePageCache.remove(SpotifyIds.playlist(browseId))
+            browsePageCache.remove(SpotifyIds.album(browseId))
+            artistPageCache.remove(browseId)
+            artistPageCache.remove(SpotifyIds.artist(browseId))
+        }
+    }
+
     /** Clears in-memory session state when switching or signing out of a Spotify account. */
     fun onSessionChanged() {
         cachedUserId = null
         historyMemo = null
         moodGenreShelfCache.clear()
+        invalidatePageCaches()
         SpotifyApi.clearSessionCaches()
     }
 
@@ -647,6 +668,32 @@ object SpotifyRepository {
 
     suspend fun searchSuggestions(input: String): Result<List<String>> = call("spotify:suggest") {
         if (input.isBlank()) return@call emptyList()
+        val fast = runCatching {
+            val vars = buildJsonObject {
+                put("query", input)
+                put("limit", 8)
+                put("numberOfTopResults", 8)
+                put("offset", 0)
+                put("includeAuthors", true)
+                put("includeAlbumPreReleases", false)
+                put("includeEpisodeContentRatingsV2", true)
+            }
+            val root = SpotifyApi.gql("searchSuggestions", SpotifyHashes.SEARCH_SUGGESTIONS, vars, requireUser = false)
+            root["data"]?.jsonObject
+                ?.get("searchV2")?.jsonObject
+                ?.get("topResultsV2")?.jsonObject
+                ?.get("itemsV2")?.jsonArray
+                ?.mapNotNull { hit ->
+                    val item = hit.jsonObject["item"]?.jsonObject ?: return@mapNotNull null
+                    item["text"]?.jsonPrimitive?.contentOrNull
+                        ?: item["data"]?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull
+                        ?: item["data"]?.jsonObject?.get("name")?.jsonPrimitive?.contentOrNull
+                }
+                ?.distinct()
+                ?.take(8)
+        }.getOrNull()
+        if (!fast.isNullOrEmpty()) return@call fast
+
         val page = executeSearch(input, SearchFilter.ALL, offset = 0)
         page.rows.mapNotNull { row ->
             when (row) {
@@ -808,7 +855,14 @@ object SpotifyRepository {
     // -------------------------------------------------------------------------
 
     suspend fun browseSongs(browseId: String): Result<SongPage> = call("spotify:browse:$browseId") {
-        when {
+        if (!SpotifyIds.isLiked(browseId)) {
+            val cached = browsePageCache[browseId]
+            if (cached != null && System.currentTimeMillis() - cached.at < PAGE_CACHE_TTL_MS) {
+                SpotifyAudioBridge.rememberAll(cached.value.songs)
+                return@call cached.value
+            }
+        }
+        val page = when {
             SpotifyIds.isLiked(browseId) -> {
                 val parsed = fetchLikedPage(offset = 0)
                 SpotifyAudioBridge.rememberAll(parsed.songs)
@@ -825,6 +879,11 @@ object SpotifyRepository {
             SpotifyIds.isAlbum(browseId) -> fetchAlbumPage(browseId, offset = 0)
             else -> fetchPlaylistSongPage(browseId, offset = 0)
         }
+        if (!SpotifyIds.isLiked(browseId) && page.songs.isNotEmpty()) {
+            if (browsePageCache.size > MAX_CACHED_PAGES) browsePageCache.clear()
+            browsePageCache[browseId] = CachedEntry(page, System.currentTimeMillis())
+        }
+        page
     }
 
     suspend fun moreSongs(token: String): Result<SongPage> = call("spotify:browse:more") {
@@ -985,16 +1044,13 @@ object SpotifyRepository {
         val next = if (parsed.rawCount > 0 && nextOffset < parsed.total) "sp:playlist:$rawId:$nextOffset" else null
         if (!includeMeta) return SongPage(songs = parsed.songs, continuation = next)
 
-        val me = if (SpotifyApi.isSignedIn) runCatching { ensureUserId() }.getOrNull() else null
+        val me = cachedUserId ?: if (SpotifyApi.isSignedIn) runCatching { ensureUserId() }.getOrNull() else null
         val owned = if (me != null && parsed.ownerId != null) parsed.ownerId.equals(me, ignoreCase = true) else null
-        val saved = if (SpotifyApi.isSignedIn && owned != true && me != null) {
-            runCatching { checkPlaylistFollowed(rawId, me) }.getOrNull()
-        } else null
 
         return SongPage(
             songs = parsed.songs,
             continuation = next,
-            library = saved?.let { LibraryState(playlistId = SpotifyIds.playlist(rawId), saved = it) },
+            library = null,
             owned = owned,
             header = parsed.title?.let { BrowseHeader(it, parsed.subtitle.orEmpty(), parsed.thumbnailUrl) },
             description = parsed.description,
@@ -1054,6 +1110,11 @@ object SpotifyRepository {
     suspend fun artistPage(browseId: String): Result<ArtistPage> = call("spotify:artist:$browseId") {
         val rawId = SpotifyIds.raw(browseId)
         val artistBrowseId = SpotifyIds.artist(rawId)
+        val cached = artistPageCache[artistBrowseId]
+        if (cached != null && System.currentTimeMillis() - cached.at < PAGE_CACHE_TTL_MS) {
+            SpotifyAudioBridge.rememberAll(cached.value.songs)
+            return@call cached.value
+        }
         val gql = runCatching {
             val vars = buildJsonObject {
                 put("uri", artistBrowseId)
@@ -1067,6 +1128,8 @@ object SpotifyRepository {
         }.getOrNull()
         if (gql != null) {
             SpotifyAudioBridge.rememberAll(gql.songs)
+            if (artistPageCache.size > MAX_CACHED_PAGES) artistPageCache.clear()
+            artistPageCache[artistBrowseId] = CachedEntry(gql, System.currentTimeMillis())
             return@call gql
         }
 
@@ -1199,6 +1262,7 @@ object SpotifyRepository {
         } else {
             SpotifyApi.restSend(method, "playlists/$rawId/followers", requireUser = true)
         }
+        invalidatePageCaches(playlistId)
         Unit
     }
 
@@ -1218,6 +1282,7 @@ object SpotifyRepository {
                     )
                 },
             )
+            invalidatePageCaches(channelId)
             Unit
         }
 
@@ -1358,6 +1423,7 @@ object SpotifyRepository {
             }
             SpotifyApi.restSend("POST", "playlists/$rawPlaylistId/tracks", body = body, requireUser = true)
         }
+        invalidatePageCaches(playlistId)
         videoIds.associateWith { it }
     }
 
@@ -1376,6 +1442,7 @@ object SpotifyRepository {
             }
             SpotifyApi.restSend("DELETE", "playlists/$rawPlaylistId/tracks", body = body, requireUser = true)
         }
+        invalidatePageCaches(playlistId)
         Unit
     }
 
@@ -1402,6 +1469,7 @@ object SpotifyRepository {
             val moved = working.removeAt(currentIndex)
             working.add(targetIndex, moved)
         }
+        invalidatePageCaches(playlistId)
         Unit
     }
 
@@ -1410,6 +1478,7 @@ object SpotifyRepository {
             val rawId = SpotifyIds.raw(playlistId)
             val body = buildJsonObject { put("name", title) }
             SpotifyApi.restSend("PUT", "playlists/$rawId", body = body, requireUser = true)
+            invalidatePageCaches(playlistId)
             Unit
         }
 
@@ -1417,6 +1486,7 @@ object SpotifyRepository {
         call("spotify:playlist:delete") {
             val rawId = SpotifyIds.raw(playlistId)
             SpotifyApi.restSend("DELETE", "playlists/$rawId/followers", requireUser = true)
+            invalidatePageCaches(playlistId)
             Unit
         }
 

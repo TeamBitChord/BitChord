@@ -501,8 +501,8 @@ object SpotifyToken {
      * Revera's `SpotifyHttp.mintClientToken`.
      */
     private const val DEFAULT_WEB_CLIENT_ID = "d8a5ed958d274c2e8ee717e6a4b0971d"
+    private val clientTokenLock = Any()
 
-    @Synchronized
     fun clientToken(): String? {
         val now = System.currentTimeMillis()
         val clientId = cachedClientId ?: DEFAULT_WEB_CLIENT_ID
@@ -510,6 +510,18 @@ object SpotifyToken {
             val sameClient = cachedClientTokenClientId.isNullOrEmpty() || cachedClientTokenClientId == clientId
             if (sameClient && now < clientTokenExpiresAtMs - CLIENT_TOKEN_MARGIN_MS) return token
         }
+        return synchronized(clientTokenLock) {
+            val lockedNow = System.currentTimeMillis()
+            val lockedClientId = cachedClientId ?: DEFAULT_WEB_CLIENT_ID
+            cachedClientToken?.let { token ->
+                val sameClient = cachedClientTokenClientId.isNullOrEmpty() || cachedClientTokenClientId == lockedClientId
+                if (sameClient && lockedNow < clientTokenExpiresAtMs - CLIENT_TOKEN_MARGIN_MS) return@synchronized token
+            }
+            mintClientTokenLocked(lockedClientId, lockedNow)
+        }
+    }
+
+    private fun mintClientTokenLocked(clientId: String, now: Long): String? {
 
         val context = appContext
         val deviceId = context?.let { SpotifyBrowserFingerprint.deviceId(it) }
