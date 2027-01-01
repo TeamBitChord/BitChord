@@ -320,4 +320,83 @@ class SpotifyParsersTest {
         assertEquals(1, sections.size)
         assertEquals("spotify:category:pop", sections[0].items[0].browseId)
     }
+
+    @Test
+    fun parsesPathfinderBrowseAllAndRecents() {
+        val browseAllRoot = json.parseToJsonElement(
+            """
+            {
+              "data": {
+                "browseStart": {
+                  "sections": {
+                    "items": [
+                      {
+                        "sectionItems": {
+                          "items": [
+                            {
+                              "uri": "spotify:page:0JQ5DAqbMKFEC4WFtoNRpw",
+                              "content": {
+                                "data": {
+                                  "data": {
+                                    "cardRepresentation": {
+                                      "title": { "transformedLabel": "Pop" },
+                                      "backgroundColor": { "hex": "#477D95" }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+            """.trimIndent(),
+        ).jsonObject
+
+        val browseSections = SpotifyParsers.parsePathfinderBrowseAll(browseAllRoot)
+        assertEquals(1, browseSections.size)
+        assertEquals("Pop", browseSections[0].items[0].title)
+        assertEquals("spotify:page:0JQ5DAqbMKFEC4WFtoNRpw", browseSections[0].items[0].browseId)
+        assertEquals(0xFF477D95L, browseSections[0].items[0].stripeColor)
+
+        val recentsRoot = json.parseToJsonElement(
+            """
+            {
+              "data": {
+                "lists": [
+                  {
+                    "items": {
+                      "items": [
+                        {
+                          "entity": {
+                            "data": {
+                              "uri": "spotify:track:r1",
+                              "identityTrait": {
+                                "name": "GASS",
+                                "contributors": { "items": [{"name": "Nemzzz", "uri": "spotify:artist:n1"}] }
+                              },
+                              "consumptionExperienceTrait": { "duration": { "seconds": 145 } }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+            """.trimIndent(),
+        ).jsonObject
+
+        val recents = SpotifyParsers.parsePathfinderRecents(recentsRoot)
+        assertEquals(1, recents.size)
+        assertEquals("spotify:track:r1", recents[0].videoId)
+        assertEquals("GASS", recents[0].title)
+        assertEquals("Nemzzz", recents[0].artist)
+        assertEquals("2:25", recents[0].durationText)
+    }
 }

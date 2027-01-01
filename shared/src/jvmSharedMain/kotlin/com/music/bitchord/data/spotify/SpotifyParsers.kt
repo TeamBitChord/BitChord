@@ -77,11 +77,17 @@ object SpotifyParsers {
     // Home Feed (Pathfinder `home` + REST fallback)
     // -------------------------------------------------------------------------
 
+    private val PROMOTION_RE = Regex("Promotion|Sponsor|Advert|(^|[a-z])Ad([A-Z]|$)")
+
+    private fun isPromotion(typename: String?): Boolean =
+        typename != null && PROMOTION_RE.containsMatchIn(typename)
+
     fun parsePathfinderHome(root: JsonObject): HomeFeed {
         val home = root.obj("data")?.obj("home")
             ?: return HomeFeed(emptyList(), null, emptyList())
 
-        val chips = home.obj("homeChips")?.arr("items").orEmpty().mapNotNull { el ->
+        val chipItems = home.arr("homeChips") ?: home.obj("homeChips")?.arr("items")
+        val chips = chipItems.orEmpty().mapNotNull { el ->
             val obj = el.asObj() ?: return@mapNotNull null
             val id = obj.str("id")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             val label = obj.obj("label")?.str("transformedLabel")
@@ -91,8 +97,17 @@ object SpotifyParsers {
         }
 
         val sections = home.obj("sectionContainer")?.obj("sections")?.arr("items").orEmpty()
-        val shelves = sections.mapNotNull { sectionEl ->
+        val shelves = parsePathfinderSections(sections)
+
+        return HomeFeed(shelves = shelves, continuation = null, chips = chips)
+    }
+
+    private fun parsePathfinderSections(sections: List<kotlinx.serialization.json.JsonElement>): List<HomeShelf> =
+        sections.mapNotNull { sectionEl ->
             val section = sectionEl.asObj() ?: return@mapNotNull null
+            if (isPromotion(section.str("__typename")) || isPromotion(section.obj("data")?.str("__typename"))) {
+                return@mapNotNull null
+            }
             val title = section.obj("data")?.obj("title")?.str("transformedLabel")
                 ?: section.obj("data")?.obj("title")?.str("text")
                 ?: return@mapNotNull null
@@ -108,14 +123,18 @@ object SpotifyParsers {
             HomeShelf(title = title, items = items, layout = layout)
         }
 
-        return HomeFeed(shelves = shelves, continuation = null, chips = chips)
-    }
-
     private fun parsePathfinderHomeItem(item: JsonObject?): ShelfItem? {
         val content = item?.obj("content") ?: return null
-        val data = content.obj("data") ?: return null
-        val uri = item.str("uri") ?: data.str("uri") ?: return null
+        if (isPromotion(content.str("__typename")) || isPromotion(content.obj("data")?.str("__typename"))) {
+            return null
+        }
+        val outerData = content.obj("data") ?: return null
+        val data = outerData.obj("data") ?: outerData
         val typename = data.str("__typename").orEmpty()
+        if (typename == "GenericError" || typename == "NotFound" || typename == "RestrictedContent") {
+            return null
+        }
+        val uri = data.str("uri") ?: outerData.str("uri") ?: item.str("uri") ?: return null
 
         return when {
             typename.contains("Playlist", ignoreCase = true) || uri.startsWith("spotify:playlist:") -> {
@@ -167,6 +186,96 @@ object SpotifyParsers {
             else -> null
         }
     }
+
+    fun parsePathfinderBrowseAll(root: JsonObject): List<MoodGenreSection> {
+        val sections = root.obj("data")?.obj("browseStart")?.obj("sections")?.arr("items").orEmpty()
+        val items = sections.flatMap { secEl ->
+            secEl.asObj()?.obj("sectionItems")?.arr("items").orEmpty()
+        }.mapNotNull { itemEl ->
+            val obj = itemEl.asObj() ?: return@mapNotNull null
+            val uri = obj.str("uri")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val contentData = obj.obj("content")?.obj("data") ?: return@mapNotNull null
+            val card = contentData.obj("data")?.obj("cardRepresentation")
+                ?: contentData.obj("cardRepresentation")
+                ?: return@mapNotNull null
+            val title = card.obj("title")?.str("transformedLabel")?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            val hex = card.obj("backgroundColor")?.str("hex")
+            val color = hex?.removePrefix("#")?.toLongOrNull(16)?.let { 0xFF000000L or it }
+            val thumb = largestSources(card.obj("artwork")?.arr("sources"))
+            MoodGenre(
+                title = title,
+                browseId = uri,
+                params = uri,
+                stripeColor = color,
+                thumbnailUrl = thumb,
+            )
+        }
+        if (items.isEmpty()) return emptyList()
+        return listOf(MoodGenreSection(title = "Browse all", items = items))
+    }
+
+    fun parsePathfinderBrowsePage(root: JsonObject): List<HomeShelf> {
+        val sections = root.obj("data")?.obj("browse")?.obj("sections")?.arr("items").orEmpty()
+        return parsePathfinderSections(sections)
+    }
+
+    fun parsePathfinderRecents(root: JsonObject): List<Song> {
+        val list = root.obj("data")?.arr("lists")?.firstOrNull()?.asObj() ?: return emptyList()
+        val rows = list.obj("items")?.arr("items").orEmpty()
+        return rows.mapNotNull { rowEl ->
+            val row = rowEl.asObj() ?: return@mapNotNull null
+            val entity = row.obj("entity") ?: return@mapNotNull null
+            val data = entity.obj("data") ?: entity
+            val uri = data.str("uri") ?: entity.str("_uri") ?: return@mapNotNull null
+            if (!uri.startsWith("spotify:track:")) return@mapNotNull null
+            val identity = data.obj("identityTrait")
+            val title = identity?.str("name")?.takeIf { it.isNotBlank() }
+                ?: data.str("name")?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            val contributors = identity?.obj("contributors")?.arr("items").orEmpty().mapNotNull { c ->
+                val co = c.asObj() ?: return@mapNotNull null
+                val name = co.str("name")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                ArtistRef(name = name, browseId = co.str("uri")?.let(SpotifyIds::artist))
+            }
+            val square = data.obj("visualIdentityTrait")
+                ?.obj("squareCoverImage")?.obj("image")?.obj("data")?.arr("sources")
+            val fallbackImg = data.obj("visualIdentityTrait")
+                ?.obj("image")?.obj("data")?.arr("sources")
+            val thumb = largestSources(square) ?: largestSources(fallbackImg)
+            val durationSec = data.obj("consumptionExperienceTrait")?.obj("duration")?.int("seconds") ?: 0
+            Song(
+                videoId = SpotifyIds.track(uri),
+                title = title,
+                artist = contributors.joinToString(", ") { it.name },
+                thumbnailUrl = thumb,
+                durationText = formatDurationMs(durationSec * 1000),
+                artistId = contributors.firstOrNull()?.browseId,
+                artists = contributors,
+            )
+        }
+    }
+
+    fun parsePathfinderWhatsNew(root: JsonObject): List<ShelfItem> {
+        val items = root.obj("data")?.obj("whatsNewFeedItems")?.arr("items").orEmpty()
+        return items.mapNotNull { el ->
+            val data = el.asObj()?.obj("content")?.obj("data") ?: return@mapNotNull null
+            val uri = data.str("uri")?.takeIf { it.startsWith("spotify:album:") } ?: return@mapNotNull null
+            val name = data.str("name")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val artists = parsePathfinderArtistNames(data.obj("artists"))
+            val thumb = largestSources(data.obj("coverArt")?.arr("sources"))
+            ShelfItem(
+                title = name,
+                subtitle = artists,
+                thumbnailUrl = thumb,
+                videoId = null,
+                browseId = SpotifyIds.album(uri),
+            )
+        }
+    }
+
+    fun parsePathfinderTrackUnion(root: JsonObject): Song? =
+        parsePathfinderTrack(root.obj("data")?.obj("trackUnion"))
 
     // -------------------------------------------------------------------------
     // Search (Pathfinder `searchDesktop` / `searchTracks` + REST `/v1/search`)

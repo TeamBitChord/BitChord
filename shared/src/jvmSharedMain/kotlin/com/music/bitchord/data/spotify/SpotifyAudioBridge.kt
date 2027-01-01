@@ -109,22 +109,35 @@ object SpotifyAudioBridge {
 
     private suspend fun findAnonymousAudioMatch(target: TrackMatcher.Target): String? =
         withContext(Dispatchers.IO) {
+            // Anonymous YouTube Music search and playback require a live visitorData;
+            // without it Google rejects or throttles streams ("loads forever").
+            runCatching { Innertube.ensureVisitorData() }
+
             val queries = TrackMatcher.queries(target).ifEmpty {
                 listOf(listOf(target.title, target.artist).filter { it.isNotBlank() }.joinToString(" "))
             }
             var fallbackCandidate: Song? = null
             for (query in queries) {
                 if (query.isBlank()) continue
-                val response = runCatching {
-                    Innertube.search(query, SearchFilter.SONGS.params, anonymous = true)
-                }.getOrNull() ?: continue
-                val candidates = InnertubeParser.parseSearch(response)
-                    .filterIsInstance<SearchResult.Track>()
-                    .map { it.song }
+                val candidates = searchAnonymousCandidates(query, SearchFilter.SONGS.params)
+                    .ifEmpty { searchAnonymousCandidates(query, null) }
                 if (candidates.isEmpty()) continue
                 if (fallbackCandidate == null) fallbackCandidate = candidates.first()
                 TrackMatcher.best(candidates, target)?.let { return@withContext it.videoId }
             }
             fallbackCandidate?.videoId
         }
+
+    private suspend fun searchAnonymousCandidates(query: String, params: String?): List<Song> {
+        val response = runCatching {
+            Innertube.search(query, params, anonymous = true)
+        }.getOrNull() ?: return emptyList()
+        return InnertubeParser.parseSearch(response).mapNotNull { row ->
+            when (row) {
+                is SearchResult.TopTrack -> row.song
+                is SearchResult.Track -> row.song
+                is SearchResult.Browse -> null
+            }
+        }
+    }
 }

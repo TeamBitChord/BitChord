@@ -142,6 +142,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             SourceRegistry.init(this)
             AndroidStreamHooks.initInnerTubeX(this)
             CanvasCache.init(this)
+            runCatching { kotlinx.coroutines.runBlocking { Innertube.ensureVisitorData() } }
         }
         // Restore active Spotify session (migrates any legacy spotify_spdc_token automatically).
         val restoredSession = authStore.activeSession

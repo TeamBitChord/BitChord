@@ -28,10 +28,16 @@ class YouTubeSource(
         target: TrackMatcher.Target?,
     ): List<Song> =
         runCatching {
+            Innertube.ensureVisitorData()
             val response = Innertube.search(query, SearchFilter.SONGS.params, anonymous = true)
             InnertubeParser.parseSearch(response)
-                .filterIsInstance<SearchResult.Track>()
-                .map { it.song }
+                .mapNotNull { row ->
+                    when (row) {
+                        is SearchResult.TopTrack -> row.song
+                        is SearchResult.Track -> row.song
+                        is SearchResult.Browse -> null
+                    }
+                }
                 .take(limit)
         }.getOrDefault(emptyList())
 

@@ -290,6 +290,8 @@ object StreamResolver {
         // See [rememberUnplayable] for why this is the fix for "stuck loading".
         unplayableReason(videoId)?.let { throw PermanentlyUnplayableException(it) }
 
+        runCatching { Innertube.ensureVisitorData() }
+
         val targetVideoId = if (com.music.bitchord.data.model.SpotifyIds.isTrack(videoId)) {
             com.music.bitchord.data.spotify.SpotifyAudioBridge.resolveAudioVideoId(videoId)
                 ?: throw PermanentlyUnplayableException("No fallback audio stream found for $videoId")
@@ -882,7 +884,14 @@ object StreamResolver {
         maxKbps: Int,
         requireM4a: Boolean = false,
     ): Stream {
-        val stream = downloadStream(videoId, maxKbps, requireM4a)
+        runCatching { Innertube.ensureVisitorData() }
+        val targetVideoId = if (com.music.bitchord.data.model.SpotifyIds.isTrack(videoId)) {
+            com.music.bitchord.data.spotify.SpotifyAudioBridge.resolveAudioVideoId(videoId)
+                ?: throw PermanentlyUnplayableException("No fallback audio stream found for $videoId")
+        } else {
+            videoId
+        }
+        val stream = downloadStream(targetVideoId, maxKbps, requireM4a)
         val allowed = if (requireM4a) setOf("m4a") else setOf("m4a", "webm")
         check(stream.downloadExtension in allowed) {
             "Can't save ${stream.mimeType} — try again"

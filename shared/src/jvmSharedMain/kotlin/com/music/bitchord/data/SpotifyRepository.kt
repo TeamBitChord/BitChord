@@ -51,6 +51,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
@@ -155,6 +156,9 @@ object SpotifyRepository {
             put("sp_t", "")
             put("facet", chipParams.orEmpty())
             put("sectionItemsLimit", 20)
+            put("homeEndUserIntegration", "INTEGRATION_WEB_PLAYER")
+            put("includeEpisodeContentRatingsV2", true)
+            put("includeHomeChapterVideoCards", false)
         }
         val root = SpotifyApi.gql("home", SpotifyHashes.HOME, variables, requireUser = false)
         return SpotifyParsers.parsePathfinderHome(root)
@@ -276,9 +280,25 @@ object SpotifyRepository {
     suspend fun homeSupplement(browseId: String): Result<List<HomeShelf>> = call("spotify:home:$browseId") {
         when (browseId) {
             SPOTIFY_NEW_RELEASES_BROWSE_ID -> {
-                val items = SpotifyParsers.parseRestNewReleases(
-                    SpotifyApi.restGet("browse/new-releases", mapOf("limit" to "20", "country" to SpotifyApi.currentMarket)),
-                )
+                val gqlItems = if (SpotifyApi.isSignedIn) {
+                    runCatching {
+                        val vars = buildJsonObject {
+                            put("offset", 0)
+                            put("limit", 20)
+                            put("onlyUnPlayedItems", false)
+                        }
+                        SpotifyParsers.parsePathfinderWhatsNew(
+                            SpotifyApi.gql("queryWhatsNewFeed", SpotifyHashes.QUERY_WHATS_NEW_FEED, vars, requireUser = true),
+                        )
+                    }.getOrDefault(emptyList())
+                } else emptyList()
+                val items = gqlItems.ifEmpty {
+                    runCatching {
+                        SpotifyParsers.parseRestNewReleases(
+                            SpotifyApi.restGet("browse/new-releases", mapOf("limit" to "20", "country" to SpotifyApi.currentMarket)),
+                        )
+                    }.getOrDefault(emptyList())
+                }
                 if (items.isEmpty()) emptyList() else listOf(HomeShelf(title = "New releases", items = items))
             }
             else -> emptyList()
@@ -297,8 +317,20 @@ object SpotifyRepository {
         if (!signedIn) return@withLock emptyList()
         historyMemo?.takeIf { it.signedIn == signedIn && System.currentTimeMillis() - it.at < HISTORY_SHARE_MS }
             ?.let { return@withLock it.songs }
-        val root = SpotifyApi.restGet("me/player/recently-played", mapOf("limit" to "50"), requireUser = true)
-        val songs = SpotifyParsers.parseRestRecentlyPlayed(root)
+        val gqlSongs = runCatching {
+            val vars = buildJsonObject {
+                putJsonArray("uris") { add("spotify:list:recents:page") }
+                put("offset", 0)
+                put("limit", 50)
+            }
+            SpotifyParsers.parsePathfinderRecents(
+                SpotifyApi.gql("recents", SpotifyHashes.RECENTS, vars, requireUser = true),
+            )
+        }.getOrDefault(emptyList())
+        val songs = gqlSongs.ifEmpty {
+            val root = SpotifyApi.restGet("me/player/recently-played", mapOf("limit" to "50"), requireUser = true)
+            SpotifyParsers.parseRestRecentlyPlayed(root)
+        }
         SpotifyAudioBridge.rememberAll(songs)
         historyMemo = HistoryMemo(signedIn, System.currentTimeMillis(), songs)
         songs
@@ -384,6 +416,24 @@ object SpotifyRepository {
     }
 
     suspend fun moodAndGenres(): Result<List<MoodGenreSection>> = call("spotify:moods") {
+        val gqlSections = runCatching {
+            val vars = buildJsonObject {
+                putJsonObject("pagePagination") {
+                    put("offset", 0)
+                    put("limit", 10)
+                }
+                putJsonObject("sectionPagination") {
+                    put("offset", 0)
+                    put("limit", 99)
+                }
+                put("browseEndUserIntegration", "INTEGRATION_WEB_PLAYER")
+            }
+            SpotifyParsers.parsePathfinderBrowseAll(
+                SpotifyApi.gql("browseAll", SpotifyHashes.BROWSE_ALL, vars, requireUser = false),
+            )
+        }.getOrDefault(emptyList())
+        if (gqlSections.isNotEmpty()) return@call gqlSections
+
         val root = SpotifyApi.restGet(
             "browse/categories",
             mapOf("limit" to "40", "country" to SpotifyApi.currentMarket),
@@ -395,6 +445,33 @@ object SpotifyRepository {
         val key = "$browseId:${params.orEmpty()}"
         moodGenreShelfCache[key]?.let { return Result.success(it) }
         return call("spotify:mood:$browseId") {
+            val targetUri = params?.takeIf { it.startsWith("spotify:") }
+                ?: browseId.takeIf { it.startsWith("spotify:page:") || it.startsWith("spotify:section:") }
+            if (targetUri != null) {
+                val gqlShelves = runCatching {
+                    val vars = buildJsonObject {
+                        put("uri", targetUri)
+                        putJsonObject("pagePagination") {
+                            put("offset", 0)
+                            put("limit", 10)
+                        }
+                        putJsonObject("sectionPagination") {
+                            put("offset", 0)
+                            put("limit", 20)
+                        }
+                        put("browseEndUserIntegration", "INTEGRATION_WEB_PLAYER")
+                        put("includeEpisodeContentRatingsV2", true)
+                    }
+                    SpotifyParsers.parsePathfinderBrowsePage(
+                        SpotifyApi.gql("browsePage", SpotifyHashes.BROWSE_PAGE, vars, requireUser = false),
+                    )
+                }.getOrDefault(emptyList())
+                if (gqlShelves.isNotEmpty()) {
+                    rememberShelfTracks(gqlShelves)
+                    return@call gqlShelves
+                }
+            }
+
             val categoryId = params?.takeIf { it.isNotBlank() } ?: SpotifyIds.raw(browseId)
             val fromCategory = runCatching {
                 val root = SpotifyApi.restGet(
@@ -406,19 +483,16 @@ object SpotifyRepository {
 
             if (fromCategory.isNotEmpty()) return@call fromCategory
 
-            // Graceful fallback when Spotify disables category playlists for a region/token.
-            val searchQuery = categoryId.replace('_', ' ').replace('-', ' ')
-            val (rows, _) = SpotifyParsers.parseRestSearch(
-                SpotifyApi.restGet(
-                    "search",
-                    mapOf("q" to searchQuery, "type" to "playlist", "limit" to "20", "market" to SpotifyApi.currentMarket),
-                ),
-            )
+            // Pathfinder playlist search fallback (avoids REST /v1/search 429).
+            val searchQuery = categoryId.substringAfterLast(':').replace('_', ' ').replace('-', ' ')
+            val rows = runCatching {
+                executeSearch(searchQuery, SearchFilter.PLAYLISTS, offset = 0).rows
+            }.getOrDefault(emptyList())
             val items = rows.filterIsInstance<SearchResult.Browse>().map {
                 ShelfItem(it.item.title, it.item.subtitle, it.item.thumbnailUrl, null, it.item.browseId)
             }
             if (items.isEmpty()) emptyList() else listOf(HomeShelf(title = searchQuery.replaceFirstChar { it.uppercase() }, items = items))
-        }.also { result -> result.getOrNull()?.let { moodGenreShelfCache.putIfAbsent(key, it) } }
+        }.also { result -> result.getOrNull()?.takeIf { it.isNotEmpty() }?.let { moodGenreShelfCache.putIfAbsent(key, it) } }
     }
 
     suspend fun moodGenreArtwork(browseId: String, params: String?): Result<String?> =
@@ -453,20 +527,55 @@ object SpotifyRepository {
     suspend fun search(query: String, filter: SearchFilter): Result<List<SearchResult>> =
         searchPage(query, filter).map { it.rows }
 
+    private fun searchTabVariables(query: String, offset: Int): JsonObject = buildJsonObject {
+        put("searchTerm", query)
+        put("offset", offset)
+        put("limit", SEARCH_PAGE_SIZE)
+        put("numberOfTopResults", SEARCH_PAGE_SIZE)
+        put("includeAudiobooks", false)
+        put("includeAuthors", true)
+        put("includePreReleases", false)
+        put("includeAlbumPreReleases", false)
+        put("includeEpisodeContentRatingsV2", true)
+    }
+
     private suspend fun executeSearch(query: String, filter: SearchFilter, offset: Int): SearchPage {
-        // Pathfinder first (more resilient to Web API 429s under WebPlayer tokens).
+        // Pathfinder first (never hits Web API /v1/search 429s under WebPlayer tokens).
         val pathfinderRows = runCatching {
-            val variables = buildJsonObject {
-                put("searchTerm", query)
-                put("offset", offset)
-                put("limit", SEARCH_PAGE_SIZE)
-                put("numberOfTopResults", if (offset == 0) 5 else 0)
-                put("includeAudiobooks", false)
-                put("includeArtistHasConcertsField", false)
-                put("includePreReleases", false)
-                put("includeLocalConcertsField", false)
+            val (opName, opHash, variables) = when (filter) {
+                SearchFilter.SONGS, SearchFilter.VIDEOS -> Triple(
+                    "searchTracks",
+                    SpotifyHashes.SEARCH_TRACKS,
+                    searchTabVariables(query, offset),
+                )
+                SearchFilter.ARTISTS -> Triple(
+                    "searchArtists",
+                    SpotifyHashes.SEARCH_ARTISTS,
+                    searchTabVariables(query, offset),
+                )
+                SearchFilter.ALBUMS -> Triple(
+                    "searchAlbums",
+                    SpotifyHashes.SEARCH_ALBUMS,
+                    searchTabVariables(query, offset),
+                )
+                SearchFilter.PLAYLISTS -> Triple(
+                    "searchPlaylists",
+                    SpotifyHashes.SEARCH_PLAYLISTS,
+                    searchTabVariables(query, offset),
+                )
+                else -> Triple(
+                    "searchDesktop",
+                    SpotifyHashes.SEARCH_DESKTOP,
+                    buildJsonObject {
+                        put("searchTerm", query)
+                        put("offset", offset)
+                        put("limit", SEARCH_PAGE_SIZE)
+                        put("numberOfTopResults", if (offset == 0) 5 else 0)
+                        put("includeAudiobooks", false)
+                    },
+                )
             }
-            val root = SpotifyApi.gql("searchDesktop", SpotifyHashes.SEARCH_DESKTOP, variables, requireUser = false)
+            val root = SpotifyApi.gql(opName, opHash, variables, requireUser = false)
             SpotifyParsers.parsePathfinderSearchDesktop(
                 root,
                 includeTracks = filter == SearchFilter.ALL || filter == SearchFilter.SONGS || filter == SearchFilter.VIDEOS,
@@ -572,42 +681,42 @@ object SpotifyRepository {
     // -------------------------------------------------------------------------
 
     suspend fun account(): Result<Account> = call("spotify:account") {
-        val rest = runCatching {
-            val root = SpotifyApi.restGet("me", requireUser = true)
-            SpotifyParsers.parseUserId(root)?.let { cachedUserId = it }
-            SpotifyParsers.parseRestAccount(root)
+        val gql = runCatching {
+            val gqlRoot = SpotifyApi.gql(
+                operation = "profileAttributes",
+                hash = SpotifyHashes.PROFILE_ATTRIBUTES,
+                variables = buildJsonObject {},
+                requireUser = true,
+            )
+            SpotifyParsers.parseGqlUserId(gqlRoot)?.let { cachedUserId = it }
+            SpotifyParsers.parseGqlAccount(gqlRoot)
         }.getOrNull()
-        if (rest != null) return@call rest
+        if (gql != null) return@call gql
 
-        val gqlRoot = SpotifyApi.gql(
-            operation = "profileAttributes",
-            hash = SpotifyHashes.PROFILE_ATTRIBUTES,
-            variables = buildJsonObject {},
-            requireUser = true,
-        )
-        SpotifyParsers.parseGqlUserId(gqlRoot)?.let { cachedUserId = it }
-        SpotifyParsers.parseGqlAccount(gqlRoot)
-            ?: error("Could not read Spotify account profile")
+        val root = SpotifyApi.restGet("me", requireUser = true)
+        SpotifyParsers.parseUserId(root)?.let { cachedUserId = it }
+        SpotifyParsers.parseRestAccount(root)
     }
 
     suspend fun accountChannels(): Result<List<AccountChannel>> = Result.success(emptyList())
 
     private suspend fun ensureUserId(): String {
         cachedUserId?.let { return it }
-        val restId = runCatching {
-            SpotifyParsers.parseUserId(SpotifyApi.restGet("me", requireUser = true))
+        val gqlId = runCatching {
+            val gqlRoot = SpotifyApi.gql(
+                operation = "profileAttributes",
+                hash = SpotifyHashes.PROFILE_ATTRIBUTES,
+                variables = buildJsonObject {},
+                requireUser = true,
+            )
+            SpotifyParsers.parseGqlUserId(gqlRoot)
         }.getOrNull()
-        if (restId != null) {
-            cachedUserId = restId
-            return restId
+        if (gqlId != null) {
+            cachedUserId = gqlId
+            return gqlId
         }
-        val gqlRoot = SpotifyApi.gql(
-            operation = "profileAttributes",
-            hash = SpotifyHashes.PROFILE_ATTRIBUTES,
-            variables = buildJsonObject {},
-            requireUser = true,
-        )
-        val id = SpotifyParsers.parseGqlUserId(gqlRoot) ?: error("Could not resolve Spotify user id")
+        val id = SpotifyParsers.parseUserId(SpotifyApi.restGet("me", requireUser = true))
+            ?: error("Could not resolve Spotify user id")
         cachedUserId = id
         return id
     }
@@ -797,7 +906,8 @@ object SpotifyRepository {
                 put("uri", "spotify:playlist:$rawId")
                 put("offset", offset)
                 put("limit", TRACK_PAGE_SIZE)
-                put("enableWatchFeedEntrypoint", false)
+                put("enableWatchFeedEntrypoint", true)
+                put("includeEpisodeContentRatingsV2", true)
             }
             SpotifyParsers.parsePathfinderPlaylistPage(
                 SpotifyApi.gql("fetchPlaylist", SpotifyHashes.FETCH_PLAYLIST, vars),
@@ -896,7 +1006,7 @@ object SpotifyRepository {
             val vars = buildJsonObject {
                 put("uri", artistBrowseId)
                 put("locale", "")
-                put("includePrerelease", true)
+                put("preReleaseV2", false)
             }
             SpotifyParsers.parsePathfinderArtist(
                 SpotifyApi.gql("queryArtistOverview", SpotifyHashes.QUERY_ARTIST_OVERVIEW, vars),
@@ -956,8 +1066,19 @@ object SpotifyRepository {
 
     suspend fun trackLinks(videoId: String): Result<Song> = call("spotify:track:$videoId") {
         val rawId = SpotifyIds.raw(videoId)
-        val root = SpotifyApi.restGet("tracks/$rawId", mapOf("market" to SpotifyApi.currentMarket))
-        val song = SpotifyParsers.parseRestTrack(root) ?: error("Spotify track not found: $videoId")
+        val gqlSong = runCatching {
+            val vars = buildJsonObject {
+                put("uri", "spotify:track:$rawId")
+                put("includeVideoAssociationItems", false)
+            }
+            SpotifyParsers.parsePathfinderTrackUnion(
+                SpotifyApi.gql("getTrack", SpotifyHashes.GET_TRACK, vars),
+            )
+        }.getOrNull()
+        val song = gqlSong ?: run {
+            val root = SpotifyApi.restGet("tracks/$rawId", mapOf("market" to SpotifyApi.currentMarket))
+            SpotifyParsers.parseRestTrack(root) ?: error("Spotify track not found: $videoId")
+        }
         SpotifyAudioBridge.remember(song)
         song
     }
@@ -1231,20 +1352,8 @@ object SpotifyRepository {
             val relatedTracks = coroutineScope {
                 relatedArtistIds.map { relId ->
                     async {
-                        runCatching {
-                            val raw = SpotifyIds.raw(relId)
-                            SpotifyParsers.parseRestTopTracks(
-                                buildJsonObject {
-                                    put(
-                                        "items",
-                                        SpotifyApi.restGet(
-                                            "artists/$raw/top-tracks",
-                                            mapOf("market" to SpotifyApi.currentMarket),
-                                        )["tracks"] ?: JsonArray(emptyList()),
-                                    )
-                                },
-                            )
-                        }.getOrDefault(emptyList())
+                        runCatching { artistPage(relId).getOrNull()?.songs.orEmpty() }
+                            .getOrDefault(emptyList())
                     }
                 }.awaitAll().flatten()
             }
