@@ -307,6 +307,7 @@ dependencies {
     implementation(project(":engine-android"))
     implementation(project(":host-android"))
     implementation(project(":soloist"))
+    implementation(project(":audio-dsp"))
 
     // ---- Compose (Material 3) ----
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")

@@ -61,8 +61,12 @@ object SpotifyPlaybackManager {
     private val _activeEngine = MutableStateFlow(ActiveEngine.NONE)
     val activeEngine: StateFlow<ActiveEngine> = _activeEngine.asStateFlow()
 
-    @Volatile var audioProcessorsProvider: () -> Array<AudioProcessor> = { emptyArray() }
-    @Volatile var onSoloistCrossfadeChanged: (() -> Unit)? = null
+    private val nativeSpatial = com.music.bitchord.playback.SpatialAudioProcessor()
+    private val nativeEqualizer = com.music.bitchord.playback.EqualizerProcessor()
+
+    @Volatile var audioProcessorsProvider: () -> Array<AudioProcessor> = {
+        arrayOf(nativeSpatial, nativeEqualizer)
+    }
 
     val spotifyPlayer: SpotifyPlayer? get() = _spotifyPlayer
 
@@ -142,7 +146,45 @@ object SpotifyPlaybackManager {
             _spotifyPlayer = player
 
             SoloistEngine.autoStartIfConfigured(ctx)
+            observeSettings()
             initialized = true
+        }
+    }
+
+    private fun applyEqToSpotify() {
+        val enabled = AppSettings.equalizerEnabled.value
+        val curve = com.music.bitchord.playback.manualCurve(AppSettings.equalizerBands.value)
+        val balance = AppSettings.equalizerBalance.value
+        SoloistAudio.fx.equalizer.setTuning(enabled, curve, balance)
+        nativeEqualizer.setTuning(enabled, curve, balance)
+    }
+
+    private fun observeSettings() {
+        ioScope.launch {
+            AppSettings.crossfadeSeconds.collect { onCrossfadeChanged() }
+        }
+        ioScope.launch {
+            AppSettings.playbackSpeed.collect { onSpeedOrPitchChanged() }
+        }
+        ioScope.launch {
+            AppSettings.spatialAudio.collect { enabled ->
+                SoloistAudio.fx.spatial.enabled = enabled
+                nativeSpatial.enabled = enabled
+            }
+        }
+        ioScope.launch {
+            AppSettings.equalizerEnabled.collect { applyEqToSpotify() }
+        }
+        ioScope.launch {
+            AppSettings.equalizerBands.collect { applyEqToSpotify() }
+        }
+        ioScope.launch {
+            AppSettings.equalizerBalance.collect { applyEqToSpotify() }
+        }
+        ioScope.launch {
+            AppSettings.loudnessNormalization.collect { enabled ->
+                SoloistAudio.fx.loudnessEnabled = enabled
+            }
         }
     }
 

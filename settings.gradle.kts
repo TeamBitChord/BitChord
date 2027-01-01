@@ -47,6 +47,7 @@ if (androidSdk != null && file(androidSdk).isDirectory) {
     include(":engine-android")
     include(":host-android")
     include(":soloist")
+    include(":audio-dsp")
 } else {
     logger.lifecycle("No Android SDK found — Android modules skipped.")
 }

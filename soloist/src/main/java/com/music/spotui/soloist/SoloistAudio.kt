@@ -155,6 +155,8 @@ object SoloistAudio {
     @Volatile private var focusRequest: AudioFocusRequest? = null
     @Volatile private var noisyRegistered = false
 
+    val fx = SoloistFx()
+
     @Volatile var sampleRateHz: Int = 0
         private set
     @Volatile var channelCount: Int = 0
@@ -567,6 +569,7 @@ object SoloistAudio {
                     if (stopped && !userPaused) {
                         resumeNow()
                     }
+                    fx.process(bytes, length, rate, channels, isFloat)
                     val writtenBytes: Int
                     val writtenSampleBytes: Int
                     if (isFloat && !downmixFloatTo16) {
@@ -628,6 +631,7 @@ object SoloistAudio {
                     }
                 }
                 'F' -> {
+                    fx.requestFlush()
                     val nowMs = SystemClock.elapsedRealtime()
                     val alreadyFlushed = (nowMs - flushedAt) in 0L..150L && writtenFrames.get() == 0L
                     Log.d(TAG, if (alreadyFlushed) "flush (dedup)" else "flush")
@@ -872,6 +876,7 @@ object SoloistAudio {
      * PCM packets start immediately instead of blocking for 1.5 s behind [userPaused].
      */
     fun prepareForTrackStart(flushStaleBuffer: Boolean = false) {
+        fx.requestFlush()
         userPaused = false
         discardUntil = 0L
         cancelPendingPause()
