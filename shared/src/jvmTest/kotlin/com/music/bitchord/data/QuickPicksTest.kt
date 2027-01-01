@@ -17,7 +17,7 @@ class QuickPicksTest {
             HomeShelf("Quick picks", (1..8).map { song("q$it") }),
             HomeShelf("New releases", listOf(song("n1"))),
         )
-        assertEquals((1..8).map { "q$it" }, YtMusicRepository.quickPicksFromHome(shelves, emptySet()).map { it.videoId })
+        assertEquals((1..8).map { "q$it" }, SpotifyRepository.quickPicksFromHome(shelves, emptySet()).map { it.videoId })
     }
 
     @Test
@@ -28,13 +28,13 @@ class QuickPicksTest {
             HomeShelf("Forgotten favourites", listOf(song("f1"), song("f2"), song("f3"))),
             HomeShelf("Similar to EsDeeKid", listOf(song("s1"), song("s2"))),
         )
-        assertEquals(listOf("mj", "f1", "f2", "f3", "s1", "s2"), YtMusicRepository.quickPicksFromHome(shelves, emptySet()).map { it.videoId })
+        assertEquals(listOf("mj", "f1", "f2", "f3", "s1", "s2"), SpotifyRepository.quickPicksFromHome(shelves, emptySet()).map { it.videoId })
     }
 
     @Test
     fun `quick picks reads a home feed it is given instead of fetching it again`() = runBlocking {
         // The car fetched FEmusic_home twice on every connect. No network here: a fetch would come back empty.
         val shelves = listOf(HomeShelf("Quick picks", (1..6).map { song("q$it") }))
-        assertEquals((1..6).map { "q$it" }, YtMusicRepository.quickPicks(shelves = shelves).getOrThrow().map { it.videoId })
+        assertEquals((1..6).map { "q$it" }, SpotifyRepository.quickPicks(shelves = shelves).getOrThrow().map { it.videoId })
     }
 }

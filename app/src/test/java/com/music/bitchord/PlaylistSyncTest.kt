@@ -1,6 +1,6 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.YtMusicRepository.SongPage
+import com.music.bitchord.data.SpotifyRepository.SongPage
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.download.PlaylistSync
@@ -101,13 +101,13 @@ class PlaylistSyncTest {
     }
 
     @Test
-    fun `only a YouTube playlist is checked, under the id YouTube answers to`() {
+    fun `remote playlists are checked and local or album records are skipped`() {
         assertEquals("VLPL1", PlaylistSync.syncableBrowseId(record("VLPL1")))
         assertEquals("VLPL1", PlaylistSync.syncableBrowseId(record("PL1")))
         assertNull(PlaylistSync.syncableBrowseId(record("MPREb_1", playlist = false)))
         assertNull(PlaylistSync.syncableBrowseId(record("VLOLAK1", playlist = false)))
         assertNull(PlaylistSync.syncableBrowseId(record("local:playlist:sp_local_1")))
-        assertNull(PlaylistSync.syncableBrowseId(record("spotify:playlist:1")))
+        assertEquals("spotify:playlist:1", PlaylistSync.syncableBrowseId(record("spotify:playlist:1")))
     }
 
     @Test

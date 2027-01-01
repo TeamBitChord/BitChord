@@ -49,20 +49,24 @@ class AuthStore(context: Context) {
     var sessions: List<GoogleAccountSession>
         get() {
             val saved = sessionsFromJson(prefs.getString(KEY_SESSIONS, null))
+                .filter { hasSpotifyToken(it.cookie) }
             if (saved.isNotEmpty()) return saved
-            val legacy = cookie ?: return emptyList()
+            val legacySpDc = extractSpDc(settingSecret("spotify_spdc_token"))
+                ?: extractSpDc(cookie)
+                ?: return emptyList()
             val profile = YouTubeProfile(
-                profileId = profileId(channelPageId, channelDataSyncId, channelName ?: "Personal"),
-                name = channelName ?: "Personal",
-                pageId = channelPageId,
-                dataSyncId = channelDataSyncId,
-                authUser = channelAuthUser,
-                isBrandAccount = channelPageId != null,
+                profileId = profileId(null, null, "Spotify"),
+                name = "Spotify",
+                isBrandAccount = false,
             )
-            return listOf(GoogleAccountSession(
-                accountId = sessionId(legacy, channelDataSyncId), cookie = legacy,
-                profiles = listOf(profile), activeProfileId = profile.profileId,
-            )).also { replaceSessions(it) }
+            return listOf(
+                GoogleAccountSession(
+                    accountId = sessionId(legacySpDc, null),
+                    cookie = legacySpDc,
+                    profiles = listOf(profile),
+                    activeProfileId = profile.profileId,
+                ),
+            ).also { replaceSessions(it) }
         }
         set(value) = replaceSessions(value)
 
@@ -105,12 +109,12 @@ class AuthStore(context: Context) {
         val fallback = remaining.firstOrNull()
         select(fallback?.accountId.orEmpty(), fallback?.activeProfileId)
         prefs.edit().putString(KEY_COOKIE, fallback?.cookie).apply()
-        BrowserSession.clearGoogleCookies()
+        clearSpotifyWebSession()
         return fallback
     }
 
     val isSignedIn: Boolean
-        get() = activeSession?.cookie?.let { hasApiSid(it) } == true
+        get() = hasSpotifyToken(activeSession?.cookie)
 
     /** The Discord account's bearer token. See DiscordRPC for why a user token. */
     var discordToken: String?
@@ -251,43 +255,46 @@ class AuthStore(context: Context) {
 
     fun signOut() {
         prefs.edit().remove(KEY_COOKIE).remove(KEY_SESSIONS)
-            .remove(KEY_ACTIVE_ACCOUNT).remove(KEY_ACTIVE_PROFILE).apply()
+            .remove(KEY_ACTIVE_ACCOUNT).remove(KEY_ACTIVE_PROFILE)
+            .remove(SETTING_PREFIX + "spotify_spdc_token")
+            .apply()
         clearChannel()
         clearTransition()
-        // The in-app browser keeps its own copy of the Google login, and a
-        // sign-out that leaves it in place is not one: the next sign-in is
-        // waved straight through as the account just signed out of, with no
-        // opportunity to choose another. See [BrowserSession].
-        BrowserSession.clearGoogleCookies()
+        com.music.bitchord.data.canvas.SpotifyToken.setActiveSpDc(null)
+        com.music.bitchord.data.SpotifyRepository.onSessionChanged()
+        clearSpotifyWebSession()
     }
 
     companion object {
         /**
-         * Whether a cookie header carries a secret Innertube requests can be
-         * signed with.
-         *
-         * Matched on the cookie *name*, which reads as pedantry and is not. The
-         * test used to be `cookie.contains("SAPISID")`, and `__Secure-3PAPISID`
-         * contains "SAPISID" — so a jar holding only the `__Secure-` forms, which
-         * is what a partitioned-cookie login produces, passed a check for a
-         * cookie it did not have. The app then declared itself signed in and made
-         * every request unsigned, which Google answers as a stranger. Library
-         * reads degraded quietly and history was never written at all.
+         * Extracts the Spotify `sp_dc` token from either a bare token string or
+         * a browser Cookie header. Returns null for empty or Google cookie headers.
          */
-        fun hasApiSid(cookieHeader: String): Boolean =
-            cookieHeader.split(';').any { entry ->
-                val name = entry.substringBefore('=').trim()
-                val value = entry.substringAfter('=', "").trim()
-                name in API_SID_NAMES && value.isNotEmpty()
+        fun extractSpDc(raw: String?): String? {
+            val trimmed = raw?.trim().orEmpty()
+            if (trimmed.isEmpty()) return null
+            if (trimmed.contains("sp_dc=")) {
+                return trimmed.split(';')
+                    .map { it.trim() }
+                    .firstOrNull { it.startsWith("sp_dc=") }
+                    ?.substringAfter('=')
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
             }
+            // Reject cookie headers / key=value pairs from other providers (e.g. legacy Google SAPISID cookies).
+            if (trimmed.contains('=') || trimmed.contains(';')) return null
+            return trimmed
+        }
 
-        private val API_SID_NAMES =
-            setOf("SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID")
+        fun hasSpotifyToken(raw: String?): Boolean = extractSpDc(raw) != null
 
-        private const val KEY_COOKIE = "cookie"
-        private const val KEY_SESSIONS = "google_account_sessions_v2"
-        private const val KEY_ACTIVE_ACCOUNT = "active_google_account_id_v2"
-        private const val KEY_ACTIVE_PROFILE = "active_youtube_profile_id_v2"
+        /** Kept for backwards compatibility with any callers validating a session token. */
+        fun hasApiSid(cookieHeader: String): Boolean = hasSpotifyToken(cookieHeader)
+
+        private const val KEY_COOKIE = "spotify_spdc_cookie"
+        private const val KEY_SESSIONS = "spotify_account_sessions_v1"
+        private const val KEY_ACTIVE_ACCOUNT = "active_spotify_account_id_v1"
+        private const val KEY_ACTIVE_PROFILE = "active_spotify_profile_id_v1"
         private const val KEY_CHANNEL_PAGE_ID = "channel_page_id"
         private const val KEY_CHANNEL_DATASYNC_ID = "channel_datasync_id"
         private const val KEY_CHANNEL_NAME = "channel_name"

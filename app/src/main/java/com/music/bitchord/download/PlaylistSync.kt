@@ -28,7 +28,7 @@ import androidx.work.workDataOf
 import com.music.bitchord.R
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.LikeState
-import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.SpotifyRepository
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
@@ -48,7 +48,7 @@ import java.util.concurrent.TimeUnit
  * downloaded, while [AppSettings.downloadLikedSongs] is.
  *
  * Liked Music is filed as one more downloaded playlist, under
- * [YtMusicRepository.LIKED_MUSIC], so it reads back on the Downloads page like
+ * [SpotifyRepository.LIKED_MUSIC], so it reads back on the Downloads page like
  * any other. What sets it apart is that the setting stands in for the tap: the
  * first check fetches the whole of it without asking, and a like made in the
  * app brings a quick look at its newest page instead of waiting for the next
@@ -241,10 +241,10 @@ object PlaylistSync {
                     val record = Downloads.collections.value[id] ?: continue
                     val browseId = syncableBrowseId(record) ?: continue
                     // Its own pass below while that setting is on.
-                    if (browseId == YtMusicRepository.LIKED_MUSIC && AppSettings.downloadLikedSongs.value) continue
+                    if (browseId == SpotifyRepository.LIKED_MUSIC && AppSettings.downloadLikedSongs.value) continue
                     val listing = readWholePlaylist(
-                        first = { YtMusicRepository.browseSongs(browseId) },
-                        more = { YtMusicRepository.moreSongs(it) },
+                        first = { SpotifyRepository.browseSongs(browseId) },
+                        more = { SpotifyRepository.moreSongs(it) },
                     )
                     if (!listing.complete) whole = false
                     update(context, record, listing, approved)
@@ -273,19 +273,19 @@ object PlaylistSync {
      * @return whether the list was read to its end.
      */
     private suspend fun checkLiked(context: Context, approved: Boolean, newestOnly: Boolean): Boolean {
-        val existing = Downloads.collections.value[YtMusicRepository.LIKED_MUSIC]
+        val existing = Downloads.collections.value[SpotifyRepository.LIKED_MUSIC]
         val listing = if (newestOnly && existing != null) {
-            val page = YtMusicRepository.browseSongs(YtMusicRepository.LIKED_MUSIC).getOrNull()
+            val page = SpotifyRepository.browseSongs(SpotifyRepository.LIKED_MUSIC).getOrNull()
                 ?: return false
             Listing(page.songs.distinctBy { it.videoId }, complete = true, cover = page.header?.thumbnailUrl)
         } else {
             readWholePlaylist(
-                first = { YtMusicRepository.browseSongs(YtMusicRepository.LIKED_MUSIC) },
-                more = { YtMusicRepository.moreSongs(it) },
+                first = { SpotifyRepository.browseSongs(SpotifyRepository.LIKED_MUSIC) },
+                more = { SpotifyRepository.moreSongs(it) },
             )
         }
         val record = existing ?: SavedCollection(
-            id = YtMusicRepository.LIKED_MUSIC,
+            id = SpotifyRepository.LIKED_MUSIC,
             title = context.getString(R.string.auto_liked),
             thumbnailUrl = listing.cover,
             playlist = true,
@@ -376,7 +376,7 @@ object PlaylistSync {
     /**
      * Every track in a playlist, however many pages it runs to.
      *
-     * Its own walk rather than [YtMusicRepository.allSongs], which stops at a
+     * Its own walk rather than [SpotifyRepository.allSongs], which stops at a
      * page limit and turns a failed page into a shorter list without saying so.
      * Every page is read every time: a new track can be anywhere in a playlist,
      * and one added and one removed leave its count unchanged.
@@ -385,8 +385,8 @@ object PlaylistSync {
      * to round a playlist out are never taken for part of it.
      */
     internal suspend fun readWholePlaylist(
-        first: suspend () -> Result<YtMusicRepository.SongPage>,
-        more: suspend (String) -> Result<YtMusicRepository.SongPage>,
+        first: suspend () -> Result<SpotifyRepository.SongPage>,
+        more: suspend (String) -> Result<SpotifyRepository.SongPage>,
     ): Listing {
         val opening = first().getOrNull() ?: return Listing(emptyList(), complete = false)
         val cover = opening.header?.thumbnailUrl
@@ -416,7 +416,9 @@ object PlaylistSync {
     internal fun syncableBrowseId(record: SavedCollection): String? {
         val id = record.id
         return when {
-            !record.playlist || ':' in id || id.startsWith("MP") -> null
+            !record.playlist || id.startsWith("MP") -> null
+            id.startsWith(com.music.bitchord.data.model.SPOTIFY_PLAYLIST_PREFIX) -> id
+            ':' in id -> null
             id.startsWith("VL") -> id
             else -> "VL$id"
         }

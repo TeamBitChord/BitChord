@@ -832,15 +832,13 @@ object AppSettings {
      * Disk budget for cached audio. [AudioCache][com.music.bitchord.playback.AudioCache] evicts past it.
      * [UNLIMITED_CACHE_LIMIT_BYTES] means no ceiling of the app's own.
      */
-    val audioCacheLimitBytes = MutableStateFlow(DEFAULT_CACHE_LIMIT_BYTES)
+    val audioCacheLimitBytes = MutableStateFlow(UNLIMITED_CACHE_LIMIT_BYTES)
 
     /**
-     * Whether Library's "On device" shelf carries the Cached songs folder —
-     * the YouTube and JioSaavn tracks the song cache is holding. Off by
-     * default: the cache is an implementation detail most people never need
-     * to look inside.
+     * Whether Library carries the permanent Offline playlist (all played cached tracks).
+     * Enabled by default so every played song is immediately available offline.
      */
-    val showCacheFolder = MutableStateFlow(false)
+    val showCacheFolder = MutableStateFlow(true)
 
     // ── Replay ──────────────────────────────────────────────────────────────
 
@@ -1399,8 +1397,15 @@ object AppSettings {
         lyricsSources.value = readLyricsSources()
         lyricsSourceOrder.value = readLyricsSourceOrder()
         prioritizeSyllableSync.value = prefs.getBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, false)
-        audioCacheLimitBytes.value = clampCacheLimit(prefs.getLong(KEY_CACHE_LIMIT, DEFAULT_CACHE_LIMIT_BYTES))
-        showCacheFolder.value = prefs.getBoolean(KEY_SHOW_CACHE_FOLDER, false)
+        if (!prefs.getBoolean(KEY_OFFLINE_PLAYLIST_DEFAULTS_V1, false)) {
+            prefs.edit()
+                .putLong(KEY_CACHE_LIMIT, UNLIMITED_CACHE_LIMIT_BYTES)
+                .putBoolean(KEY_SHOW_CACHE_FOLDER, true)
+                .putBoolean(KEY_OFFLINE_PLAYLIST_DEFAULTS_V1, true)
+                .apply()
+        }
+        audioCacheLimitBytes.value = clampCacheLimit(prefs.getLong(KEY_CACHE_LIMIT, UNLIMITED_CACHE_LIMIT_BYTES))
+        showCacheFolder.value = prefs.getBoolean(KEY_SHOW_CACHE_FOLDER, true)
         lastfmEnabled.value = prefs.getBoolean(KEY_LASTFM_ENABLED, false)
         lastfmUsername.value = prefs.getString(KEY_LASTFM_USERNAME, "").orEmpty()
         lastfmSessionKey.value = secret(KEY_LASTFM_SESSION_KEY)
@@ -2952,6 +2957,7 @@ object AppSettings {
     private const val KEY_REPLAY_GENRES = "replay_genres"
     private const val KEY_FILTER_NON_MUSIC_AUDIO = "filter_non_music_audio"
     private const val KEY_SHOW_CACHE_FOLDER = "show_cache_folder"
+    private const val KEY_OFFLINE_PLAYLIST_DEFAULTS_V1 = "offline_playlist_defaults_v1"
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"
     private const val KEY_DOWNLOADED_MUSIC_SORT = "downloaded_music_sort"
     private const val KEY_LIBRARY_SORT = "library_sort"

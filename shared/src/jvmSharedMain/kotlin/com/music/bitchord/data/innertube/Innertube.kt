@@ -95,14 +95,13 @@ object Innertube {
      * version moves every few days, and the one that matters is the one
      * [webRemixVersion] reports.
      */
-    private const val WEB_REMIX_VERSION = "1.20250101.01.00"
+    private const val WEB_REMIX_VERSION = "1.20261213.16.00"
     private const val WEB_REMIX_CLIENT_ID = "67"
 
     /**
-     * The plain youtube.com client, for [webNext] only. Kept in step with the
-     * WEB entry in [PlayerClient]; `next` is lenient about an old version.
+     * The plain youtube.com client, for [webNext] and anonymous audio search.
      */
-    private const val WEB_CLIENT_VERSION = "2.20260708.00.00"
+    private const val WEB_CLIENT_VERSION = "2.20261201.00.00"
     private const val WEB_CLIENT_ID = "1"
 
     /**
@@ -725,7 +724,7 @@ object Innertube {
 
     suspend fun search(query: String, params: String? = null, anonymous: Boolean = true): JsonObject =
         if (anonymous) {
-            postMusicAnonymous("search", region = searchRegion) {
+            postMusicAnonymous("search", region = searchRegion ?: "US") {
                 put("query", query)
                 params?.let { put("params", it) }
             }
@@ -735,6 +734,41 @@ object Innertube {
                 params?.let { put("params", it) }
             }
         }
+
+    /**
+     * Anonymous plain `www.youtube.com/youtubei/v1/search` (`WEB` client).
+     * Works globally (including regions where YouTube Music is unavailable) and
+     * returns Official Audio uploads without requiring a Google session.
+     */
+    suspend fun searchYouTubeWeb(query: String): JsonObject = withRetry {
+        client.post("https://www.youtube.com/youtubei/v1/search") {
+            contentType(ContentType.Application.Json)
+            parameter("prettyPrint", "false")
+            header("User-Agent", WEB_USER_AGENT)
+            header("Origin", YOUTUBE_ORIGIN)
+            header("Referer", "$YOUTUBE_ORIGIN/")
+            header("X-YouTube-Client-Name", WEB_CLIENT_ID)
+            header("X-YouTube-Client-Version", WEB_CLIENT_VERSION)
+            header("Accept-Language", "en-US,en;q=0.9")
+            visitorData?.let { header("X-Goog-Visitor-Id", it) }
+            setBody(
+                buildJsonObject {
+                    putJsonObject("context") {
+                        putJsonObject("client") {
+                            put("clientName", "WEB")
+                            put("clientVersion", WEB_CLIENT_VERSION)
+                            put("hl", "en")
+                            put("gl", "US")
+                            visitorData?.let { put("visitorData", it) }
+                        }
+                        putJsonObject("user") { put("lockedSafetyMode", false) }
+                        putJsonObject("request") { put("useSsl", true) }
+                    }
+                    put("query", query)
+                },
+            )
+        }.body<JsonObject>()
+    }
 
     /** The next page of a filtered search result. */
     suspend fun searchContinuation(token: String): JsonObject = postMusic(
@@ -1306,6 +1340,7 @@ object Innertube {
             client.post("$MUSIC_BASE/$endpoint") {
                 contentType(ContentType.Application.Json)
                 parameter("prettyPrint", "false")
+                header("User-Agent", WEB_USER_AGENT)
                 header("X-Origin", MUSIC_ORIGIN)
                 header("Origin", MUSIC_ORIGIN)
                 header("Referer", "$MUSIC_ORIGIN/")

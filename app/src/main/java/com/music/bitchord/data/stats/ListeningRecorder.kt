@@ -1,6 +1,6 @@
 package com.music.bitchord.data.stats
 
-import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.SpotifyRepository
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
 import kotlinx.coroutines.CoroutineScope
@@ -158,10 +158,10 @@ object ListeningRecorder {
         // Only tracks YouTube can answer for. A file on the device and a
         // source-module track both carry ids this endpoint has never heard of,
         // and asking would be a failed request per play, forever.
-        if (song.localUri != null || song.videoId.length != YOUTUBE_ID_LENGTH) return song
+        if (song.localUri != null || (!com.music.bitchord.data.model.SpotifyIds.isTrack(song.videoId) && song.videoId.length != YOUTUBE_ID_LENGTH)) return song
         if (asked.add(song.videoId)) {
             scope.launch {
-                YtMusicRepository.trackLinks(song.videoId).getOrNull()?.let {
+                SpotifyRepository.trackLinks(song.videoId).getOrNull()?.let {
                     extras[song.videoId] = it
                 }
             }

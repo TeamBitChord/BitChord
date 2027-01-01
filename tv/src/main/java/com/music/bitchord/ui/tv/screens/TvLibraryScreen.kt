@@ -264,7 +264,7 @@ private fun TvLibraryGrid(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         items(shelf.items, key = { it.browseId ?: it.videoId ?: it.title }) { item ->
-            val artist = item.browseId?.startsWith("UC") == true
+            val artist = com.music.bitchord.data.model.SpotifyIds.isArtist(item.browseId)
             TvLockup(
                 title = item.title,
                 subtitle = if (artist) null else item.subtitle,
