@@ -12633,6 +12633,10 @@ private open class FfmpegFallbackRenderersFactory(context: Context) : DefaultRen
  * vendor codec is still better than none. Wraps rather than replaces, so a
  * subclass's own selector (the FLAC one) keeps working underneath.
  *
+ * Opus, which is most of what YouTube serves, goes to FFmpeg to save CPU.
+ * The platform decoder is software too, but runs in another process: every 20 ms
+ * packet crosses over and back, which costs more than decoding it.
+ *
  * AC-4 is deliberately not excluded: it goes to Android's own AC-4 decoder
  * for Dolby, which is what renders its Atmos. The platform decoders that
  * claim ALAC misbehave mid-track, and a codec that fails mid-playback is
@@ -12641,7 +12645,9 @@ private open class FfmpegFallbackRenderersFactory(context: Context) : DefaultRen
  */
 private fun withoutUnreliablePlatformDecoders(selector: MediaCodecSelector) =
     MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
-        if (mimeType == MimeTypes.AUDIO_ALAC && ffmpegDecodesAlac) {
+        if ((mimeType == MimeTypes.AUDIO_ALAC && ffmpegDecodesAlac) ||
+            (mimeType == MimeTypes.AUDIO_OPUS && ffmpegDecodesOpus)
+        ) {
             emptyList()
         } else {
             selector.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
@@ -12654,6 +12660,9 @@ private fun withoutUnreliablePlatformDecoders(selector: MediaCodecSelector) =
  * than on the main thread while a player is built.
  */
 private val ffmpegDecodesAlac by lazy { FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_ALAC) }
+
+/** See [ffmpegDecodesAlac]. */
+private val ffmpegDecodesOpus by lazy { FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_OPUS) }
 
 /**
  * Every lyric setting the service's lyrics depend on, emitting once per real
