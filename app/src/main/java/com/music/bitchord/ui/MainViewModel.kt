@@ -1651,6 +1651,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch {
+            combine(
+                AppSettings.syncLocalMusicToPlaylist,
+                AppSettings.localMusicFolderUri,
+                AppSettings.filterNonMusicAudio,
+            ) { enabled, _, _ -> enabled }
+                .collect { enabled ->
+                    syncLocalMusicToPlaylist(enabled)
+                }
+        }
+        viewModelScope.launch {
             // Emptied from Settings while the folder sits open underneath.
             AudioCache.contentsChanged.drop(1).collect {
                 if (_detailStack.value.any { page -> page.browseId == CACHE_FOLDER_BROWSE_ID }) {
@@ -3379,7 +3389,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         com.music.bitchord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)?.let { playlist ->
-            return nonEmpty(playlist.songs) { text(R.string.spotify_import_empty_playlist) }
+            val localOnly = playlist.songs.filter { it.localUri != null }
+            val visibleSongs = if (localOnly.isEmpty()) {
+                playlist.songs
+            } else {
+                val presentUris = LocalMediaRepository.present(context, localOnly).mapNotNullTo(HashSet()) { it.localUri }
+                playlist.songs.filter { it.localUri == null || it.localUri in presentUris }
+            }
+            return nonEmpty(visibleSongs) { text(R.string.spotify_import_empty_playlist) }
         }
         remoteLibrary(browseId)?.let { return remoteSongsState(it) }
         LocalGroups.folderOf(browseId)?.let { folderId ->
@@ -3420,6 +3437,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * from under it, and callers turn that into an empty-state message rather than
      * into a blank page.
      */
+    private suspend fun syncLocalMusicToPlaylist(enabled: Boolean) {
+        val context = getApplication<Application>()
+        if (!enabled) {
+            com.music.bitchord.data.spotify.LocalPlaylistStore.removeAutoSyncedPlaylist()
+            return
+        }
+        if (!LocalMediaRepository.hasStoragePermission(context)) return
+        val localSongs = withContext(Dispatchers.IO) {
+            runCatching { LocalMediaRepository.getLocalMusic(context) }.getOrDefault(emptyList())
+        }
+        com.music.bitchord.data.spotify.LocalPlaylistStore.syncLocalPlaylist(
+            title = text(R.string.synced_local_playlist_title),
+            localSongs = localSongs,
+        )
+        val syncedId = com.music.bitchord.data.spotify.LocalPlaylistStore.SYNCED_LOCAL_BROWSE_ID
+        if (_detailStack.value.any { page -> page.browseId == syncedId }) {
+            reloadLocalDetail(syncedId)
+        }
+    }
+
     private suspend fun downloadedPlaylist(browseId: String): List<Song> {
         val id = Downloads.recordIdOf(browseId) ?: return emptyList()
         return Downloads.getCollectionSongs(getApplication(), id)

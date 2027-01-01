@@ -5417,29 +5417,72 @@ private fun BitChordApp(
                 playlistTarget = null
                 creatingPlaylist = false
             }
+            val localStoreChoices = remember(localPlaylists) {
+                localPlaylists
+                    .filterNot { com.music.bitchord.data.spotify.LocalPlaylistStore.isAutoSyncedPlaylist(it.id) }
+                    .map { playlist ->
+                        UserPlaylist(
+                            playlistId = "local_store:${playlist.id}",
+                            title = playlist.title,
+                            subtitle = context.resources.getQuantityString(
+                                R.plurals.song_count_plural,
+                                playlist.songs.size,
+                                playlist.songs.size,
+                            ),
+                            thumbnailUrl = playlist.songs.firstNotNullOfOrNull { it.thumbnailUrl },
+                        )
+                    }
+            }
+            val pickerPlaylists = remember(playlists, localStoreChoices) {
+                playlists + localStoreChoices
+            }
             PlaylistPickerSheet(
-                playlists = playlists,
+                playlists = pickerPlaylists,
                 loading = playlistsLoading,
                 song = target,
                 startCreating = target == null,
                 onDismiss = dismiss,
                 onAdd = { picked ->
                     target?.let { song ->
-                        viewModel.addToPlaylists(picked, song) { added, alreadyThere, failed ->
-                            // One line for the whole batch, saying the outcome
-                            // that matters most: what went in, else that it was
-                            // all there already, else that it didn't work.
+                        val localStoreIds = picked
+                            .filter { it.playlistId.startsWith("local_store:") }
+                            .mapTo(HashSet()) { it.playlistId.removePrefix("local_store:") }
+                        val remotePicked = picked.filterNot { it.playlistId.startsWith("local_store:") }
+                        val localResult = if (localStoreIds.isNotEmpty()) {
+                            com.music.bitchord.data.spotify.LocalPlaylistStore.addSongs(localStoreIds, listOf(song))
+                        } else {
+                            com.music.bitchord.data.spotify.LocalPlaylistStore.AddResult(0, 0)
+                        }
+                        if (remotePicked.isEmpty()) {
                             showQueueNotice(
                                 when {
-                                    added > 1 -> context.resources.getQuantityString(
-                                        R.plurals.added_to_playlists_notice, added, added,
+                                    localResult.added > 1 -> context.resources.getQuantityString(
+                                        R.plurals.added_to_playlists_notice, localResult.added, localResult.added,
                                     )
-                                    added == 1 -> context.getString(R.string.song_added_to_playlist)
-                                    alreadyThere > 0 && failed == 0 ->
-                                        context.getString(R.string.song_already_in_playlist)
+                                    localResult.added == 1 -> context.getString(R.string.song_added_to_playlist)
+                                    localResult.alreadyThere > 0 -> context.getString(R.string.song_already_in_playlist)
                                     else -> context.getString(R.string.failed)
                                 },
                             )
+                        } else {
+                            viewModel.addToPlaylists(remotePicked, song) { added, alreadyThere, failed ->
+                                val totalAdded = added + localResult.added
+                                val totalAlready = alreadyThere + localResult.alreadyThere
+                                // One line for the whole batch, saying the outcome
+                                // that matters most: what went in, else that it was
+                                // all there already, else that it didn't work.
+                                showQueueNotice(
+                                    when {
+                                        totalAdded > 1 -> context.resources.getQuantityString(
+                                            R.plurals.added_to_playlists_notice, totalAdded, totalAdded,
+                                        )
+                                        totalAdded == 1 -> context.getString(R.string.song_added_to_playlist)
+                                        totalAlready > 0 && failed == 0 ->
+                                            context.getString(R.string.song_already_in_playlist)
+                                        else -> context.getString(R.string.failed)
+                                    },
+                                )
+                            }
                         }
                     }
                 },
@@ -5488,8 +5531,8 @@ private fun BitChordApp(
                 offlinePlaylistTarget = null
                 creatingOfflinePlaylist = false
             }
-            val choices = remember(offlinePlaylists) {
-                offlinePlaylists.map { playlist ->
+            val choices = remember(offlinePlaylists, localPlaylists) {
+                val offlineChoices = offlinePlaylists.map { playlist ->
                     UserPlaylist(
                         playlistId = playlist.id,
                         title = playlist.title,
@@ -5502,6 +5545,21 @@ private fun BitChordApp(
                             .takeUnless { playlist.isLiked },
                     )
                 }
+                val localStoreChoices = localPlaylists
+                    .filterNot { com.music.bitchord.data.spotify.LocalPlaylistStore.isAutoSyncedPlaylist(it.id) }
+                    .map { playlist ->
+                        UserPlaylist(
+                            playlistId = "local_store:${playlist.id}",
+                            title = playlist.title,
+                            subtitle = context.resources.getQuantityString(
+                                R.plurals.song_count_plural,
+                                playlist.songs.size,
+                                playlist.songs.size,
+                            ),
+                            thumbnailUrl = playlist.songs.firstNotNullOfOrNull { it.thumbnailUrl },
+                        )
+                    }
+                offlineChoices + localStoreChoices
             }
             PlaylistPickerSheet(
                 playlists = choices,
@@ -5512,14 +5570,31 @@ private fun BitChordApp(
                 onDismiss = dismiss,
                 onAdd = { picked ->
                     target?.let { song ->
-                        val result = OfflinePlaylists.add(picked.mapTo(HashSet()) { it.playlistId }, listOf(song))
+                        val offlineIds = picked
+                            .filterNot { it.playlistId.startsWith("local_store:") }
+                            .mapTo(HashSet()) { it.playlistId }
+                        val localStoreIds = picked
+                            .filter { it.playlistId.startsWith("local_store:") }
+                            .mapTo(HashSet()) { it.playlistId.removePrefix("local_store:") }
+                        val offlineResult = if (offlineIds.isNotEmpty()) {
+                            OfflinePlaylists.add(offlineIds, listOf(song))
+                        } else {
+                            OfflinePlaylists.AddResult(0, 0)
+                        }
+                        val localResult = if (localStoreIds.isNotEmpty()) {
+                            com.music.bitchord.data.spotify.LocalPlaylistStore.addSongs(localStoreIds, listOf(song))
+                        } else {
+                            com.music.bitchord.data.spotify.LocalPlaylistStore.AddResult(0, 0)
+                        }
+                        val totalAdded = offlineResult.added + localResult.added
+                        val totalAlready = offlineResult.alreadyThere + localResult.alreadyThere
                         showQueueNotice(
                             when {
-                                result.added > 1 -> context.resources.getQuantityString(
-                                    R.plurals.added_to_playlists_notice, result.added, result.added,
+                                totalAdded > 1 -> context.resources.getQuantityString(
+                                    R.plurals.added_to_playlists_notice, totalAdded, totalAdded,
                                 )
-                                result.added == 1 -> context.getString(R.string.song_added_to_playlist)
-                                result.alreadyThere > 0 -> context.getString(R.string.song_already_in_playlist)
+                                totalAdded == 1 -> context.getString(R.string.song_added_to_playlist)
+                                totalAlready > 0 -> context.getString(R.string.song_already_in_playlist)
                                 else -> context.getString(R.string.failed)
                             },
                         )
@@ -5617,7 +5692,9 @@ private fun BitChordApp(
             val offlineEditable = OfflinePlaylists.get(target.browseId)?.takeUnless { it.isLiked }
             // A playlist imported onto this device (signed out, or YouTube
             // refused it) is the user's to rename and delete as well.
-            val importEditable = localPlaylists.firstOrNull { it.browseId == target.browseId }
+            val importEditable = localPlaylists.firstOrNull {
+                it.browseId == target.browseId && !com.music.bitchord.data.spotify.LocalPlaylistStore.isAutoSyncedPlaylist(it.id)
+            }
             BrowseActionsMenu(
                 // The live answer, not the one the target was built with.
                 target = target.copy(

@@ -878,6 +878,9 @@ object AppSettings {
     /** Empty means every MediaStore folder; otherwise this is a persisted SAF tree URI. */
     val localMusicFolderUri = MutableStateFlow("")
 
+    /** Automatically keeps a Synced Local Music playlist populated with device audio files. */
+    val syncLocalMusicToPlaylist = MutableStateFlow(false)
+
     // ── WebDAV ────────────────────────────────────────────────────────────
 
     /**
@@ -1436,6 +1439,7 @@ object AppSettings {
             ?: LibrarySort.DEFAULT
         detailSongSorts.value = readDetailSongSorts()
         localMusicFolderUri.value = prefs.getString(KEY_LOCAL_MUSIC_FOLDER_URI, "").orEmpty()
+        syncLocalMusicToPlaylist.value = prefs.getBoolean(KEY_SYNC_LOCAL_MUSIC_TO_PLAYLIST, false)
         webdavUrl.value = prefs.getString(KEY_WEBDAV_URL, "").orEmpty()
         webdavUsername.value = prefs.getString(KEY_WEBDAV_USERNAME, "").orEmpty()
         webdavPassword.value = authStore.webdavPassword.orEmpty()
@@ -2556,6 +2560,11 @@ object AppSettings {
         prefs.edit().putString(KEY_LOCAL_MUSIC_FOLDER_URI, value).apply()
     }
 
+    fun setSyncLocalMusicToPlaylist(value: Boolean) {
+        syncLocalMusicToPlaylist.value = value
+        prefs.edit().putBoolean(KEY_SYNC_LOCAL_MUSIC_TO_PLAYLIST, value).apply()
+    }
+
     fun setWebDavUrl(value: String) {
         val normalized = value.trim().trimEnd('/')
         webdavUrl.value = normalized
@@ -2959,6 +2968,7 @@ object AppSettings {
     private const val KEY_LOCAL_MUSIC_VIEW_TYPE = "local_music_view_type"
     private const val KEY_DOWNLOADED_MUSIC_VIEW_TYPE = "downloaded_music_view_type"
     private const val KEY_LOCAL_MUSIC_FOLDER_URI = "local_music_folder_uri"
+    private const val KEY_SYNC_LOCAL_MUSIC_TO_PLAYLIST = "sync_local_music_to_playlist"
     private const val KEY_WEBDAV_URL = "webdav_url"
     private const val KEY_WEBDAV_USERNAME = "webdav_username"
     private const val KEY_SMB_HOST = "smb_host"

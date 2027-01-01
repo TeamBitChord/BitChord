@@ -19,6 +19,15 @@ data class LocalPlaylist(
 object LocalPlaylistStore {
     private const val PREF_NAME = "bitchord_local_playlists"
     private const val KEY_PLAYLISTS = "playlists_json"
+    const val SYNCED_LOCAL_ID = "synced_local"
+    const val SYNCED_LOCAL_BROWSE_ID = "local:playlist:$SYNCED_LOCAL_ID"
+
+    class AddResult(val added: Int, val alreadyThere: Int)
+
+    fun isAutoSyncedPlaylist(id: String): Boolean {
+        val cleanId = id.removePrefix("local:playlist:").removePrefix("VL")
+        return cleanId == SYNCED_LOCAL_ID || id == SYNCED_LOCAL_BROWSE_ID
+    }
 
     private lateinit var prefs: SharedPreferences
 
@@ -54,6 +63,11 @@ object LocalPlaylistStore {
                         albumId = sObj.optString("albumId", null).takeIf { !it.isNullOrBlank() && it != "null" },
                         albumName = sObj.optString("albumName", null).takeIf { !it.isNullOrBlank() && it != "null" },
                         isVideo = sObj.optBoolean("isVideo", false),
+                        localUri = sObj.optString("localUri", null).takeIf { !it.isNullOrBlank() && it != "null" },
+                        localPath = sObj.optString("localPath", null).takeIf { !it.isNullOrBlank() && it != "null" },
+                        localDateAddedSeconds = if (sObj.has("localDateAddedSeconds")) sObj.optLong("localDateAddedSeconds") else null,
+                        localDateModifiedSeconds = if (sObj.has("localDateModifiedSeconds")) sObj.optLong("localDateModifiedSeconds") else null,
+                        trackNumber = if (sObj.has("trackNumber")) sObj.optInt("trackNumber") else null,
                     )
                     songs.add(song)
                 }
@@ -73,18 +87,71 @@ object LocalPlaylistStore {
     }
 
     fun deletePlaylist(id: String) {
+        if (isAutoSyncedPlaylist(id)) return
         val updated = _playlists.value.filterNot { it.id == id || it.browseId == id || it.id == id.removePrefix("local:playlist:") }
         _playlists.value = updated
         persist(updated)
     }
 
     fun renamePlaylist(id: String, newTitle: String) {
+        if (isAutoSyncedPlaylist(id)) return
         val cleanId = id.removePrefix("local:playlist:").removePrefix("VL")
         val updated = _playlists.value.map {
             if (it.id == cleanId || it.id == id || it.browseId == id) {
                 it.copy(title = newTitle)
             } else it
         }
+        _playlists.value = updated
+        persist(updated)
+    }
+
+    /**
+     * Adds [songs] to every user playlist in [ids], deduplicating by
+     * [Song.localUri] or [Song.videoId] so mixed local + streaming playlists
+     * avoid duplicate rows.
+     */
+    fun addSongs(ids: Collection<String>, songs: List<Song>): AddResult {
+        val incoming = songs.distinctBy { it.localUri ?: it.videoId }
+        if (incoming.isEmpty() || ids.isEmpty()) return AddResult(0, 0)
+        var added = 0
+        var alreadyThere = 0
+        val updated = _playlists.value.map { playlist ->
+            val matches = playlist.id in ids || playlist.browseId in ids
+            if (!matches || isAutoSyncedPlaylist(playlist.id)) return@map playlist
+            val known = playlist.songs.mapTo(HashSet()) { it.localUri ?: it.videoId }
+            val fresh = incoming.filter { known.add(it.localUri ?: it.videoId) }
+            if (fresh.isEmpty()) {
+                alreadyThere++
+                return@map playlist
+            }
+            added++
+            playlist.copy(songs = playlist.songs + fresh)
+        }
+        if (added > 0) {
+            _playlists.value = updated
+            persist(updated)
+        }
+        return AddResult(added, alreadyThere)
+    }
+
+    /**
+     * Creates or refreshes the dedicated auto-synced local music playlist
+     * without disturbing user-created or imported playlists.
+     */
+    fun syncLocalPlaylist(title: String, localSongs: List<Song>) {
+        val deduped = localSongs.distinctBy { it.localUri ?: it.videoId }
+        val synced = LocalPlaylist(id = SYNCED_LOCAL_ID, title = title, songs = deduped)
+        val existing = _playlists.value.firstOrNull { it.id == SYNCED_LOCAL_ID }
+        if (existing == synced) return
+        val others = _playlists.value.filterNot { it.id == SYNCED_LOCAL_ID }
+        val updated = listOf(synced) + others
+        _playlists.value = updated
+        persist(updated)
+    }
+
+    fun removeAutoSyncedPlaylist() {
+        val updated = _playlists.value.filterNot { it.id == SYNCED_LOCAL_ID }
+        if (updated.size == _playlists.value.size) return
         _playlists.value = updated
         persist(updated)
     }
@@ -143,6 +210,11 @@ object LocalPlaylistStore {
                     sObj.put("albumId", song.albumId)
                     sObj.put("albumName", song.albumName)
                     sObj.put("isVideo", song.isVideo)
+                    sObj.put("localUri", song.localUri)
+                    sObj.put("localPath", song.localPath)
+                    song.localDateAddedSeconds?.let { sObj.put("localDateAddedSeconds", it) }
+                    song.localDateModifiedSeconds?.let { sObj.put("localDateModifiedSeconds", it) }
+                    song.trackNumber?.let { sObj.put("trackNumber", it) }
                     songsArray.put(sObj)
                 }
                 pObj.put("songs", songsArray)
