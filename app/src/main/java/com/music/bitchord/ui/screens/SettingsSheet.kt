@@ -338,6 +338,7 @@ fun SettingsScreen(
     val smartVersionAlignment by AppSettings.smartVersionAlignment.collectAsStateWithLifecycle()
     val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectAsStateWithLifecycle()
     val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
+    val syncLocalMusicToPlaylist by AppSettings.syncLocalMusicToPlaylist.collectAsStateWithLifecycle()
     val highPerformanceMode by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
     val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
     val currentDisplay = LocalView.current.display
@@ -1936,6 +1937,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
+                )
+            }
+            val syncLocalPlaylistTitle = stringResource(R.string.sync_local_music_to_playlist)
+            row(syncLocalPlaylistTitle, "playlist", "sync", "local", "offline") {
+                SettingsRow(
+                    icon = SfIcons.AddToPlaylist,
+                    title = syncLocalPlaylistTitle,
+                    subtitle = stringResource(R.string.sync_local_music_to_playlist_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = syncLocalMusicToPlaylist,
+                            onCheckedChange = AppSettings::setSyncLocalMusicToPlaylist,
+                        )
+                    },
+                    onClick = { AppSettings.setSyncLocalMusicToPlaylist(!syncLocalMusicToPlaylist) },
                 )
             }
         }
