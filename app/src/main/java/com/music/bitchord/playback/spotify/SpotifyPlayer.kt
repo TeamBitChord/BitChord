@@ -153,6 +153,20 @@ class SpotifyPlayer(
         } else {
             unregisterNoisyReceiver()
         }
+        val currentId = updated.queue.getOrNull(updated.index)?.mediaId
+        ThermalAndPowerManager.updateLocks(
+            state = currentId?.let {
+                app.myspoti.host.android.PlaybackLocks.LockState(
+                    id = it,
+                    playing = updated.playing,
+                    buffering = updated.buffering,
+                    streamed = true,
+                    positionMs = updated.positionMs,
+                )
+            },
+            sounding = updated.playing || updated.buffering,
+            remote = false,
+        )
         invalidateState()
     }
 
@@ -375,6 +389,7 @@ class SpotifyPlayer(
         pausedByTransientFocusLoss = false
         unregisterNoisyReceiver()
         abandonAudioFocus()
+        ThermalAndPowerManager.releaseLocks()
         return act { stop() }
     }
 
@@ -383,6 +398,7 @@ class SpotifyPlayer(
         snapshotJob = null
         unregisterNoisyReceiver()
         abandonAudioFocus()
+        ThermalAndPowerManager.releaseLocks()
         return Futures.immediateVoidFuture()
     }
 

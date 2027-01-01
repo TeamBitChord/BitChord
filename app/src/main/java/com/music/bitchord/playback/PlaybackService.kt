@@ -2887,6 +2887,7 @@ class PlaybackService : MediaLibraryService() {
             withContext(Dispatchers.Main) {
                 if (connected == inCar) return@withContext
                 inCar = connected
+                com.music.bitchord.playback.spotify.ThermalAndPowerManager.setInAndroidAuto(connected)
                 // The car's buttons, and the plain artist line in place of lyrics; see updateLyricSubtitle.
                 refreshCustomLayouts()
                 updateLyricSubtitle()
@@ -9863,6 +9864,7 @@ class PlaybackService : MediaLibraryService() {
         localBitrateCache.clear()
         measuredBitrateCache.clear()
         com.music.bitchord.playback.spotify.SpotifyPlaybackManager.release()
+        com.music.bitchord.playback.spotify.ThermalAndPowerManager.releaseLocks()
         super.onDestroy()
     }
 

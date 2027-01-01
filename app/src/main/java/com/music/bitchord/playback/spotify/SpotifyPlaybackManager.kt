@@ -146,9 +146,16 @@ object SpotifyPlaybackManager {
             _spotifyPlayer = player
 
             SoloistEngine.autoStartIfConfigured(ctx)
+            ThermalAndPowerManager.install(ctx)
             observeSettings()
             initialized = true
         }
+    }
+
+    fun onThermalThrottledChanged(throttled: Boolean) {
+        val spatialOn = AppSettings.spatialAudio.value && !throttled
+        SoloistAudio.fx.spatial.enabled = spatialOn
+        nativeSpatial.enabled = spatialOn
     }
 
     private fun applyEqToSpotify() {
@@ -168,8 +175,9 @@ object SpotifyPlaybackManager {
         }
         ioScope.launch {
             AppSettings.spatialAudio.collect { enabled ->
-                SoloistAudio.fx.spatial.enabled = enabled
-                nativeSpatial.enabled = enabled
+                val active = enabled && !ThermalAndPowerManager.thermalThrottled.value
+                SoloistAudio.fx.spatial.enabled = active
+                nativeSpatial.enabled = active
             }
         }
         ioScope.launch {
@@ -184,6 +192,15 @@ object SpotifyPlaybackManager {
         ioScope.launch {
             AppSettings.loudnessNormalization.collect { enabled ->
                 SoloistAudio.fx.loudnessEnabled = enabled
+            }
+        }
+        ioScope.launch {
+            _activeEngine.collect { engine ->
+                ThermalAndPowerManager.record("engine", "active=$engine")
+                if (engine == ActiveEngine.SOLOIST && MyspotiRuntime.isStarted) {
+                    // Let the hidden WebView sleep while Soloist plays unless a command is in flight.
+                    MyspotiRuntime.host.setUseful(false)
+                }
             }
         }
     }

@@ -403,12 +403,28 @@ object SoloistEngine {
     }
 
     /** Stream quality enum (defaults to 5 = Lossless FLAC). */
-    fun quality(context: Context): Int = prefs(context).getInt(KEY_QUALITY, QUALITY_LOSSLESS)
+    @Volatile var thermalCapVeryHigh: Boolean = false
+        private set
+
+    fun setThermalCap(context: Context, throttled: Boolean) {
+        if (thermalCapVeryHigh == throttled) return
+        thermalCapVeryHigh = throttled
+        val ctx = context.applicationContext
+        val q = quality(ctx)
+        runCatching { SoloistRuntime.writeQuality(SoloistRuntime.home(ctx), q, isNormalise(ctx)) }
+        _state.update { it.copy(requestedLossless = q == QUALITY_LOSSLESS) }
+    }
+
+    fun quality(context: Context): Int {
+        val pref = prefs(context).getInt(KEY_QUALITY, QUALITY_LOSSLESS)
+        return if (thermalCapVeryHigh && pref == QUALITY_LOSSLESS) QUALITY_VERY_HIGH else pref
+    }
 
     fun setQuality(context: Context, level: Int) {
         val ctx = context.applicationContext
         prefs(ctx).edit().putInt(KEY_QUALITY, level).apply()
-        _state.update { it.copy(requestedLossless = level == QUALITY_LOSSLESS, codec = null, bitrateBps = null) }
+        val effective = quality(ctx)
+        _state.update { it.copy(requestedLossless = effective == QUALITY_LOSSLESS, codec = null, bitrateBps = null) }
         if (process?.isAlive == true) {
             restart(ctx)
         }
