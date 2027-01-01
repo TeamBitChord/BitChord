@@ -23,12 +23,13 @@ class LocalPlaylistStoreTest {
     fun syncLocalPlaylist_upsertsAndDeduplicatesWithoutTouchingUserPlaylists() {
         val userPlaylist = LocalPlaylistStore.savePlaylist(
             title = "Roadtrip",
-            songs = listOf(Song(videoId = "yt1", title = "Stream Track", artist = "Artist A")),
+            songs = listOf(Song(videoId = "yt1", title = "Stream Track", artist = "Artist A", thumbnailUrl = null)),
         )
         val local1 = Song(
             videoId = "content://media/external/audio/media/1",
             title = "Lossless Track",
             artist = "Artist B",
+            thumbnailUrl = null,
             localUri = "content://media/external/audio/media/1",
             localPath = "/Music/lossless.flac",
         )
@@ -55,11 +56,12 @@ class LocalPlaylistStoreTest {
 
     @Test
     fun addSongs_supportsMixedLocalAndStreamingTracksWithDeduplication() {
-        val streamSong = Song(videoId = "yt_abc", title = "Online Song", artist = "Band")
+        val streamSong = Song(videoId = "yt_abc", title = "Online Song", artist = "Band", thumbnailUrl = null)
         val localSong = Song(
             videoId = "content://media/external/audio/media/42",
             title = "Local FLAC",
             artist = "Band",
+            thumbnailUrl = null,
             localUri = "content://media/external/audio/media/42",
             localPath = "/Music/track42.flac",
         )
