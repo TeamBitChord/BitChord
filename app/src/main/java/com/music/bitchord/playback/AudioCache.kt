@@ -23,7 +23,6 @@ import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.SimpleCache
 import java.io.IOException
-import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.sources.DeviceCodecs
@@ -1287,17 +1286,7 @@ object AudioCache {
                         return@runBlocking
                     }
                 }
-                runCatching { StreamResolver.resolve(videoId) }
-                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-                    .getOrNull()
-                    ?.let { url ->
-                        StreamChoice.remember(
-                            videoId,
-                            SourceStream(url, headers = StreamResolver.mediaHeadersFor(url)),
-                            substituted = false,
-                        )
-                        DirectSourceGate.startedOnYouTube(videoId, SourceResolver.targetIn(uri))
-                    }
+                Unit
             }
         } catch (e: InterruptedException) {
             // A released media period interrupts its loader; that is a skip.
@@ -1517,8 +1506,6 @@ object AudioCache {
                         // minting it spends a client walk to fill a cache entry
                         // that is never read.
                         if (id == next && warmed != null) continue
-                        runCatching { StreamResolver.resolve(id) }
-                            .onFailure { TrackLog.d(TAG, "queue warm-up skipped $id: ${it.message}", about = id) }
                         delay(QUEUE_RESOLVE_STAGGER_MS)
                     }
                 }
@@ -1528,22 +1515,6 @@ object AudioCache {
 
     private var directJob: Job? = null
 
-    /**
-     * Direct Source Stream's read-ahead: one track, the next, started once the
-     * playing one is inside [DirectSourceGate.WINDOW_MS] of its transition.
-     *
-     * Resolves the track the way playback will — the addon first, YouTube when
-     * no addon has it — pins the answer in [StreamChoice] so the player's own
-     * open lands on the same stream, and caches the first [PRELOAD_BYTES] of
-     * it. Only the head: the player reads the rest itself a few seconds later,
-     * so fetching more here would only download it twice.
-     *
-     * The pin is skipped when something is already pinned. The player may
-     * have got there first and settled on YouTube after the addon timed out,
-     * and an addon answer arriving late must not be written over that half-
-     * filled entry — see [StreamChoice]. It reaches the track as an upgrade
-     * instead, see [DirectSourceGate.startedOnYouTube].
-     */
     fun prefetchDirect(upcoming: Upcoming) {
         directJob?.cancel()
         val id = upcoming.mediaId
@@ -1555,17 +1526,8 @@ object AudioCache {
         }
         directJob = scope.launch(TrackLog.about(id)) {
             if (StreamChoice.of(id) == null) {
-                val addon = runCatching { DirectSourceGate.lookup(id, upcoming.target) }
+                val stream = runCatching { DirectSourceGate.lookup(id, upcoming.target) }
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-                    .getOrNull()
-                val stream = addon ?: runCatching {
-                    val url = StreamResolver.resolve(id)
-                    SourceStream(url, headers = StreamResolver.mediaHeadersFor(url))
-                }
-                    .onFailure {
-                        if (it is kotlinx.coroutines.CancellationException) throw it
-                        TrackLog.d(TAG, "direct read-ahead could not resolve $id: ${it.message}", about = id)
-                    }
                     .getOrNull()
                     ?: return@launch
                 if (StreamChoice.of(id) == null) {
@@ -1575,10 +1537,9 @@ object AudioCache {
                     // Opus goes first, or the addon is not pinned at all and
                     // playback's own open settles it.
                     val key = cacheKeyOf(Uri.parse("bitchord://watch?v=$id"))
-                    if (addon != null && heldByYouTube(key)) dropYouTubeEntry(key, id)
-                    if (addon != null && heldByYouTube(key)) return@launch
-                    StreamChoice.remember(id, stream, substituted = addon != null)
-                    if (addon == null) DirectSourceGate.startedOnYouTube(id, upcoming.target)
+                    if (heldByYouTube(key)) dropYouTubeEntry(key, id)
+                    if (heldByYouTube(key)) return@launch
+                    StreamChoice.remember(id, stream, substituted = true)
                 }
             }
             val chosen = StreamChoice.of(id)
@@ -1650,8 +1611,8 @@ object AudioCache {
 
     /** @return true once every range of [videoId] is on disk. */
     private suspend fun cacheWholeOnce(videoId: String): Boolean {
-        val total = runCatching { StreamResolver.contentLength(videoId) }.getOrNull()
-            ?: return false
+        return false
+        val total = 0L
 
         var position = 0L
         while (position < total) {
@@ -1937,11 +1898,7 @@ object AudioCache {
         if (!analysisHeadsInFlight.add(videoId)) return
         scope.launch {
             try {
-                val total = runCatching { StreamResolver.contentLength(videoId) }
-                    .onFailure {
-                        TrackLog.w(TAG, "contentLength failed for $videoId: ${it.message}", videoId)
-                    }
-                    .getOrNull() ?: 0L
+                val total = 0L
                 val want = analysisHeadSize(total)
                 analysisHeadWant[videoId] = want
                 TrackLog.w(

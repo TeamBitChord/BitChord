@@ -620,7 +620,20 @@ object SourceRegistry {
         SourceKind.CUSTOM_MODULE -> ModuleSource(config)
         SourceKind.MODULE -> ModuleSource(config)
         SourceKind.JIOSAAVN -> JioSaavnSource(config)
-        SourceKind.YOUTUBE -> YouTubeSource(config)
+        SourceKind.YOUTUBE -> object : MusicSource {
+            override val configId = config.id
+            override val displayName = config.displayName
+            override val kind = SourceKind.YOUTUBE
+            override suspend fun health() = SourceHealth.Unreachable("YouTube removed")
+            override suspend fun search(
+                query: String,
+                limit: Int,
+                waitForAll: Boolean,
+                request: StreamRequest?,
+                target: TrackMatcher.Target?,
+            ): List<com.music.bitchord.data.model.Song> = emptyList()
+            override suspend fun stream(trackId: String, request: StreamRequest): SourceStream? = null
+        }
     }
 
     /**

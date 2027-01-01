@@ -20,7 +20,8 @@ import app.myspoti.api.Track
 import app.myspoti.api.canonicalUri
 import app.myspoti.host.android.MyspotiRuntime
 import com.music.bitchord.data.SongCredit
-import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.model.SearchPage
+import com.music.bitchord.data.model.SongPage
 import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.model.ArtistPage
 import com.music.bitchord.data.model.ArtistRef
@@ -201,7 +202,7 @@ object SpotifyRepository {
     suspend fun search(query: String, filter: SearchFilter): Result<List<SearchResult>> =
         searchPage(query, filter).map { it.rows }
 
-    suspend fun searchPage(query: String, filter: SearchFilter, anonymous: Boolean = false): Result<YtMusicRepository.SearchPage> = call {
+    suspend fun searchPage(query: String, filter: SearchFilter, anonymous: Boolean = false): Result<SearchPage> = call {
         when (filter) {
             SearchFilter.ALL -> {
                 val res = api.search.all(query)
@@ -212,29 +213,29 @@ object SpotifyRepository {
                     res.albums.items.forEach { add(SearchResult.Browse(it.toBrowseItem())) }
                     res.playlists.items.forEach { add(SearchResult.Browse(it.toBrowseItem())) }
                 }
-                YtMusicRepository.SearchPage(rows = rows, continuation = null)
+                SearchPage(rows = rows, continuation = null)
             }
             SearchFilter.SONGS -> {
                 val page = api.search.tracks(query, offset = 0, limit = 30)
                 val next = page.nextOffset?.let { "offset:$it" }
-                YtMusicRepository.SearchPage(page.items.map { SearchResult.Track(it.toSong()) }, next)
+                SearchPage(page.items.map { SearchResult.Track(it.toSong()) }, next)
             }
             SearchFilter.ALBUMS -> {
                 val page = api.search.albums(query, offset = 0, limit = 30)
                 val next = page.nextOffset?.let { "offset:$it" }
-                YtMusicRepository.SearchPage(page.items.map { SearchResult.Browse(it.toBrowseItem()) }, next)
+                SearchPage(page.items.map { SearchResult.Browse(it.toBrowseItem()) }, next)
             }
             SearchFilter.ARTISTS -> {
                 val page = api.search.artists(query, offset = 0, limit = 30)
                 val next = page.nextOffset?.let { "offset:$it" }
-                YtMusicRepository.SearchPage(page.items.map { SearchResult.Browse(it.toBrowseItem()) }, next)
+                SearchPage(page.items.map { SearchResult.Browse(it.toBrowseItem()) }, next)
             }
             SearchFilter.PLAYLISTS -> {
                 val page = api.search.playlists(query, offset = 0, limit = 30)
                 val next = page.nextOffset?.let { "offset:$it" }
-                YtMusicRepository.SearchPage(page.items.map { SearchResult.Browse(it.toBrowseItem()) }, next)
+                SearchPage(page.items.map { SearchResult.Browse(it.toBrowseItem()) }, next)
             }
-            SearchFilter.VIDEOS -> YtMusicRepository.SearchPage(emptyList(), null)
+            SearchFilter.VIDEOS -> SearchPage(emptyList(), null)
             SearchFilter.LIBRARY -> {
                 val items = api.library.items(limit = 50).items
                     .filter { it.name.contains(query, ignoreCase = true) }
@@ -255,31 +256,31 @@ object SpotifyRepository {
                             ),
                         )
                     }
-                YtMusicRepository.SearchPage(items, null)
+                SearchPage(items, null)
             }
         }
     }
 
-    suspend fun searchContinuation(query: String, token: String, filter: SearchFilter): Result<YtMusicRepository.SearchPage> = call {
+    suspend fun searchContinuation(query: String, token: String, filter: SearchFilter): Result<SearchPage> = call {
         val offset = token.removePrefix("offset:").toIntOrNull() ?: 0
         when (filter) {
             SearchFilter.SONGS -> {
                 val page = api.search.tracks(query, offset = offset, limit = 30)
-                YtMusicRepository.SearchPage(page.items.map { SearchResult.Track(it.toSong()) }, page.nextOffset?.let { "offset:$it" })
+                SearchPage(page.items.map { SearchResult.Track(it.toSong()) }, page.nextOffset?.let { "offset:$it" })
             }
             SearchFilter.ALBUMS -> {
                 val page = api.search.albums(query, offset = offset, limit = 30)
-                YtMusicRepository.SearchPage(page.items.map { SearchResult.Browse(it.toBrowseItem()) }, page.nextOffset?.let { "offset:$it" })
+                SearchPage(page.items.map { SearchResult.Browse(it.toBrowseItem()) }, page.nextOffset?.let { "offset:$it" })
             }
             SearchFilter.ARTISTS -> {
                 val page = api.search.artists(query, offset = offset, limit = 30)
-                YtMusicRepository.SearchPage(page.items.map { SearchResult.Browse(it.toBrowseItem()) }, page.nextOffset?.let { "offset:$it" })
+                SearchPage(page.items.map { SearchResult.Browse(it.toBrowseItem()) }, page.nextOffset?.let { "offset:$it" })
             }
             SearchFilter.PLAYLISTS -> {
                 val page = api.search.playlists(query, offset = offset, limit = 30)
-                YtMusicRepository.SearchPage(page.items.map { SearchResult.Browse(it.toBrowseItem()) }, page.nextOffset?.let { "offset:$it" })
+                SearchPage(page.items.map { SearchResult.Browse(it.toBrowseItem()) }, page.nextOffset?.let { "offset:$it" })
             }
-            else -> YtMusicRepository.SearchPage(emptyList(), null)
+            else -> SearchPage(emptyList(), null)
         }
     }
 
@@ -340,12 +341,12 @@ object SpotifyRepository {
 
     // ---- Catalog, Album, Playlist, Artist ----
 
-    suspend fun browseSongs(browseId: String): Result<YtMusicRepository.SongPage> = call {
+    suspend fun browseSongs(browseId: String): Result<SongPage> = call {
         val uri = canonicalUri(browseId)
         when {
             uri == LIKED_SONGS_URI -> {
                 val page = api.library.likedTracks(offset = 0, limit = 50)
-                YtMusicRepository.SongPage(
+                SongPage(
                     songs = page.items.map { it.track.toSong() },
                     continuation = page.nextOffset?.let { "liked:$it" },
                     library = LibraryState(uri, saved = true),
@@ -354,7 +355,7 @@ object SpotifyRepository {
             uri.startsWith("spotify:album:") -> {
                 val tracks = api.catalog.albumTracks(uri, offset = 0, limit = 50)
                 val saved = runCatching { api.library.contains(listOf(uri)).firstOrNull() }.getOrNull()
-                YtMusicRepository.SongPage(
+                SongPage(
                     songs = tracks.items.map { it.toSong() },
                     continuation = tracks.nextOffset?.let { "album:$uri:$it" },
                     library = saved?.let { LibraryState(uri, it) },
@@ -364,23 +365,23 @@ object SpotifyRepository {
                 val tracks = api.playlists.tracks(uri, offset = 0, limit = 100)
                 val saved = runCatching { api.library.contains(listOf(uri)).firstOrNull() }.getOrNull()
                 val recommended = runCatching { api.playlists.recommended(uri, limit = 10) }.getOrDefault(emptyList())
-                YtMusicRepository.SongPage(
+                SongPage(
                     songs = tracks.items.map { it.toSong() },
                     continuation = tracks.nextOffset?.let { "playlist:$uri:$it" },
                     suggested = recommended.map { it.toSong() },
                     library = saved?.let { LibraryState(uri, it) },
                 )
             }
-            else -> YtMusicRepository.SongPage(emptyList(), null)
+            else -> SongPage(emptyList(), null)
         }
     }
 
-    suspend fun moreSongs(token: String): Result<YtMusicRepository.SongPage> = call {
+    suspend fun moreSongs(token: String): Result<SongPage> = call {
         when {
             token.startsWith("liked:") -> {
                 val offset = token.removePrefix("liked:").toIntOrNull() ?: 0
                 val page = api.library.likedTracks(offset = offset, limit = 50)
-                YtMusicRepository.SongPage(page.items.map { it.track.toSong() }, page.nextOffset?.let { "liked:$it" })
+                SongPage(page.items.map { it.track.toSong() }, page.nextOffset?.let { "liked:$it" })
             }
             token.startsWith("album:") -> {
                 val rest = token.removePrefix("album:")
@@ -388,7 +389,7 @@ object SpotifyRepository {
                 val uri = rest.substring(0, idx)
                 val offset = rest.substring(idx + 1).toIntOrNull() ?: 0
                 val page = api.catalog.albumTracks(uri, offset = offset, limit = 50)
-                YtMusicRepository.SongPage(page.items.map { it.toSong() }, page.nextOffset?.let { "album:$uri:$it" })
+                SongPage(page.items.map { it.toSong() }, page.nextOffset?.let { "album:$uri:$it" })
             }
             token.startsWith("playlist:") -> {
                 val rest = token.removePrefix("playlist:")
@@ -396,9 +397,9 @@ object SpotifyRepository {
                 val uri = rest.substring(0, idx)
                 val offset = rest.substring(idx + 1).toIntOrNull() ?: 0
                 val page = api.playlists.tracks(uri, offset = offset, limit = 100)
-                YtMusicRepository.SongPage(page.items.map { it.toSong() }, page.nextOffset?.let { "playlist:$uri:$it" })
+                SongPage(page.items.map { it.toSong() }, page.nextOffset?.let { "playlist:$uri:$it" })
             }
-            else -> YtMusicRepository.SongPage(emptyList(), null)
+            else -> SongPage(emptyList(), null)
         }
     }
 
@@ -666,10 +667,10 @@ object SpotifyRepository {
 
     fun invalidateHistoryCache() {}
 
-    suspend fun searchTypeahead(input: String): Result<YtMusicRepository.SearchPage> =
+    suspend fun searchTypeahead(input: String): Result<SearchPage> =
         searchPage(input, SearchFilter.ALL)
 
-    suspend fun searchContinuation(token: String, filter: SearchFilter): Result<YtMusicRepository.SearchPage> =
+    suspend fun searchContinuation(token: String, filter: SearchFilter): Result<SearchPage> =
         searchContinuation("", token, filter)
 
     suspend fun playlistEntries(browseId: String): Result<List<Song>> =

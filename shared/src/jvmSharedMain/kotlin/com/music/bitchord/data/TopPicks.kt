@@ -122,7 +122,7 @@ object TopPicks {
         random: Random = Random.Default,
     ): Build = coroutineScope {
         val historyAsync = async {
-            (CatalogBridge.impl?.recentHistory() ?: YtMusicRepository.recentHistory()).getOrNull().orEmpty()
+            CatalogBridge.impl?.recentHistory()?.getOrNull().orEmpty()
         }
         val mixesAsync = async { findMixes(homeShelves) }
 
@@ -141,8 +141,7 @@ object TopPicks {
         val picked = selectArtists(ranked.take(ARTIST_POOL), ARTISTS, recentArtists, random)
         val pages = picked.map { artist ->
             async {
-                (CatalogBridge.impl?.artistLanding(artist.browseId!!)
-                    ?: YtMusicRepository.artistLanding(artist.browseId!!)).getOrNull()
+                CatalogBridge.impl?.artistLanding(artist.browseId!!)?.getOrNull()
             }
         }.awaitAll()
         val artists = picked.zip(pages).mapNotNull { (ref, page) ->
@@ -270,33 +269,18 @@ object TopPicks {
         if (pick.kind == TopPickKind.PERSONAL_STATION || pick.kind == TopPickKind.DISCOVERY_STATION) {
             return freshStation(pick, target)
         }
-        return CatalogBridge.impl?.watchQueue(target) ?: YtMusicRepository.watchQueue(target)
+        return CatalogBridge.impl?.watchQueue(target) ?: Result.failure(IllegalStateException("no catalog bridge"))
     }
 
-    /**
-     * A Made for You station that sounds different on every tap.
-     *
-     * My Supermix and Discover Mix are rebuilt by YouTube about once a day
-     * and come back in the same order every time they're asked for, so
-     * played as they are, the station opened on the same songs every time.
-     * Here the mix is the core — a random half of it — blended with the
-     * radios of a few tracks drawn at random from the listener's history, and
-     * the whole thing shuffled.
-     *
-     * A Discovery Station leaves out everything already in that history (and
-     * the seed artist, when it's built off an artist's Mix rather than
-     * Discover Mix), so what it adds stays new to the listener.
-     */
     private suspend fun freshStation(pick: TopPick, target: WatchTarget): Result<List<Song>> = coroutineScope {
-        val bridge = CatalogBridge.impl
-        val mixAsync = async { bridge?.watchQueue(target) ?: YtMusicRepository.watchQueue(target) }
-        val history = (bridge?.recentHistory() ?: YtMusicRepository.recentHistory()).getOrNull().orEmpty()
+        val bridge = CatalogBridge.impl ?: return@coroutineScope Result.failure(IllegalStateException("no catalog bridge"))
+        val mixAsync = async { bridge.watchQueue(target) }
+        val history = bridge.recentHistory().getOrNull().orEmpty()
         val seeds = history.take(SEED_POOL).shuffled().take(SEED_RADIOS)
         val radios = seeds.map { seed ->
             async {
                 val seedTarget = WatchTarget(playlistId = "RDAMVM${seed.videoId}", videoId = seed.videoId)
-                (bridge?.watchQueue(seedTarget) ?: YtMusicRepository.watchQueue(seedTarget))
-                    .getOrNull().orEmpty()
+                bridge.watchQueue(seedTarget).getOrNull().orEmpty()
             }
         }
         val mix = mixAsync.await().getOrElse { failure ->
@@ -374,8 +358,8 @@ object TopPicks {
         artists.forEach { artist ->
             artist.related.forEach { (name, channel) ->
                 catalogues.putIfAbsent(name) {
-                    (CatalogBridge.impl?.artistLanding(channel) ?: YtMusicRepository.artistLanding(channel))
-                        .getOrNull()?.let(AppleCatalogue::titlesOf).orEmpty()
+                    CatalogBridge.impl?.artistLanding(channel)
+                        ?.getOrNull()?.let(AppleCatalogue::titlesOf).orEmpty()
                 }
             }
         }
@@ -617,7 +601,7 @@ object TopPicks {
     private suspend fun findMixes(homeShelves: List<HomeShelf>): Map<Mix, ShelfItem> {
         val onHome = homeShelves.flatMap { it.items }.filter { it.isMix() }
         val mixes = onHome.takeIf { it.isNotEmpty() }
-            ?: (CatalogBridge.impl?.mixedForYou() ?: YtMusicRepository.mixedForYou()).getOrNull().orEmpty().filter { it.isMix() }
+            ?: CatalogBridge.impl?.mixedForYou()?.getOrNull().orEmpty().filter { it.isMix() }
         if (mixes.isEmpty()) return emptyMap()
         val found = mutableMapOf<Mix, ShelfItem>()
         mixes.forEach { item ->
@@ -673,9 +657,8 @@ object TopPicks {
      */
     private suspend fun moodQueue(pick: TopPick): Result<List<Song>> = coroutineScope {
         val mood = pick.mood ?: return@coroutineScope Result.failure(IllegalStateException("mood card without a mood"))
-        val bridge = CatalogBridge.impl
-        val shelves = (bridge?.moodGenreShelves(TopPickMood.CATEGORY_BROWSE_ID, mood.params)
-            ?: YtMusicRepository.moodGenreShelves(TopPickMood.CATEGORY_BROWSE_ID, mood.params))
+        val bridge = CatalogBridge.impl ?: return@coroutineScope Result.failure(IllegalStateException("no catalog bridge"))
+        val shelves = bridge.moodGenreShelves(TopPickMood.CATEGORY_BROWSE_ID, mood.params)
             .getOrElse { return@coroutineScope Result.failure(it) }
         val playlists = { shelf: HomeShelf -> shelf.items.filter { it.browseId?.startsWith("VL") == true || it.browseId?.startsWith("spotify:") == true } }
         val candidates = shelves.filter { playlists(it).isNotEmpty() }
@@ -691,12 +674,9 @@ object TopPicks {
         val songs = chosen.map { item ->
             async {
                 val playlistId = item.browseId!!.removePrefix("VL")
-                // As a watch queue, so YouTube hands over each official video's
-                // song version directly; the playlist page only lists videos.
-                (bridge?.playlistAsAudio(playlistId) ?: YtMusicRepository.playlistAsAudio(playlistId))
+                bridge.playlistAsAudio(playlistId)
                     .getOrNull()?.takeIf { it.isNotEmpty() }
-                    ?: (bridge?.browseSongs(item.browseId!!)?.getOrNull()
-                        ?: YtMusicRepository.browseSongs(item.browseId!!).getOrNull()?.songs).orEmpty()
+                    ?: bridge.browseSongs(item.browseId!!).getOrNull().orEmpty()
             }
         }.awaitAll().flatten()
             // A row YouTube couldn't pair stays the video, and plays as one;

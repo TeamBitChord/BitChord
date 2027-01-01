@@ -791,10 +791,7 @@ object SmartTrackBuffer {
                     start = start,
                     length = length,
                     expectedTotal = hint,
-                    onRefusal = { code ->
-                        com.music.bitchord.data.innertube.StreamResolver
-                            .onPlaybackRefused(stream.url, code)
-                    },
+                    onRefusal = { _ -> },
                 )
             }
             record = newRecord
@@ -829,7 +826,6 @@ object SmartTrackBuffer {
             var refusedCode: Int? = null
             fun onRefusal(code: Int) {
                 refusedCode = code
-                com.music.bitchord.data.innertube.StreamResolver.onPlaybackRefused(stream.url, code)
             }
 
             var attempt = 0

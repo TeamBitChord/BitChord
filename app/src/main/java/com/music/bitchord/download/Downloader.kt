@@ -2,8 +2,6 @@ package com.music.bitchord.download
 
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.Http
-import com.music.bitchord.data.innertube.PlayerClient
-import com.music.bitchord.data.innertube.StreamResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -69,22 +67,21 @@ object Downloader {
      */
     suspend fun fetch(
         videoId: String,
-        stream: StreamResolver.Stream,
+        stream: Any?,
         maxKbps: Int,
         requireM4a: Boolean,
         sink: OutputStream,
         onProgress: (written: Long, total: Long) -> Unit,
     ): Long = withContext(Dispatchers.IO) {
-        var url = stream.url
+        var url = stream as? String ?: error("YouTube downloads are removed")
         val total = contentLength(url) ?: error("Track unavailable: no length to fetch")
 
         var position = 0L
-        var reresolved = false
         val buffer = ByteArray(BUFFER_BYTES)
 
         while (position < total) {
             coroutineContext.ensureActive()
-            val length = minOf(CHUNK_BYTES, PlayerClient.rangeBytesFor(url), total - position)
+            val length = minOf(CHUNK_BYTES, total - position)
 
             val response = try {
                 open(url, position, length)
@@ -95,24 +92,9 @@ object Downloader {
                 throw e
             }
 
-            // A URL that served its opening and then refuses is the one failure
-            // worth a second attempt: it means the identity behind it has been
-            // stood down mid-download, not that the track is gone. Telling the
-            // resolver is what stops the next track failing the same way.
             if (response.code in REFUSAL_CODES) {
                 response.close()
-                StreamResolver.onPlaybackRefused(url, response.code)
-                if (reresolved) error("Download refused after ${position}B (HTTP ${response.code})")
-                reresolved = true
-                Log.w(TAG, "re-resolving $videoId after HTTP ${response.code} at $position")
-                url = StreamResolver.resolveForDownload(videoId, maxKbps, requireM4a).url
-                // Resolving again re-runs the whole client walk, and a
-                // different client can answer with a different format. Resuming
-                // one stream into the middle of another produces a file that is
-                // the right length and unplayable, so a length that has moved
-                // is a failure rather than something to work around.
-                if (contentLength(url) != total) error("The stream changed mid-download — try again")
-                continue
+                error("Download refused after ${position}B (HTTP ${response.code})")
             }
 
             response.use {
@@ -357,10 +339,6 @@ object Downloader {
             Request.Builder()
                 .url(url)
                 .header("Range", "bytes=$position-${position + length - 1}")
-                .apply {
-                    StreamResolver.mediaHeadersFor(url)
-                        .forEach { (name, value) -> header(name, value) }
-                }
                 .build(),
         )
         .execute()

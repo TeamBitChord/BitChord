@@ -109,7 +109,6 @@ import com.music.bitchord.R
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.canvas.CanvasRepository
-import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.data.spotify.SpotifyRepository
 import com.music.bitchord.data.lyrics.EmbeddedLyrics
 import com.music.bitchord.data.lyrics.LyricLine
@@ -137,10 +136,7 @@ import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.discord.DiscordRPC
 import com.music.bitchord.data.discord.discordAudioQualityLine
-import com.music.bitchord.data.innertube.PlaybackTracker
 import com.music.bitchord.data.stats.ListeningRecorder
-import com.music.bitchord.data.innertube.PlayerClient
-import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.usesDeviceLikes
@@ -380,7 +376,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Null when the fetch failed or timed out, which the car must not show as "no songs". */
     private suspend fun cachedRecentsSongs(): List<Song>? = recentsMutex.withLock {
-        val cookie = com.music.bitchord.data.innertube.Innertube.identity
+        val cookie = (if (SpotifyRepository.ready.value) "spotify" else null)
         cachedRecents?.let { (at, songs) ->
             if (SystemClock.elapsedRealtime() - at < RECENTS_CACHE_TTL_MS && songs.isNotEmpty() &&
                 cachedRecentsCookie == cookie
@@ -397,7 +393,7 @@ class PlaybackService : MediaLibraryService() {
             null
         }
         // Fetched for an account that's no longer signed in: neither kept nor shown.
-        if (cookie != com.music.bitchord.data.innertube.Innertube.identity) return null
+        if (cookie != (if (SpotifyRepository.ready.value) "spotify" else null)) return null
         if (!songs.isNullOrEmpty()) {
             cachedRecents = SystemClock.elapsedRealtime() to songs
             cachedRecentsCookie = cookie
@@ -418,7 +414,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Null when the fetch failed or timed out, as with [cachedRecentsSongs]. */
     private suspend fun cachedQuickPicksSongs(): List<Song>? = quickPicksMutex.withLock {
-        val cookie = com.music.bitchord.data.innertube.Innertube.identity
+        val cookie = (if (SpotifyRepository.ready.value) "spotify" else null)
         cachedQuickPicks?.let { (at, songs) ->
             if (SystemClock.elapsedRealtime() - at < QUICK_PICKS_CACHE_TTL_MS && songs.isNotEmpty() &&
                 cachedQuickPicksCookie == cookie
@@ -444,7 +440,7 @@ class PlaybackService : MediaLibraryService() {
             it.isEmpty()
         }
         if (songs == null) quickPicksFailedAt = SystemClock.elapsedRealtime()
-        if (cookie != com.music.bitchord.data.innertube.Innertube.identity) return null
+        if (cookie != (if (SpotifyRepository.ready.value) "spotify" else null)) return null
         if (!songs.isNullOrEmpty()) {
             cachedQuickPicks = SystemClock.elapsedRealtime() to songs
             cachedQuickPicksCookie = cookie
@@ -458,7 +454,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private var cachedLiked: Pair<Long, List<Song>>? = null
     private var cachedLikedCookie: String? = null
-    private var cachedLikedPage: com.music.bitchord.data.YtMusicRepository.SongPage? = null
+    private var cachedLikedPage: com.music.bitchord.data.model.SongPage? = null
 
     private class ExpiredBrowseContextException :
         IllegalArgumentException("Browse context expired; reopen the folder")
@@ -473,7 +469,7 @@ class PlaybackService : MediaLibraryService() {
     private class PlayedInPlaceException : IllegalStateException("Already queued; playing in place")
 
     private data class AutoBrowseContext(
-        val page: com.music.bitchord.data.YtMusicRepository.SongPage,
+        val page: com.music.bitchord.data.model.SongPage,
         val cookie: String?,
         val source: QueueSource,
     )
@@ -485,11 +481,11 @@ class PlaybackService : MediaLibraryService() {
         songs: List<Song>,
         source: QueueSource,
         continuation: String? = null,
-        cookie: String? = com.music.bitchord.data.innertube.Innertube.identity,
+        cookie: String? = (if (SpotifyRepository.ready.value) "spotify" else null),
         withShuffle: Boolean = false,
     ): List<MediaItem> {
         if (songs.isEmpty()) return emptyList()
-        val context = AutoBrowseContext(com.music.bitchord.data.YtMusicRepository.SongPage(songs, continuation), cookie, source)
+        val context = AutoBrowseContext(com.music.bitchord.data.model.SongPage(songs, continuation), cookie, source)
         val token = synchronized(autoBrowseContexts) {
             val existing = autoBrowseContexts.entries.firstOrNull { it.value == context }
             if (existing != null) {
@@ -517,10 +513,10 @@ class PlaybackService : MediaLibraryService() {
 
     /** Null when the fetch failed or timed out, as with the other car lists. */
     private suspend fun cachedExploreSections(): List<com.music.bitchord.data.model.MoodGenreSection>? {
-        val identity = com.music.bitchord.data.innertube.Innertube.identity
+        val identity = (if (SpotifyRepository.ready.value) "spotify" else null)
         cachedExplore?.takeIf { it.first == identity }?.let { return it.second }
         val sections = withTimeoutOrNull(4000L) { SpotifyRepository.moodAndGenres().getOrNull() } ?: return null
-        if (identity == com.music.bitchord.data.innertube.Innertube.identity && sections.isNotEmpty()) cachedExplore = identity to sections
+        if (identity == (if (SpotifyRepository.ready.value) "spotify" else null) && sections.isNotEmpty()) cachedExplore = identity to sections
         return sections
     }
 
@@ -550,7 +546,7 @@ class PlaybackService : MediaLibraryService() {
     private val LIKED_CACHE_TTL_MS = 60_000L
 
     private suspend fun cachedLikedSongs(): List<Song>? = likedMutex.withLock {
-        val cookie = com.music.bitchord.data.innertube.Innertube.identity
+        val cookie = (if (SpotifyRepository.ready.value) "spotify" else null)
         if (cookie == null) {
             cachedLiked = null
             cachedLikedPage = null
@@ -582,13 +578,13 @@ class PlaybackService : MediaLibraryService() {
                     ?: SpotifyRepository.browseSongs("FEmusic_liked_videos").getOrNull()?.takeIf { it.songs.isNotEmpty() }
                     // Every route came back empty. If the main one failed outright that is
                     // "couldn't load" (null), not "no liked songs".
-                    ?: if (liked.isFailure) null else com.music.bitchord.data.YtMusicRepository.SongPage(emptyList(), null)
+                    ?: if (liked.isFailure) null else com.music.bitchord.data.model.SongPage(emptyList(), null)
             }
         } catch (_: Exception) {
             null
         }
         // Fetched for an account that's no longer signed in: neither cached, seeded nor shown.
-        if (cookie != com.music.bitchord.data.innertube.Innertube.identity) return null
+        if (cookie != (if (SpotifyRepository.ready.value) "spotify" else null)) return null
         val songs = page?.songs ?: return null
         if (songs.isNotEmpty()) {
             cachedLikedPage = page
@@ -607,7 +603,7 @@ class PlaybackService : MediaLibraryService() {
     private val HOME_NETWORK_TIMEOUT_MS = 2_500L
 
     private suspend fun cachedHomeFeed(): com.music.bitchord.data.model.HomeFeed? = homeMutex.withLock {
-        val cookie = com.music.bitchord.data.innertube.Innertube.identity
+        val cookie = (if (SpotifyRepository.ready.value) "spotify" else null)
         cachedHome?.let { (at, feed) ->
             if (SystemClock.elapsedRealtime() - at < HOME_CACHE_TTL_MS && cachedHomeCookie == cookie) return feed
         }
@@ -618,7 +614,7 @@ class PlaybackService : MediaLibraryService() {
         } catch (_: Exception) {
             null
         } ?: return null
-        if (cookie != com.music.bitchord.data.innertube.Innertube.identity) return null
+        if (cookie != (if (SpotifyRepository.ready.value) "spotify" else null)) return null
         cachedHome = SystemClock.elapsedRealtime() to feed
         cachedHomeCookie = cookie
         feed
@@ -648,7 +644,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private suspend fun cachedPlaylistCards(): List<ShelfItem>? = playlistsMutex.withLock {
-        val cookie = com.music.bitchord.data.innertube.Innertube.identity
+        val cookie = (if (SpotifyRepository.ready.value) "spotify" else null)
         if (cookie == null) {
             cachedPlaylistCards = null
             cachedPlaylistCookie = null
@@ -661,7 +657,7 @@ class PlaybackService : MediaLibraryService() {
             if (SystemClock.elapsedRealtime() - at < PLAYLISTS_CACHE_TTL_MS && cards.isNotEmpty()) return cards
         }
         val cards = fetchPlaylistCards()
-        if (cookie != com.music.bitchord.data.innertube.Innertube.identity) return null
+        if (cookie != (if (SpotifyRepository.ready.value) "spotify" else null)) return null
         if (!cards.isNullOrEmpty()) {
             cachedPlaylistCards = SystemClock.elapsedRealtime() to cards
             cachedPlaylistCookie = cookie
@@ -671,17 +667,17 @@ class PlaybackService : MediaLibraryService() {
 
     // After an account switch the old account's lists are not shown, even briefly.
     private fun snapshotRecents(): List<Song> =
-        ofAccount(cachedRecents?.second, cachedRecentsCookie, com.music.bitchord.data.innertube.Innertube.identity).orEmpty()
+        ofAccount(cachedRecents?.second, cachedRecentsCookie, (if (SpotifyRepository.ready.value) "spotify" else null)).orEmpty()
     private fun snapshotQuickPicks(): List<Song> =
-        ofAccount(cachedQuickPicks?.second, cachedQuickPicksCookie, com.music.bitchord.data.innertube.Innertube.identity).orEmpty()
+        ofAccount(cachedQuickPicks?.second, cachedQuickPicksCookie, (if (SpotifyRepository.ready.value) "spotify" else null)).orEmpty()
     // Signed out has no Liked songs or playlists of its own.
     private fun snapshotLiked(): List<Song> =
-        com.music.bitchord.data.innertube.Innertube.identity?.let { ofAccount(cachedLiked?.second, cachedLikedCookie, it) }.orEmpty()
+        (if (SpotifyRepository.ready.value) "spotify" else null)?.let { ofAccount(cachedLiked?.second, cachedLikedCookie, it) }.orEmpty()
     private fun snapshotPlaylistCards(): List<ShelfItem> =
-        com.music.bitchord.data.innertube.Innertube.identity?.let { ofAccount(cachedPlaylistCards?.second, cachedPlaylistCookie, it) }.orEmpty()
+        (if (SpotifyRepository.ready.value) "spotify" else null)?.let { ofAccount(cachedPlaylistCards?.second, cachedPlaylistCookie, it) }.orEmpty()
     // Any age is fine for an offline fallback; another account's feed is not.
     private fun snapshotHome(): com.music.bitchord.data.model.HomeFeed? =
-        ofAccount(cachedHome?.second, cachedHomeCookie, com.music.bitchord.data.innertube.Innertube.identity)
+        ofAccount(cachedHome?.second, cachedHomeCookie, (if (SpotifyRepository.ready.value) "spotify" else null))
 
     private fun isFresh(at: Long, ttlMs: Long): Boolean =
         SystemClock.elapsedRealtime() - at < ttlMs
@@ -1526,7 +1522,7 @@ class PlaybackService : MediaLibraryService() {
                 // watchtime the 30-second sampler happened to have reported and
                 // is never marked finished — so the one play most likely to be
                 // a full, deliberate listen is the one recorded as abandoned.
-                PlaybackTracker.onPlaybackFinished(lastPositionSeconds)
+                
                 lastPositionSeconds = 0
                 // The last track finished with nothing after it, so no
                 // transition will ever close it out. Scrobble it now.
@@ -1749,9 +1745,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
 
-        if (com.music.bitchord.data.innertube.Innertube.cookie == null) {
-            com.music.bitchord.data.innertube.Innertube.cookie = com.music.bitchord.auth.AuthStore(this).cookie
-        }
+        
 
         // First, because everything below assumes it is standing up fresh and
         // one of the two ways this service starts does not give it that.
@@ -1941,7 +1935,7 @@ class PlaybackService : MediaLibraryService() {
                 return@Resolver dataSpec.buildUpon()
                     .setUri(Uri.parse(stream.url))
                     .setHttpRequestHeaders(
-                        if (directYouTube) StreamResolver.mediaHeadersFor(stream.url)
+                        if (directYouTube) emptyMap()
                         else stream.headers,
                     )
                     .build()
@@ -1968,12 +1962,12 @@ class PlaybackService : MediaLibraryService() {
                 NerdStats.recordSource(videoId, "YouTube")
                 val streamUrl = try {
                     runBlocking(about) {
-                        withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
+                        withTimeout(RESOLVE_TIMEOUT_MS) { throw UnsupportedOperationException("YouTube removed") }
                     }
                 } catch (e: TimeoutCancellationException) {
                     throw java.io.IOException("Direct YouTube resolution timed out for $videoId", e)
                 }
-                val headers = StreamResolver.mediaHeadersFor(streamUrl)
+                val headers = emptyMap<String, String>()
                 TrackLog.d("BitChord", "serving original YouTube version for $videoId", about = videoId)
                 return@Resolver dataSpec.buildUpon()
                     .setUri(Uri.parse(streamUrl))
@@ -1987,12 +1981,12 @@ class PlaybackService : MediaLibraryService() {
                 NerdStats.recordSource(videoId, "YouTube")
                 val streamUrl = try {
                     runBlocking(about) {
-                        withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
+                        withTimeout(RESOLVE_TIMEOUT_MS) { throw UnsupportedOperationException("YouTube removed") }
                     }
                 } catch (e: TimeoutCancellationException) {
                     throw java.io.IOException("Automix Opus resolution timed out for $videoId", e)
                 }
-                val headers = StreamResolver.mediaHeadersFor(streamUrl)
+                val headers = emptyMap<String, String>()
                 return@Resolver dataSpec.buildUpon()
                     .setUri(Uri.parse(streamUrl))
                     .setHttpRequestHeaders(headers)
@@ -2109,7 +2103,7 @@ class PlaybackService : MediaLibraryService() {
             if (!SourceResolver.canSubstituteForYouTube()) {
                 val streamUrl = try {
                     runBlocking(about) {
-                        withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
+                        withTimeout(RESOLVE_TIMEOUT_MS) { throw UnsupportedOperationException("YouTube removed") }
                     }
                 } catch (e: TimeoutCancellationException) {
                     throw java.io.IOException("Stream resolution timed out for $videoId", e)
@@ -2119,7 +2113,7 @@ class PlaybackService : MediaLibraryService() {
                 // back for the bytes. A mismatch is answered with a throttled
                 // trickle or a 403 rather than an error worth the name, so the
                 // fetch is dressed as whatever the URL says it should be.
-                val headers = StreamResolver.mediaHeadersFor(streamUrl)
+                val headers = emptyMap<String, String>()
                 // Recorded even though only one server can answer here: a
                 // source enabled from Settings mid-track flips the branch
                 // above under a half-filled cache entry, and the entry would
@@ -2145,12 +2139,12 @@ class PlaybackService : MediaLibraryService() {
             if (AudioCache.heldByYouTube(dataSpec.key ?: AudioCache.cacheKeyOf(dataSpec.uri))) {
                 val streamUrl = try {
                     runBlocking(about) {
-                        withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
+                        withTimeout(RESOLVE_TIMEOUT_MS) { throw UnsupportedOperationException("YouTube removed") }
                     }
                 } catch (e: TimeoutCancellationException) {
                     throw java.io.IOException("Stream resolution timed out for $videoId", e)
                 }
-                val headers = StreamResolver.mediaHeadersFor(streamUrl)
+                val headers = emptyMap<String, String>()
                 NerdStats.recordSource(videoId, "YouTube")
                 StreamChoice.remember(videoId, SourceStream(streamUrl, headers = headers), substituted = false)
                 if (QualityUpgrade.couldStillUpgrade(videoId, dataSpec.uri)) {
@@ -2194,7 +2188,7 @@ class PlaybackService : MediaLibraryService() {
                 // again while the fallback plays.
                 is Resolved.YouTube -> {
                     NerdStats.recordSource(videoId, "YouTube")
-                    val headers = StreamResolver.mediaHeadersFor(won.url)
+                    val headers = emptyMap<String, String>()
                     StreamChoice.remember(videoId, SourceStream(won.url, headers = headers), substituted = false)
                     dataSpec.buildUpon()
                         .setUri(Uri.parse(won.url))
@@ -3037,16 +3031,8 @@ class PlaybackService : MediaLibraryService() {
 
         val sourceSong = currentItem.toSong()
         val targetSong = targetMediaItem.toSong()
-        // YouTube's own map for an officially paired cut, which needs nothing
-        // fetched or measured — so it is used whether or not smart alignment
-        // is on, and the measurement is skipped.
-        val officialMap = com.music.bitchord.data.YtMusicRepository.versionTimeMap(sourceSong.videoId, targetSong.videoId)
-        val measureAlignment = officialMap == null && AppSettings.smartVersionAlignment.value
-        // The bar's sheen still covers the whole swap — standby buffering and
-        // the fade — for a mapped cut. Switching back to the version a switch
-        // came from has no resolve in front of it, so without this the only
-        // thing on the bar would be the fade, too short to read as a switch.
-        val holdsSwitchBar = measureAlignment || officialMap != null
+        val measureAlignment = AppSettings.smartVersionAlignment.value
+        val holdsSwitchBar = measureAlignment
 
         versionSwapJob?.cancel()
         val generation = ++versionSwapGeneration
@@ -3063,27 +3049,7 @@ class PlaybackService : MediaLibraryService() {
                 } else {
                     0L
                 }
-                // Where a moment of the playing cut lands in the other one. A
-                // measured offset is one shift for the whole track; YouTube's
-                // map is per stretch, so a skit mid-video maps correctly too.
-                val alignedPosition: (Long) -> Long = if (officialMap != null) {
-                    { pos -> officialMap.map(pos).coerceAtLeast(0L) }
-                } else {
-                    { pos -> (pos + alignmentOffsetMs).coerceAtLeast(0L) }
-                }
-                if (officialMap != null) {
-                    val mapped = alignedPosition(startPosition)
-                    VersionAudioAligner.publishPhase(
-                        VersionAudioAligner.beginAttempt(sourceSong.videoId, targetSong.videoId),
-                        VersionAudioAligner.CutPhase.ALIGNED,
-                        mapped - startPosition,
-                    )
-                    TrackLog.d(
-                        "BitChord",
-                        "version swap using YouTube's time map: ${startPosition}ms -> ${mapped}ms",
-                        about = sourceSong.videoId,
-                    )
-                }
+                val alignedPosition: (Long) -> Long = { pos -> (pos + alignmentOffsetMs).coerceAtLeast(0L) }
 
                 if (player !== activePlayer ||
                     activePlayer.currentMediaItemIndex != currentIndex ||
@@ -3506,7 +3472,7 @@ class PlaybackService : MediaLibraryService() {
         // The new item has a different id, so the transition callback must be
         // told to treat it as the same listen, not a new track to record.
         swappingMediaId = targetVideoId
-        PlaybackTracker.onVersionSwapped(song.videoId, targetVideoId)
+        
 
         // Create the target song with the appropriate flags
         val targetSong = song.copy(
@@ -4921,7 +4887,7 @@ class PlaybackService : MediaLibraryService() {
     )
 
     private fun registerCurrentPlay() {
-        player?.currentMediaItem?.mediaId?.let(PlaybackTracker::onPlaying)
+        
     }
 
     /**
@@ -5080,7 +5046,7 @@ class PlaybackService : MediaLibraryService() {
 
         // currentPosition already belongs to the new item by now, so
         // the outgoing track is closed out on the last sampled value.
-        PlaybackTracker.onTrackChanged(lastPositionSeconds)
+        
         lastPositionSeconds = 0
 
         // Scrobbling: stop old song, start new song
@@ -5378,10 +5344,10 @@ class PlaybackService : MediaLibraryService() {
         when (uri.authority) {
             "watch" -> {
                 val videoId = uri.getQueryParameter("v") ?: return null
-                val url = StreamResolver.resolve(videoId)
+                val url = throw UnsupportedOperationException("YouTube removed")
                 SmartTrackBuffer.Stream(
                     url = url,
-                    headers = StreamResolver.mediaHeadersFor(url),
+                    headers = emptyMap(),
                     format = SmartBufferProtocol.formatFromUrl(url),
                 )
             }
@@ -5482,7 +5448,7 @@ class PlaybackService : MediaLibraryService() {
             var cause = error
             var depth = 0
             while (cause != null && depth++ < CAUSE_DEPTH) {
-                if (cause is StreamResolver.PermanentlyUnplayableException) return true
+                if (false) return true
                 cause = cause.cause?.takeIf { it !== cause }
             }
             return false
@@ -6072,7 +6038,7 @@ class PlaybackService : MediaLibraryService() {
         var cause = error
         var depth = 0
         while (cause != null && depth++ < PERMANENT_CAUSE_DEPTH) {
-            if (cause is StreamResolver.PermanentlyUnplayableException) {
+            if (false) {
                 return cause.message ?: "This track cannot be played"
             }
             cause = cause.cause?.takeIf { it !== cause }
@@ -7129,7 +7095,7 @@ class PlaybackService : MediaLibraryService() {
         // handing over the search that just cost three attempts would only
         // schedule a fourth.
         if (StreamChoice.substitutesRefused(videoId)) {
-            return Resolved.YouTube(StreamResolver.resolve(videoId))
+            return Resolved.YouTube(throw UnsupportedOperationException("YouTube removed"))
         }
         if (DirectSourceGate.isActive()) return resolveDirect(videoId, target)
         NerdStats.onLosslessRaceStart(videoId)
@@ -7146,7 +7112,7 @@ class PlaybackService : MediaLibraryService() {
         // that need it, and an async that fails without ever being awaited is
         // an unhandled exception in this service's scope.
         val fallback = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
-            runCatching { StreamResolver.resolve(videoId) }
+            runCatching { throw UnsupportedOperationException("YouTube removed") }
         }
 
         // First past the post. A null because [lookup] won is a module miss; a
@@ -7287,7 +7253,7 @@ class PlaybackService : MediaLibraryService() {
             about = videoId,
         )
         val url = try {
-            StreamResolver.resolve(videoId)
+            throw UnsupportedOperationException("YouTube removed")
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             // YouTube cannot serve it, so a lookup still running is all that
@@ -8084,7 +8050,7 @@ class PlaybackService : MediaLibraryService() {
             val item = exoPlayer.getMediaItemAt(index)
             if (!MusicOnlyPlayback.wants(item)) continue
             val video = item.toSong()
-            val audio = com.music.bitchord.data.YtMusicRepository.cachedAudioVersion(video.videoId)
+            val audio = (null as Song?)
             when {
                 audio == null -> lookUpMusicOnly(video)
                 audio.videoId == video.videoId || audio.isVideo -> MusicOnlyPlayback.settle(video.videoId)
@@ -8109,10 +8075,10 @@ class PlaybackService : MediaLibraryService() {
             if (audio == null || audio.videoId == video.videoId || audio.isVideo) {
                 TrackLog.d("BitChord", "music-only: no audio version, playing the original video", about = video.videoId)
                 MusicOnlyPlayback.settle(video.videoId)
-            } else if (audio != com.music.bitchord.data.YtMusicRepository.cachedAudioVersion(video.videoId)) {
+            } else if (audio != (null as Song?)) {
                 // An addon match, not the repository's own answer: keep it so
                 // the next queue conversion and a manual switch reuse the row.
-                com.music.bitchord.data.YtMusicRepository.rememberAudioVersion(video.videoId, audio)
+                
             }
             val live = player ?: return@launch
             convertVideosAround(live)
@@ -8133,7 +8099,7 @@ class PlaybackService : MediaLibraryService() {
     private suspend fun resolveMusicOnly(video: Song): Song? {
         val hasAddons = SourceRegistry.activeForPlayback().any { it.kind == SourceKind.ADDON }
         if (!hasAddons) {
-            return runCatching { com.music.bitchord.data.YtMusicRepository.resolveAudio(video) }.getOrNull()
+            return null as Song?
         }
         return coroutineScope {
             val target = TrackMatcher.targetOf(video)
@@ -8141,7 +8107,7 @@ class PlaybackService : MediaLibraryService() {
                 runCatching { SourceResolver.addonAudioFor(target) }.getOrNull()
             }
             val youtube = async(Dispatchers.IO + TrackLog.about(video.videoId)) {
-                runCatching { com.music.bitchord.data.YtMusicRepository.resolveAudio(video) }.getOrNull()
+                null as Song?
             }
             val addonFirst = select<Boolean> {
                 addon.onAwait { true }
@@ -8188,7 +8154,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun applyMusicOnly(exoPlayer: ExoPlayer, index: Int, item: MediaItem, video: Song, audio: Song) {
         TrackLog.d("BitChord", "music-only: playing '${audio.title}' (${audio.videoId})", about = video.videoId)
-        com.music.bitchord.data.YtMusicRepository.rememberVideoVersion(audio.videoId, video)
+        
         val replacement = QueueShuffle.withQueueMetadata(
             audio.asMusicOnlyOf(video).toMediaItem(),
             newCanonicalIndex = item.canonicalIndex,
@@ -8205,8 +8171,7 @@ class PlaybackService : MediaLibraryService() {
         exoPlayer.replaceMediaItem(index, replacement)
         // A queue restored paused part-way through a video resumes where it was.
         if (position > 0L) {
-            val mapped = com.music.bitchord.data.YtMusicRepository.versionTimeMap(video.videoId, audio.videoId)?.map(position) ?: position
-            exoPlayer.seekTo(exoPlayer.currentMediaItemIndex, mapped.coerceAtLeast(0L))
+            exoPlayer.seekTo(exoPlayer.currentMediaItemIndex, position.coerceAtLeast(0L))
         }
     }
 
@@ -8369,7 +8334,7 @@ class PlaybackService : MediaLibraryService() {
                 if (player != null && player.isPlaying) {
                     lastPositionSeconds = player.currentPosition / 1000
                     player.currentMediaItem?.mediaId?.let {
-                        PlaybackTracker.onProgress(it, lastPositionSeconds)
+                        
                     }
                     // The device's own listening record — see [ListeningRecorder],
                     // which counts wall-clock time between ticks rather than
@@ -9206,7 +9171,7 @@ class PlaybackService : MediaLibraryService() {
             AudioOutputStatus.current.value.routeKind == AudioRouting.Kind.PHONE
         ) return null
         val id = mediaId?.takeIf { it.isNotBlank() } ?: return null
-        val loudnessDb = StreamResolver.loudnessDbFor(id) ?: return null
+        val loudnessDb = (null as Float?) ?: return null
         return (-loudnessDb * 100.0).roundToInt().coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
     }
 
@@ -9233,7 +9198,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun publishLoudnessFor(mediaId: String?) {
         val gainMb = loudnessGainMb(mediaId)
-        val lufs = mediaId?.takeIf { it.isNotBlank() }?.let(StreamResolver::loudnessDbFor)
+        val lufs = (null as Float?)
         if (gainMb == null || lufs == null) {
             AudioOutputStatus.publishLoudness(gainDb = null, lufs = null)
         } else {
@@ -9253,7 +9218,7 @@ class PlaybackService : MediaLibraryService() {
     private fun scheduleLoudnessRetry(mediaId: String?) {
         loudnessRetryJob?.cancel()
         val id = mediaId?.takeIf { it.isNotBlank() } ?: return
-        if (StreamResolver.loudnessDbFor(id) != null) return
+        if ((null as Float?) != null) return
         loudnessRetryJob = scope.launch {
             delay(LOUDNESS_RETRY_MS)
             if (player?.currentMediaItem?.mediaId == id) publishLoudnessFor(id)
@@ -9759,18 +9724,6 @@ class PlaybackService : MediaLibraryService() {
         smartBufferUri = null
         trackAnalyzer.release()
         loudnessRetryJob?.cancel()
-        // The YouTube Music history entry for whatever was playing, closed out
-        // on the same terms as the ListenBrainz submit below: a swipe-away never
-        // fires STATE_ENDED, and the tracker's own scope outlives this service,
-        // so the ping still goes out after the service scope is cancelled.
-        PlaybackTracker.onPlaybackFinished(
-            player?.currentPosition?.div(1000) ?: lastPositionSeconds,
-        )
-        // Also the last chance to close out the track that was playing — a
-        // swipe-away or stop never fires STATE_ENDED, so the session would
-        // otherwise end with an un-scrobbled song. This must not ride on the
-        // service scope: it is cancelled a few lines down, and the request
-        // should still reach ListenBrainz.
         val lastSong = listenBrainzSong
         if (lastSong != null && listenBrainzStartMs > 0L) {
             val lbEnabled =
@@ -10900,7 +10853,7 @@ class PlaybackService : MediaLibraryService() {
                 // Empty when nothing has played, which is how it knows to show no card.
                 MEDIA_RESUME_ID -> listOfNotNull(resumeItem())
                 // Recent is the account's listening history: nothing to show signed out.
-                MEDIA_RECENTS_ID -> if (com.music.bitchord.data.innertube.Innertube.identity == null) {
+                MEDIA_RECENTS_ID -> if ((if (SpotifyRepository.ready.value) "spotify" else null) == null) {
                     listOf(createLoginPromptItem()).also { promptSignIn() }
                 } else {
                     val snapshot = snapshotRecents()
@@ -10912,11 +10865,11 @@ class PlaybackService : MediaLibraryService() {
                         }
                         snapshot
                     } else {
-                        val asked = com.music.bitchord.data.innertube.Innertube.identity
-                        cachedRecentsSongs() ?: if (asked != com.music.bitchord.data.innertube.Innertube.identity && com.music.bitchord.data.innertube.Innertube.identity != null) cachedRecentsSongs() else null
+                        val asked = (if (SpotifyRepository.ready.value) "spotify" else null)
+                        cachedRecentsSongs() ?: if (asked != (if (SpotifyRepository.ready.value) "spotify" else null) && (if (SpotifyRepository.ready.value) "spotify" else null) != null) cachedRecentsSongs() else null
                     }
                     songs?.forEach { songCache[it.videoId] = it }
-                    if (songs == null && com.music.bitchord.data.innertube.Innertube.identity == null) listOf(createLoginPromptItem()).also { promptSignIn() }
+                    if (songs == null && (if (SpotifyRepository.ready.value) "spotify" else null) == null) listOf(createLoginPromptItem()).also { promptSignIn() }
                     else if (songs == null) listOf(loadFailedItem(parentId)) else if (songs.isNotEmpty()) autoBrowseItems(songs, QueueSource(getString(R.string.shelf_recents), PlaybackSourceType.BROWSE, parentId)) else listOf(
                         createInfoItem(
                             "msg:empty_recents",
@@ -10935,8 +10888,8 @@ class PlaybackService : MediaLibraryService() {
                         }
                         snapshot
                     } else {
-                        val asked = com.music.bitchord.data.innertube.Innertube.identity
-                        val fetched = cachedQuickPicksSongs() ?: if (asked != com.music.bitchord.data.innertube.Innertube.identity) cachedQuickPicksSongs() else null
+                        val asked = (if (SpotifyRepository.ready.value) "spotify" else null)
+                        val fetched = cachedQuickPicksSongs() ?: if (asked != (if (SpotifyRepository.ready.value) "spotify" else null)) cachedQuickPicksSongs() else null
                         if (fetched == null) {
                             // Showing a fallback: try once more after the failure memo, and
                             // put real picks in place if the signal has come back.
@@ -10962,7 +10915,7 @@ class PlaybackService : MediaLibraryService() {
                     if (songs.isNotEmpty()) autoBrowseItems(songs, QueueSource(getString(R.string.shelf_quick_picks), PlaybackSourceType.BROWSE, parentId)) else listOf(loadFailedItem(parentId))
                 }
                 MEDIA_LIKED_ID -> {
-                    if (com.music.bitchord.data.innertube.Innertube.identity == null) {
+                    if ((if (SpotifyRepository.ready.value) "spotify" else null) == null) {
                         listOf(createLoginPromptItem()).also { promptSignIn() }
                     } else {
                         val snapshot = snapshotLiked()
@@ -10978,19 +10931,19 @@ class PlaybackService : MediaLibraryService() {
                             }
                             snapshot
                         } else {
-                            val asked = com.music.bitchord.data.innertube.Innertube.identity
-                            (cachedLikedSongs() ?: if (asked != com.music.bitchord.data.innertube.Innertube.identity && com.music.bitchord.data.innertube.Innertube.identity != null) cachedLikedSongs() else null).also {
+                            val asked = (if (SpotifyRepository.ready.value) "spotify" else null)
+                            (cachedLikedSongs() ?: if (asked != (if (SpotifyRepository.ready.value) "spotify" else null) && (if (SpotifyRepository.ready.value) "spotify" else null) != null) cachedLikedSongs() else null).also {
                                 page = cachedLikedPage
                                 pageCookie = cachedLikedCookie
                             }
                         }
                         songs?.forEach { songCache[it.videoId] = it }
-                        if (songs == null && com.music.bitchord.data.innertube.Innertube.identity == null) {
+                        if (songs == null && (if (SpotifyRepository.ready.value) "spotify" else null) == null) {
                             listOf(createLoginPromptItem()).also { promptSignIn() }
                         } else if (songs == null) {
                             listOf(loadFailedItem(parentId))
                         } else if (songs.isNotEmpty()) {
-                            if (pageCookie != com.music.bitchord.data.innertube.Innertube.identity) listOf(unavailableItem(parentId))
+                            if (pageCookie != (if (SpotifyRepository.ready.value) "spotify" else null)) listOf(unavailableItem(parentId))
                             else autoBrowseItems(
                                 page?.songs ?: songs,
                                 QueueSource(getString(R.string.auto_liked), PlaybackSourceType.BROWSE, SpotifyRepository.LIKED_MUSIC),
@@ -11021,7 +10974,7 @@ class PlaybackService : MediaLibraryService() {
                     )
                 }
                 MEDIA_PLAYLISTS_ID -> {
-                    if (com.music.bitchord.data.innertube.Innertube.identity == null) {
+                    if ((if (SpotifyRepository.ready.value) "spotify" else null) == null) {
                         listOf(createLoginPromptItem()).also { promptSignIn() }
                     } else {
                         val snapshot = snapshotPlaylistCards()
@@ -11033,10 +10986,10 @@ class PlaybackService : MediaLibraryService() {
                             }
                             snapshot
                         } else {
-                            val asked = com.music.bitchord.data.innertube.Innertube.identity
-                            cachedPlaylistCards() ?: if (asked != com.music.bitchord.data.innertube.Innertube.identity && com.music.bitchord.data.innertube.Innertube.identity != null) cachedPlaylistCards() else null
+                            val asked = (if (SpotifyRepository.ready.value) "spotify" else null)
+                            cachedPlaylistCards() ?: if (asked != (if (SpotifyRepository.ready.value) "spotify" else null) && (if (SpotifyRepository.ready.value) "spotify" else null) != null) cachedPlaylistCards() else null
                         }
-                        if (playlists == null && com.music.bitchord.data.innertube.Innertube.identity == null) {
+                        if (playlists == null && (if (SpotifyRepository.ready.value) "spotify" else null) == null) {
                             listOf(createLoginPromptItem()).also { promptSignIn() }
                         } else if (playlists == null) {
                             listOf(loadFailedItem(parentId))
@@ -11092,7 +11045,7 @@ class PlaybackService : MediaLibraryService() {
                         parentId.startsWith("playlist:") || parentId.startsWith("browse:") -> {
                             val id = parentId.substringAfter(':')
                             val browseId = if (parentId.startsWith("playlist:")) "VL$id" else id
-                            val cookie = com.music.bitchord.data.innertube.Innertube.identity
+                            val cookie = (if (SpotifyRepository.ready.value) "spotify" else null)
                             val (songPage, artistName) = browsePage(id, browseId)
                             val rows = songPage?.let {
                                 it.songs.forEach { song -> songCache[song.videoId] = song }
@@ -11419,7 +11372,7 @@ class PlaybackService : MediaLibraryService() {
                 }
                 require(!context.page.songs[index].isUnresolvedSpotify) { "Selected track is unavailable" }
                 val bounded = withContext(Dispatchers.Main) {
-                    if (context.cookie != null && context.cookie != com.music.bitchord.data.innertube.Innertube.identity) throw ExpiredBrowseContextException()
+                    if (context.cookie != null && context.cookie != (if (SpotifyRepository.ready.value) "spotify" else null)) throw ExpiredBrowseContextException()
                     // As the phone's playlist Shuffle button: shuffle on, for the queue about to start.
                     if (shuffleAll) QueueShuffle.enableForNextQueue()
                     if (CastController.state.value.casting || castPlayback.active) return@withContext null
@@ -11498,7 +11451,7 @@ class PlaybackService : MediaLibraryService() {
             val row = requireNotNull(parseAutoBrowseRowId(mediaId)) { "Invalid browse id" }
             val context = synchronized(autoBrowseContexts) { autoBrowseContexts[row.token] }
             if (context == null) throw ExpiredBrowseContextException()
-            if (context.cookie != null && context.cookie != com.music.bitchord.data.innertube.Innertube.identity) throw ExpiredBrowseContextException()
+            if (context.cookie != null && context.cookie != (if (SpotifyRepository.ready.value) "spotify" else null)) throw ExpiredBrowseContextException()
             val index = row.index
             require(index in context.page.songs.indices) { "Invalid browse index" }
             return context to index
@@ -11527,7 +11480,7 @@ class PlaybackService : MediaLibraryService() {
             val token = requireNotNull(parseAutoShuffleId(mediaId)) { "Invalid shuffle id" }.first
             val context = synchronized(autoBrowseContexts) { autoBrowseContexts[token] }
                 ?: throw ExpiredBrowseContextException()
-            if (context.cookie != null && context.cookie != com.music.bitchord.data.innertube.Innertube.identity) throw ExpiredBrowseContextException()
+            if (context.cookie != null && context.cookie != (if (SpotifyRepository.ready.value) "spotify" else null)) throw ExpiredBrowseContextException()
             val index = shuffleStartIndex(context.page.songs) ?: throw NothingToPlayException()
             return context to index
         }
@@ -11848,23 +11801,23 @@ class PlaybackService : MediaLibraryService() {
             .onEach { songCache[it.videoId] = it }
     }
 
-    private val browsePages = ShortLivedCache<String, Pair<com.music.bitchord.data.YtMusicRepository.SongPage, String?>>(
+    private val browsePages = ShortLivedCache<String, Pair<com.music.bitchord.data.model.SongPage, String?>>(
         ttlMs = 60_000L,
         maxEntries = 8,
         now = SystemClock::elapsedRealtime,
     )
 
     /** [fetchBrowsePage], served again for a minute: the car often goes back and reopens a list. */
-    private suspend fun browsePage(id: String, browseId: String = id): Pair<com.music.bitchord.data.YtMusicRepository.SongPage?, String?> {
+    private suspend fun browsePage(id: String, browseId: String = id): Pair<com.music.bitchord.data.model.SongPage?, String?> {
         // Keyed by account too, so a switch never shows the last account's list (VLLM, private
         // playlists); and only kept if the account didn't change during the fetch.
-        val identity = com.music.bitchord.data.innertube.Innertube.identity
+        val identity = (if (SpotifyRepository.ready.value) "spotify" else null)
         val key = "$identity|$id|$browseId"
         browsePages.get(key)?.let { return it }
         val (page, artistName, complete) = fetchBrowsePage(id, browseId)
         // A blip's empty page or an artist's top-songs fallback is worth retrying on the next open.
         if (complete && page != null && page.songs.isNotEmpty() &&
-            identity == com.music.bitchord.data.innertube.Innertube.identity
+            identity == (if (SpotifyRepository.ready.value) "spotify" else null)
         ) {
             browsePages.put(key, page to artistName)
         }
@@ -11876,7 +11829,7 @@ class PlaybackService : MediaLibraryService() {
      * an artist; a null page when it didn't load in time.
      */
     /** The page, the artist's name for an artist, and false when the page is only a fallback. */
-    private suspend fun fetchBrowsePage(id: String, browseId: String): Triple<com.music.bitchord.data.YtMusicRepository.SongPage?, String?, Boolean> {
+    private suspend fun fetchBrowsePage(id: String, browseId: String): Triple<com.music.bitchord.data.model.SongPage?, String?, Boolean> {
         var artistName: String? = null
         var complete = true
         val page = withTimeoutOrNull(2500L) {
@@ -11888,7 +11841,7 @@ class PlaybackService : MediaLibraryService() {
                 landing.moreSongsBrowseId
                     ?.let { withTimeoutOrNull(1500L) { SpotifyRepository.browseSongs(it).getOrNull() } }
                     ?.takeIf { it.songs.isNotEmpty() }
-                    ?: com.music.bitchord.data.YtMusicRepository.SongPage(landing.songs, null).also { complete = false }
+                    ?: com.music.bitchord.data.model.SongPage(landing.songs, null).also { complete = false }
             } else {
                 SpotifyRepository.browseSongs(browseId).getOrNull()
                     ?: if (browseId != id) SpotifyRepository.browseSongs(id).getOrNull() else null
@@ -11961,7 +11914,7 @@ class PlaybackService : MediaLibraryService() {
         return Song(
             videoId = id,
             title = title,
-            artist = InnertubeParser.artistFromSubtitle(subtitle),
+            artist = subtitle.orEmpty(),
             thumbnailUrl = thumbnailUrl,
         )
     }

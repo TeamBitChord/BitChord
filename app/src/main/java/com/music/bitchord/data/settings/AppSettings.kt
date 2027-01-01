@@ -15,7 +15,6 @@ import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.scrobbling.ScrobbleRetry
 import com.music.bitchord.data.canvas.SpotifyToken
-import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.proxy.ProxyConfig
 import com.music.bitchord.data.proxy.ProxyProtocol
 import com.music.bitchord.data.proxy.ProxyRouter
@@ -1713,8 +1712,6 @@ object AppSettings {
     fun setYoutubePremiumAudio(value: Boolean) {
         youtubePremiumAudio.value = value
         prefs.edit().putBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, value).apply()
-        // Remembered URLs were picked under the old route; the next play asks again.
-        StreamResolver.forgetResolved()
     }
 
     fun setSpatialAudio(value: Boolean) {

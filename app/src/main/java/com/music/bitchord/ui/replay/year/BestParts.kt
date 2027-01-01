@@ -2,7 +2,6 @@ package com.music.bitchord.ui.replay.year
 
 import android.content.Context
 import android.util.Log
-import com.music.bitchord.data.innertube.Innertube
 import com.music.bitchord.data.lyrics.EmbeddedLyrics
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsRepository
@@ -89,20 +88,7 @@ object BestParts {
             val fresh = now - kept.fetchedAt < if (heat != null) MONTH_MS else WEEK_MS
             if (fresh) return heat
         }
-        val answer = withTimeoutOrNull(HEATMAP_TIMEOUT_MS) {
-            try {
-                Innertube.webNext(id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.d(TAG, "no heatmap answer for $id: ${e.message}")
-                null
-            }
-        } ?: return stored[id]?.heatmap() // Stale beats nothing when the network won't answer.
-        val heat = BestPart.parseHeatmap(answer)
-        stored[id] = StoredHeat(heat?.segmentMs ?: 0L, heat?.intensity.orEmpty(), now)
-        save()
-        return heat
+        return stored[id]?.heatmap()
     }
 
     // ── The words ───────────────────────────────────────────────────────────
