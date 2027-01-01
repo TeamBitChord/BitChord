@@ -1813,6 +1813,23 @@ fun SettingsScreen(
                     onClick = { if (lockScreenPlayer) AppSettings.setLockScreenTallArtwork(!lockScreenTallArtwork) },
                 )
             }
+            val volumeBarTitle = stringResource(R.string.lock_screen_volume_bar)
+            row(volumeBarTitle, "volume", "slider", "lock screen") {
+                val volumeBar by AppSettings.lockScreenVolumeBar.collectAsStateWithLifecycle()
+                SettingsRow(
+                    icon = SfIcons.VolumeUp,
+                    title = volumeBarTitle,
+                    subtitle = stringResource(R.string.lock_screen_volume_bar_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = volumeBar,
+                            onCheckedChange = AppSettings::setLockScreenVolumeBar,
+                            enabled = lockScreenPlayer,
+                        )
+                    },
+                    onClick = { if (lockScreenPlayer) AppSettings.setLockScreenVolumeBar(!volumeBar) },
+                )
+            }
             val lockScreenQuickActionsTitle = stringResource(R.string.lock_screen_quick_actions)
             row(lockScreenQuickActionsTitle, "flashlight", "torch", "camera", "lock screen") {
                 SettingsRow(

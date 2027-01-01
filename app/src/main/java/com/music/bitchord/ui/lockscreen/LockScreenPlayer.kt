@@ -1007,7 +1007,10 @@ private fun MediaCard(
     val liked = if (deviceLikes) song.localUri?.let { it in offlineLiked } == true
         else likeOverrides[song.videoId] == LikeStatus.LIKE
 
+    val volumeBar by AppSettings.lockScreenVolumeBar.collectAsStateWithLifecycle()
+
     LockScreenNowPlaying(
+        volumeBar = volumeBar,
         song = song,
         isPlaying = isPlaying,
         isLoading = isLoading,

@@ -559,6 +559,9 @@ object AppSettings {
     /** Crop a still cover to a tall 3:4 on the lock screen rather than showing it square. */
     val lockScreenTallArtwork = MutableStateFlow(true)
 
+    /** A volume slider in the lock screen's player card. */
+    val lockScreenVolumeBar = MutableStateFlow(false)
+
     /** The flashlight and camera buttons under the lock screen player's card. */
     val lockScreenQuickActions = MutableStateFlow(true)
 
@@ -1324,6 +1327,7 @@ object AppSettings {
         lockScreenLargeClock.value = prefs.getBoolean(KEY_LOCK_SCREEN_LARGE_CLOCK, true)
         lockScreenAnimatedArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_ANIMATED_ARTWORK, true)
         lockScreenTallArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_TALL_ARTWORK, true)
+        lockScreenVolumeBar.value = prefs.getBoolean(KEY_LOCK_SCREEN_VOLUME_BAR, false)
         lockScreenQuickActions.value = prefs.getBoolean(KEY_LOCK_SCREEN_QUICK_ACTIONS, true)
         lockScreenKeepAwake.value = prefs.getBoolean(KEY_LOCK_SCREEN_KEEP_AWAKE, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
@@ -1846,6 +1850,11 @@ object AppSettings {
     fun setLockScreenTallArtwork(value: Boolean) {
         lockScreenTallArtwork.value = value
         prefs.edit().putBoolean(KEY_LOCK_SCREEN_TALL_ARTWORK, value).apply()
+    }
+
+    fun setLockScreenVolumeBar(value: Boolean) {
+        lockScreenVolumeBar.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_VOLUME_BAR, value).apply()
     }
 
     fun setLockScreenQuickActions(value: Boolean) {
@@ -2893,6 +2902,7 @@ object AppSettings {
     private const val KEY_LOCK_SCREEN_LARGE_CLOCK = "lock_screen_large_clock"
     private const val KEY_LOCK_SCREEN_ANIMATED_ARTWORK = "lock_screen_animated_artwork"
     private const val KEY_LOCK_SCREEN_TALL_ARTWORK = "lock_screen_tall_artwork"
+    private const val KEY_LOCK_SCREEN_VOLUME_BAR = "lock_screen_volume_bar"
     private const val KEY_LOCK_SCREEN_QUICK_ACTIONS = "lock_screen_quick_actions"
     private const val KEY_LOCK_SCREEN_KEEP_AWAKE = "lock_screen_keep_awake"
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
