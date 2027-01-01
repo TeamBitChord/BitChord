@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.lockscreen
 
+import android.widget.Toast
+import androidx.compose.foundation.gestures.detectTapGestures
 import android.os.Build
 import android.os.Bundle
 import android.text.format.DateFormat
@@ -248,10 +250,27 @@ internal fun LockScreenPlayer(
         lift.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 380f))
     }
 
+    val doubleTapLock by AppSettings.lockScreenDoubleTapLock.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .then(
+                if (doubleTapLock) {
+                    Modifier.pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (!ScreenOffService.lockScreen()) {
+                                    Toast.makeText(context, R.string.lock_screen_double_tap_permission_subtitle, Toast.LENGTH_LONG).show()
+                                }
+                            },
+                        )
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .pointerInput(unlockPx) {
                 // Anywhere on the screen, as long as the drag is mostly upward
                 // and nothing under it (the scrubber) has taken it first.
@@ -1038,6 +1057,8 @@ private fun MediaCard(
         onToggleLyrics = onToggleLyrics,
         swipe = swipe,
         modifier = modifier
+            // The card is not an empty spot: a double tap on it doesn't lock.
+            .pointerInput(Unit) { detectTapGestures { } }
             .clip(CardShape)
             .lockGlass(haze, cardGlassStyle)
             .border(0.8.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.12f))), CardShape)

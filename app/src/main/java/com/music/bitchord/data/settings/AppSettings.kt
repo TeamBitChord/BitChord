@@ -565,6 +565,9 @@ object AppSettings {
     /** Keep the screen on for as long as the lock screen player shows. */
     val lockScreenKeepAwake = MutableStateFlow(false)
 
+    /** A double tap on an empty spot of the lock screen turns the screen off. */
+    val lockScreenDoubleTapLock = MutableStateFlow(false)
+
     /** Freezes the main player's mesh gradient instead of letting it drift/crossfade. */
     val reduceAnimation = MutableStateFlow(false)
 
@@ -1326,6 +1329,7 @@ object AppSettings {
         lockScreenTallArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_TALL_ARTWORK, true)
         lockScreenQuickActions.value = prefs.getBoolean(KEY_LOCK_SCREEN_QUICK_ACTIONS, true)
         lockScreenKeepAwake.value = prefs.getBoolean(KEY_LOCK_SCREEN_KEEP_AWAKE, false)
+        lockScreenDoubleTapLock.value = prefs.getBoolean(KEY_LOCK_SCREEN_DOUBLE_TAP, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
@@ -1856,6 +1860,11 @@ object AppSettings {
     fun setLockScreenKeepAwake(value: Boolean) {
         lockScreenKeepAwake.value = value
         prefs.edit().putBoolean(KEY_LOCK_SCREEN_KEEP_AWAKE, value).apply()
+    }
+
+    fun setLockScreenDoubleTapLock(value: Boolean) {
+        lockScreenDoubleTapLock.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_DOUBLE_TAP, value).apply()
     }
 
     fun setThemeMode(value: ThemeMode) {
@@ -2895,6 +2904,7 @@ object AppSettings {
     private const val KEY_LOCK_SCREEN_TALL_ARTWORK = "lock_screen_tall_artwork"
     private const val KEY_LOCK_SCREEN_QUICK_ACTIONS = "lock_screen_quick_actions"
     private const val KEY_LOCK_SCREEN_KEEP_AWAKE = "lock_screen_keep_awake"
+    private const val KEY_LOCK_SCREEN_DOUBLE_TAP = "lock_screen_double_tap"
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
     private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
