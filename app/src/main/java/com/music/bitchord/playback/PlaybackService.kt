@@ -2474,6 +2474,9 @@ class PlaybackService : MediaLibraryService() {
         // whose queue is already restored.
         CastController.ensureStarted(this)
         CastController.attach(castPlayback)
+        com.music.bitchord.playback.spotify.SpotifyPlaybackManager.init(this) { items, index, pos ->
+            switchToExoPlayer(items, index, pos)
+        }
     }
 
     /**
@@ -2511,7 +2514,9 @@ class PlaybackService : MediaLibraryService() {
         cast = speakers,
         onShuffleRequest = ::toggleShuffleFromSession,
         onLockedRefusal = ::reportPartyLocked,
-    ) { lastPublishedSubtitle }
+        onSpotifyMediaItems = ::switchToSpotifyPlayer,
+        getSubtitle = { lastPublishedSubtitle },
+    )
 
     /**
      * Moves the controller-visible facade to the new deck. MediaSession keeps
@@ -2533,6 +2538,36 @@ class PlaybackService : MediaLibraryService() {
             StableSessionPlayer.running = replacement
             mediaSession?.player = replacement
         }
+    }
+
+    private fun switchToSpotifyPlayer(
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long,
+    ) {
+        val sp = com.music.bitchord.playback.spotify.SpotifyPlaybackManager.spotifyPlayer ?: return
+        player?.pause()
+        player?.clearMediaItems()
+        crossfade?.onSkipRequested()
+        if (sessionFacade?.current !== sp) {
+            sessionFacade?.switchTo(sp)
+        }
+        sp.setMediaItems(mediaItems, startIndex, startPositionMs)
+    }
+
+    private fun switchToExoPlayer(
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long,
+    ) {
+        val p = player ?: return
+        val cf = crossfade ?: return
+        com.music.bitchord.playback.spotify.SpotifyPlaybackManager.stopAllSpotify()
+        if (sessionFacade?.current === com.music.bitchord.playback.spotify.SpotifyPlaybackManager.spotifyPlayer) {
+            switchSessionPlayer(p, cf)
+        }
+        p.setMediaItems(mediaItems, startIndex, startPositionMs)
+        p.prepare()
     }
 
     /**
@@ -9827,6 +9862,7 @@ class PlaybackService : MediaLibraryService() {
         NerdStats.forgetLastSession()
         localBitrateCache.clear()
         measuredBitrateCache.clear()
+        com.music.bitchord.playback.spotify.SpotifyPlaybackManager.release()
         super.onDestroy()
     }
 
@@ -9986,6 +10022,7 @@ class PlaybackService : MediaLibraryService() {
         private val onShuffleRequest: () -> Unit,
         /** A locked listener's action was refused here; tell them why. */
         private val onLockedRefusal: () -> Unit,
+        private val onSpotifyMediaItems: (List<MediaItem>, Int, Long) -> Unit,
         private val getSubtitle: () -> String?,
     ) : ForwardingPlayer(player), CastSink {
 
@@ -10429,6 +10466,11 @@ class PlaybackService : MediaLibraryService() {
         override fun setMediaItems(mediaItems: List<MediaItem>, resetPosition: Boolean) {
             if (refused()) return
             onAutoMixInterruptingIntent()
+            val target = mediaItems.firstOrNull()
+            if (com.music.bitchord.playback.spotify.SpotifyPlaybackManager.isSpotifyItem(target)) {
+                onSpotifyMediaItems(mediaItems, 0, if (resetPosition) 0L else C.TIME_UNSET)
+                return
+            }
             super.setMediaItems(mediaItems, resetPosition)
         }
 
@@ -10439,6 +10481,11 @@ class PlaybackService : MediaLibraryService() {
         ) {
             if (refused()) return
             onAutoMixInterruptingIntent()
+            val target = mediaItems.getOrNull(startIndex.coerceAtLeast(0)) ?: mediaItems.firstOrNull()
+            if (com.music.bitchord.playback.spotify.SpotifyPlaybackManager.isSpotifyItem(target)) {
+                onSpotifyMediaItems(mediaItems, startIndex, startPositionMs)
+                return
+            }
             super.setMediaItems(mediaItems, startIndex, startPositionMs)
         }
 

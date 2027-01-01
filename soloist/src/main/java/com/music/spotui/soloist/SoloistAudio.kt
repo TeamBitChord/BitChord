@@ -1050,7 +1050,7 @@ object SoloistAudio {
         }
     }
 
-    private fun setDuck(factor: Float) {
+    fun setDuck(factor: Float) {
         val wanted = factor.coerceIn(0f, 1f)
         duckFactor = wanted
         synchronized(gate) {

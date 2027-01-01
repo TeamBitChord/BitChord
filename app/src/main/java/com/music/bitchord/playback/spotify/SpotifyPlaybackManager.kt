@@ -1,0 +1,190 @@
+/*
+ * Copyright (C) 2026 BitChord Project
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+package com.music.bitchord.playback.spotify
+
+import android.content.Context
+import android.content.Intent
+import android.os.Looper
+import androidx.annotation.OptIn
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.util.UnstableApi
+import app.myspoti.host.android.MyspotiRuntime
+import com.music.bitchord.data.Http
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.playback.PlaybackService
+import com.music.spotui.soloist.SoloistAudio
+import com.music.spotui.soloist.SoloistEngine
+import com.music.spotui.soloist.SoloistHost
+import com.music.spotui.soloist.SoloistHostRegistry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+
+/**
+ * Coordinates BitChord's Spotify playback transports ([SoloistTransport] and [NativeEngineTransport])
+ * behind a single [SpotifyPlayer] that plugs into [com.music.bitchord.playback.StableSessionPlayer].
+ */
+@OptIn(UnstableApi::class)
+object SpotifyPlaybackManager {
+
+    enum class ActiveEngine {
+        NONE,
+        SOLOIST,
+        NATIVE,
+        EXOPLAYER,
+    }
+
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile private var initialized = false
+    @Volatile private var useSoloist = true
+
+    private var soloistTransport: SoloistTransport? = null
+    private var nativeTransport: NativeEngineTransport? = null
+    private var _spotifyPlayer: SpotifyPlayer? = null
+
+    private val _activeEngine = MutableStateFlow(ActiveEngine.NONE)
+    val activeEngine: StateFlow<ActiveEngine> = _activeEngine.asStateFlow()
+
+    @Volatile var audioProcessorsProvider: () -> Array<AudioProcessor> = { emptyArray() }
+    @Volatile var onSoloistCrossfadeChanged: (() -> Unit)? = null
+
+    val spotifyPlayer: SpotifyPlayer? get() = _spotifyPlayer
+
+    fun isSpotifyMediaId(mediaId: String?): Boolean {
+        if (mediaId.isNullOrBlank()) return false
+        return mediaId.startsWith("spotify:")
+    }
+
+    fun isSpotifyItem(item: MediaItem?): Boolean {
+        if (item == null) return false
+        return isSpotifyMediaId(item.mediaId) || item.localConfiguration?.uri?.scheme == "spotify"
+    }
+
+    @Volatile private var appCtx: Context? = null
+
+    fun init(
+        context: Context,
+        onNonSpotifyItems: ((List<MediaItem>, Int, Long) -> Unit)? = null,
+    ) {
+        if (initialized) return
+        synchronized(this) {
+            if (initialized) return
+            val ctx = context.applicationContext
+            appCtx = ctx
+            MyspotiRuntime.start(ctx)
+
+            SoloistHostRegistry.host = object : SoloistHost {
+                override val speed: Float get() = AppSettings.playbackSpeed.value
+                override val pitch: Float get() = 1.0f
+                override val crossfadeSeconds: Int get() = AppSettings.crossfadeSeconds.value
+                override val effectiveCrossfadeSeconds: Int get() = AppSettings.crossfadeSeconds.value
+                override val autoMixOn: Boolean get() = false
+                override val isSingleTrackRepeating: Boolean
+                    get() = AppSettings.repeatMode.value == Player.REPEAT_MODE_ONE
+                override val isShuffleOn: Boolean get() = AppSettings.shuffleEnabled.value
+                override val cacheTracksEnabled: Boolean get() = false
+                override val mediaCacheMb: Int get() = 0
+
+                override fun newHttpClientBuilder(): OkHttpClient.Builder = Http.client.newBuilder()
+
+                override fun ensurePlaybackServiceStarted(context: Context) {
+                    runCatching {
+                        ContextCompat.startForegroundService(
+                            context,
+                            Intent(context, PlaybackService::class.java),
+                        )
+                    }
+                }
+            }
+
+            val native = NativeEngineTransport(
+                context = ctx,
+                scope = ioScope,
+                audioProcessorsProvider = { audioProcessorsProvider() },
+            )
+            val soloist = SoloistTransport(
+                context = ctx,
+                scope = ioScope,
+                onFallbackNeeded = { reason ->
+                    android.util.Log.w("SpotifyPlaybackManager", "Soloist fallback to native engine: $reason")
+                    useSoloist = false
+                    _activeEngine.value = ActiveEngine.NATIVE
+                    _spotifyPlayer?.startCollecting(native.state)
+                },
+            )
+            nativeTransport = native
+            soloistTransport = soloist
+
+            val player = SpotifyPlayer(
+                context = ctx,
+                looper = Looper.getMainLooper(),
+                scope = mainScope,
+                transport = ::currentTransport,
+                onNonSpotifyItems = onNonSpotifyItems,
+            )
+            player.startCollecting(currentTransport().state)
+            _spotifyPlayer = player
+
+            SoloistEngine.autoStartIfConfigured(ctx)
+            initialized = true
+        }
+    }
+
+    fun currentTransport(): SpotifyTransport {
+        val soloist = soloistTransport
+        val native = nativeTransport
+        val ctx = appCtx
+        return if (useSoloist && soloist != null && ctx != null && SoloistEngine.supported(ctx)) {
+            _activeEngine.value = ActiveEngine.SOLOIST
+            soloist
+        } else {
+            _activeEngine.value = ActiveEngine.NATIVE
+            requireNotNull(native) { "SpotifyPlaybackManager not initialized" }
+        }
+    }
+
+    fun onCrossfadeChanged() {
+        SoloistEngine.syncCrossfadeConfig(
+            seconds = AppSettings.crossfadeSeconds.value,
+            autoMixOn = false,
+        )
+    }
+
+    fun onSpeedOrPitchChanged() {
+        SoloistAudio.applyPlaybackParams()
+        val spd = AppSettings.playbackSpeed.value
+        ioScope.launch {
+            nativeTransport?.setPlaybackParameters(androidx.media3.common.PlaybackParameters(spd))
+        }
+    }
+
+    fun stopAllSpotify() {
+        ioScope.launch {
+            runCatching { soloistTransport?.stop() }
+            runCatching { nativeTransport?.stop() }
+        }
+    }
+
+    fun release() {
+        ioScope.launch {
+            runCatching { soloistTransport?.stop() }
+            runCatching { nativeTransport?.shutdown() }
+        }
+    }
+}
