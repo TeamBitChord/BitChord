@@ -1152,10 +1152,17 @@ object SpotifyRepository {
     }
 
     suspend fun rate(videoId: String, status: LikeStatus): Result<Unit> = call("spotify:rate:$videoId") {
+        val trackUri = SpotifyIds.track(videoId)
         val rawId = SpotifyIds.raw(videoId)
-        val method = if (status == LikeStatus.LIKE) "PUT" else "DELETE"
-        SpotifyApi.restSend(method, "me/tracks", query = mapOf("ids" to rawId), requireUser = true)
-        Unit
+        val add = status == LikeStatus.LIKE
+        mutateLibraryItem(
+            uri = trackUri,
+            add = add,
+            restFallback = {
+                val method = if (add) "PUT" else "DELETE"
+                SpotifyApi.restSend(method, "me/tracks", query = mapOf("ids" to rawId), requireUser = true)
+            },
+        )
     }
 
     suspend fun setLibraryStatus(token: String): Result<Unit> = call("spotify:library:status") {
@@ -1182,7 +1189,13 @@ object SpotifyRepository {
         val rawId = SpotifyIds.raw(playlistId)
         val method = if (saved) "PUT" else "DELETE"
         if (SpotifyIds.isAlbum(playlistId)) {
-            SpotifyApi.restSend(method, "me/albums", query = mapOf("ids" to rawId), requireUser = true)
+            mutateLibraryItem(
+                uri = SpotifyIds.album(rawId),
+                add = saved,
+                restFallback = {
+                    SpotifyApi.restSend(method, "me/albums", query = mapOf("ids" to rawId), requireUser = true)
+                },
+            )
         } else {
             SpotifyApi.restSend(method, "playlists/$rawId/followers", requireUser = true)
         }
@@ -1193,14 +1206,50 @@ object SpotifyRepository {
         call("spotify:follow:$channelId") {
             val rawId = SpotifyIds.raw(channelId)
             val method = if (subscribed) "PUT" else "DELETE"
-            SpotifyApi.restSend(
-                method,
-                "me/following",
-                query = mapOf("type" to "artist", "ids" to rawId),
-                requireUser = true,
+            mutateLibraryItem(
+                uri = SpotifyIds.artist(rawId),
+                add = subscribed,
+                restFallback = {
+                    SpotifyApi.restSend(
+                        method,
+                        "me/following",
+                        query = mapOf("type" to "artist", "ids" to rawId),
+                        requireUser = true,
+                    )
+                },
             )
             Unit
         }
+
+    private suspend fun mutateLibraryItem(
+        uri: String,
+        add: Boolean,
+        restFallback: suspend () -> Unit,
+    ) {
+        val op = if (add) "addToLibrary" else "removeFromLibrary"
+        val hash = if (add) SpotifyHashes.ADD_TO_LIBRARY else SpotifyHashes.REMOVE_FROM_LIBRARY
+        val vars = buildJsonObject {
+            putJsonArray("libraryItemUris") { add(uri) }
+            if (add) put("interactionId", java.util.UUID.randomUUID().toString())
+        }
+        var gqlErr: Throwable? = null
+        val ok = runCatching {
+            SpotifyApi.gql(op, hash, vars, requireUser = true)
+            true
+        }.onFailure { err ->
+            if (err is CancellationException) throw err
+            gqlErr = err
+            Log.w(TAG, "$op failed for $uri: ${err.message}")
+        }.getOrDefault(false)
+        if (ok) return
+
+        try {
+            restFallback()
+        } catch (restErr: Throwable) {
+            if (restErr is CancellationException) throw restErr
+            throw gqlErr ?: restErr
+        }
+    }
 
     // -------------------------------------------------------------------------
     // Playlists CRUD
@@ -1481,14 +1530,34 @@ object SpotifyRepository {
     // Membership Check Helpers
     // -------------------------------------------------------------------------
 
+    private suspend fun checkEntityInLibrary(uri: String): Boolean? = runCatching {
+        val vars = buildJsonObject {
+            putJsonArray("uris") { add(uri) }
+        }
+        val root = SpotifyApi.gql(
+            operation = "areEntitiesInLibrary",
+            hash = SpotifyHashes.ARE_ENTITIES_IN_LIBRARY,
+            variables = vars,
+            requireUser = true,
+        )
+        root["data"]?.jsonObject
+            ?.get("lookup")?.jsonArray
+            ?.firstOrNull()?.jsonObject
+            ?.get("data")?.jsonObject
+            ?.get("saved")?.jsonPrimitive?.booleanOrNull
+    }.getOrNull()
+
     private suspend fun checkTrackSaved(rawTrackId: String): Boolean =
-        booleanArrayFirst("me/tracks/contains", mapOf("ids" to rawTrackId))
+        checkEntityInLibrary(SpotifyIds.track(rawTrackId))
+            ?: booleanArrayFirst("me/tracks/contains", mapOf("ids" to rawTrackId))
 
     private suspend fun checkAlbumSaved(rawAlbumId: String): Boolean =
-        booleanArrayFirst("me/albums/contains", mapOf("ids" to rawAlbumId))
+        checkEntityInLibrary(SpotifyIds.album(rawAlbumId))
+            ?: booleanArrayFirst("me/albums/contains", mapOf("ids" to rawAlbumId))
 
     private suspend fun checkArtistFollowed(rawArtistId: String): Boolean =
-        booleanArrayFirst("me/following/contains", mapOf("type" to "artist", "ids" to rawArtistId))
+        checkEntityInLibrary(SpotifyIds.artist(rawArtistId))
+            ?: booleanArrayFirst("me/following/contains", mapOf("type" to "artist", "ids" to rawArtistId))
 
     private suspend fun checkPlaylistFollowed(rawPlaylistId: String, userId: String): Boolean =
         booleanArrayFirst("playlists/$rawPlaylistId/followers/contains", mapOf("ids" to userId))
