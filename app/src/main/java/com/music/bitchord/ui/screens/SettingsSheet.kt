@@ -651,7 +651,7 @@ fun SettingsScreen(
         // does this minute cost"; these answer "what am I keeping, and when may
         // it be fetched" — and those two questions only make sense read
         // together, which is what puts them side by side here.
-        if (shows(SettingsCategory.DOWNLOADS)) SearchableSettingsGroup(search, header = stringResource(R.string.downloads)) {
+        if (false && shows(SettingsCategory.DOWNLOADS)) SearchableSettingsGroup(search, header = stringResource(R.string.downloads)) {
             val downloadQualityTitle = stringResource(R.string.download_quality)
             row(downloadQualityTitle, "offline", "lossless") {
                 SettingsRow(
@@ -1193,21 +1193,6 @@ fun SettingsScreen(
                     onClick = { AppSettings.setHomeSpeedDial(!homeSpeedDial) },
                 )
             }
-            val replaceVideosTitle = stringResource(R.string.prefer_music_only)
-            row(replaceVideosTitle, "video", "audio", "music video", "convert", "song", "replace", "track") {
-                SettingsRow(
-                    icon = SfIcons.Video,
-                    title = replaceVideosTitle,
-                    subtitle = stringResource(R.string.prefer_music_only_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = preferMusicOnly,
-                            onCheckedChange = AppSettings::setPreferMusicOnly,
-                        )
-                    },
-                    onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
-                )
-            }
             val hideRecentsTitle = stringResource(R.string.hide_recents)
             row(hideRecentsTitle, "recents", "recent", "history", "feed", "home") {
                 SettingsRow(
@@ -1220,21 +1205,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setHideRecents(!hideRecents) },
-                )
-            }
-            val hideHomeVideosTitle = stringResource(R.string.hide_home_videos)
-            row(hideHomeVideosTitle, "video", "music video", "feed", "home") {
-                SettingsRow(
-                    icon = SfIcons.VisibilityOff,
-                    title = hideHomeVideosTitle,
-                    subtitle = stringResource(R.string.hide_home_videos_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = hideHomeVideos,
-                            onCheckedChange = AppSettings::setHideHomeVideos,
-                        )
-                    },
-                    onClick = { AppSettings.setHideHomeVideos(!hideHomeVideos) },
                 )
             }
             val hideTopPicksTitle = stringResource(R.string.hide_top_picks)
@@ -1277,21 +1247,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setHideHomeChips(!hideHomeChips) },
-                )
-            }
-            val squareVideoThumbnailsTitle = stringResource(R.string.square_video_thumbnails)
-            row(squareVideoThumbnailsTitle, "video", "thumbnail", "cover", "artwork", "player") {
-                SettingsRow(
-                    icon = SfIcons.Apps,
-                    title = squareVideoThumbnailsTitle,
-                    subtitle = stringResource(R.string.square_video_thumbnails_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = squareVideoThumbnails,
-                            onCheckedChange = AppSettings::setSquareVideoThumbnails,
-                        )
-                    },
-                    onClick = { AppSettings.setSquareVideoThumbnails(!squareVideoThumbnails) },
                 )
             }
         }
@@ -2354,6 +2309,24 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+            val driveDebugTitle = "Copy Spotify drive debug log"
+            row(driveDebugTitle, "spotify", "thermal", "drive", "debug", "log", divided = false) {
+                SettingsRow(
+                    icon = SfIcons.Info,
+                    title = driveDebugTitle,
+                    subtitle = "Thermal status, active engine, restarts and stalls",
+                    onClick = {
+                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(
+                            android.content.ClipData.newPlainText(
+                                "Spotify Drive Debug Log",
+                                com.music.bitchord.playback.spotify.ThermalAndPowerManager.dumpReport(),
+                            ),
+                        )
+                        Toast.makeText(context, "Copied Spotify drive debug log", Toast.LENGTH_SHORT).show()
+                    },
+                )
             }
         }
 

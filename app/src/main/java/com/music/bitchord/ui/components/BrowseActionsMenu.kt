@@ -203,7 +203,7 @@ fun BrowseActionsMenu(
                 stringResource(R.string.add_to_queue),
                 onClick = onAddToQueue,
             )
-            onDownloadAll?.let { download ->
+            if (target.browseId?.startsWith("spotify:") != true) onDownloadAll?.let { download ->
                 // Saying which of the three it is, rather than offering the same row
                 // whatever the state — this is where a release is asked for now that
                 // its page's header spends that spot on the search, and a menu that

@@ -62,7 +62,11 @@ object SongInfoRepository {
     }
 
     suspend fun load(song: Song): SongInfo = withContext(Dispatchers.IO) {
-        if (song.localUri != null || !Regex("[A-Za-z0-9_-]{11}").matches(song.videoId)) {
+        if (song.localUri != null) {
+            return@withContext SongInfo(album = song.albumName)
+        }
+        CatalogBridge.impl?.songInfo(song)?.let { return@withContext it }
+        if (!Regex("[A-Za-z0-9_-]{11}").matches(song.videoId)) {
             return@withContext SongInfo(album = song.albumName)
         }
         val statistics = async {
@@ -86,7 +90,7 @@ object SongInfoRepository {
         var year: String? = null
         val release = attempt {
             val linked = if (song.albumId == null) {
-                YtMusicRepository.trackLinks(song.videoId).getOrThrow()
+                (CatalogBridge.impl?.trackLinks(song.videoId) ?: YtMusicRepository.trackLinks(song.videoId)).getOrThrow()
             } else song
             album = album ?: linked.albumName
             linked.albumId?.let { id ->

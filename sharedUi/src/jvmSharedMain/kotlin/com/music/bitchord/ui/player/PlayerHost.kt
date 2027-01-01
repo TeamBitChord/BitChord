@@ -192,6 +192,8 @@ interface PlayerHost {
      * The picked lines, drawn as a picture this platform can write out and send.
      * Absent, and so never called, where [lyricsShareAvailable] is false.
      */
+    val lyricsFrameIntervalMs: Long get() = 0L
+
     @Composable
     fun LyricsShareSheet(hazeState: HazeState, request: LyricsShareRequest, onDismiss: () -> Unit) = Unit
 }
@@ -238,6 +240,7 @@ internal fun MusicVideoSurface(
 
 private val NoWatch = MutableStateFlow(WatchOutputUi())
 private val NoConnect = MutableStateFlow(emptyList<ConnectOutputUi>())
+private val NoSpotifyKaraoke = MutableStateFlow(false)
 
 /** A PC running BitChord, as the output drawer draws it. */
 data class ConnectOutputUi(
@@ -360,6 +363,8 @@ interface PlayerSettingsSource {
     val karaokeStatus: StateFlow<KaraokeStatus>
     /** This device can't run Karaoke at all. */
     val karaokeUnsupported: StateFlow<Boolean>
+    /** Current track is a Spotify stream, where vocal masks are not available. */
+    val karaokeSpotifyDisabled: StateFlow<Boolean> get() = NoSpotifyKaraoke
     /** Karaoke here finds the vocals alone: the phone is too slow (or short of memory) for the four stems. */
     val karaokeVocalsOnly: StateFlow<Boolean>
 

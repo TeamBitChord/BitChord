@@ -134,7 +134,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.bitchord.auth.DiscordLoginScreen
 import com.music.bitchord.auth.SpotifyLoginScreen
 import com.music.bitchord.auth.WebSessionMode
-import com.music.bitchord.auth.YtMusicLoginScreen
 import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.listentogether.JamInviteLink
@@ -328,7 +327,7 @@ import com.music.bitchord.ui.components.WebDavConflictAlert
 import com.music.bitchord.ui.components.FieldConfig
 import com.music.bitchord.ui.icons.BitChordIcons
 import androidx.media3.common.Player
-import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.spotify.SpotifyRepository
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
@@ -925,7 +924,7 @@ private fun BitChordApp(
         val loaded = homeState as? UiState.Success
         if (loaded != null && (hideHomeVideos || hideRecents)) {
             var shelves = loaded.data
-            if (hideRecents) shelves = shelves.filterNot { it.title == YtMusicRepository.RECENT_TITLE }
+            if (hideRecents) shelves = shelves.filterNot { it.title == SpotifyRepository.RECENT_TITLE }
             if (hideHomeVideos) shelves = shelves.withoutVideos()
             UiState.Success(shelves)
         } else {
@@ -1502,7 +1501,7 @@ private fun BitChordApp(
         if (pauseWhileResolving) c.pause()
         try {
             TrackLog.d("Player", "audio switch requested for '${song.title}'", song.videoId)
-            val audio = runCatching { YtMusicRepository.resolveAudio(song) }.getOrNull()
+            val audio = runCatching { com.music.bitchord.data.YtMusicRepository.resolveAudio(song) }.getOrNull()
             val stillCurrent = c.currentMediaItemIndex == index &&
                 c.currentMediaItem?.mediaId == song.videoId
 
@@ -1535,7 +1534,7 @@ private fun BitChordApp(
             )
             if (!holdUntilAligned ||
                 VersionAudioAligner.getCachedOffsetMs(song.videoId, target.videoId) != null ||
-                YtMusicRepository.versionTimeMap(song.videoId, target.videoId) != null
+                com.music.bitchord.data.YtMusicRepository.versionTimeMap(song.videoId, target.videoId) != null
             ) {
                 optimisticVersionSong = target
             }
@@ -1576,7 +1575,7 @@ private fun BitChordApp(
         if (pauseWhileResolving) c.pause()
         try {
             TrackLog.d("Player", "video switch requested for '${song.title}'", song.videoId)
-            val video = runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()
+            val video = runCatching { com.music.bitchord.data.YtMusicRepository.resolveVideo(song) }.getOrNull()
             val stillCurrent = c.currentMediaItemIndex == index &&
                 c.currentMediaItem?.mediaId == song.videoId
 
@@ -1608,7 +1607,7 @@ private fun BitChordApp(
             // make the switch look finished before it had begun.
             if (!holdUntilAligned ||
                 VersionAudioAligner.getCachedOffsetMs(song.videoId, target.videoId) != null ||
-                YtMusicRepository.versionTimeMap(song.videoId, target.videoId) != null
+                com.music.bitchord.data.YtMusicRepository.versionTimeMap(song.videoId, target.videoId) != null
             ) {
                 optimisticVersionSong = target
             }
@@ -2025,7 +2024,7 @@ private fun BitChordApp(
      *
      * Searching for the name is what the user would do next anyway, and it is
      * what the app already does to find a video's catalogue release (see
-     * [YtMusicRepository.resolveAudio]). A search that finds nothing says so,
+     * [com.music.bitchord.data.YtMusicRepository.resolveAudio]). A search that finds nothing says so,
      * which is at least an answer.
      */
     fun openByName(
@@ -2049,7 +2048,7 @@ private fun BitChordApp(
                 SearchFilter.ALBUMS
             }
             val query = listOfNotNull(name, subtitle).joinToString(" ")
-            val hit = YtMusicRepository.search(query, filter).getOrNull()
+            val hit = SpotifyRepository.search(query, filter).getOrNull()
                 ?.filterIsInstance<SearchResult.Browse>()
                 ?.firstOrNull()
                 ?.item
@@ -2160,7 +2159,7 @@ private fun BitChordApp(
         val session = controller ?: return@LaunchedEffect
         when (request) {
             is LinkRequest.Track -> {
-                val song = YtMusicRepository.trackLinks(request.videoId).getOrNull()
+                val song = SpotifyRepository.trackLinks(request.videoId).getOrNull()
                 if (song == null) {
                     Toast.makeText(
                         context,
@@ -2185,7 +2184,7 @@ private fun BitChordApp(
             }
             is LinkRequest.Search -> {
                 val songs = if (!request.play) null else {
-                    YtMusicRepository.search(request.query, SearchFilter.SONGS).getOrNull()
+                    SpotifyRepository.search(request.query, SearchFilter.SONGS).getOrNull()
                         ?.filterIsInstance<SearchResult.Track>()
                 }
                 val top = songs?.firstOrNull()?.song
@@ -2699,7 +2698,7 @@ private fun BitChordApp(
             return@LaunchedEffect
         }
         linksLoading = true
-        links = YtMusicRepository.trackLinks(current.videoId).getOrNull()
+        links = SpotifyRepository.trackLinks(current.videoId).getOrNull()
         linksLoading = false
     }
     val playerSong = player.song?.let { current ->
@@ -2731,8 +2730,8 @@ private fun BitChordApp(
     val nowPlaying: @Composable (Song) -> Unit = { song ->
         val effectiveSong = optimisticVersionSong?.takeIf {
             it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
-            it.videoId == YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId ||
-            it.videoId == YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId
+            it.videoId == com.music.bitchord.data.YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId ||
+            it.videoId == com.music.bitchord.data.YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId
         } ?: song
         val displayedSong = activeRadioSeed
             ?.takeIf { (videoId, _) -> effectiveSong.radioName == null && videoId == effectiveSong.videoId }
@@ -2982,7 +2981,7 @@ private fun BitChordApp(
                     )
                 } else {
                     scope.launch {
-                        val found = YtMusicRepository.findArtistPageId(name).getOrNull()
+                        val found = SpotifyRepository.findArtistPageId(name).getOrNull()
                         if (found != null) {
                             viewModel.openDetail(
                                 found,
@@ -3041,7 +3040,7 @@ private fun BitChordApp(
                         context.startActivity(
                             Intent(
                                 Intent.ACTION_VIEW,
-                                Uri.parse("https://music.youtube.com/watch?v=$id"),
+                                Uri.parse(SpotifyRepository.shareUrlForTrack(id)),
                             ),
                         )
                     }
@@ -3265,7 +3264,7 @@ private fun BitChordApp(
                                         onItemLongPress = onBrowseLongPress,
                                         // Only the Playlists shelf can grow one — see
                                         // [PlaylistShelf].
-                                        onNewPlaylist = if (shelf.title == YtMusicRepository.PLAYLISTS_SHELF) {
+                                        onNewPlaylist = if (shelf.title == SpotifyRepository.PLAYLISTS_SHELF) {
                                             { creatingPlaylist = true }
                                         } else {
                                             null
@@ -4035,7 +4034,7 @@ private fun BitChordApp(
                                     // does nothing; see [onBrowseLongPress].
                                     onShelfItemLongPress = onBrowseLongPress,
                                     onNewPlaylist = { creatingPlaylist = true },
-                                    onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
+                                    onImportSpotifyPlaylist = null,
                                     onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                     replay = {
                                         LibraryReplayEntry(
@@ -4449,7 +4448,7 @@ private fun BitChordApp(
                                                 type = "text/plain"
                                                 putExtra(
                                                     Intent.EXTRA_TEXT,
-                                                    "https://music.youtube.com/channel/${detail.browseId}",
+                                                    SpotifyRepository.shareUrlForBrowse(detail.browseId),
                                                 )
                                             }
                                             context.startActivity(Intent.createChooser(sendIntent, detail.title))
@@ -4673,7 +4672,7 @@ private fun BitChordApp(
             LaunchedEffect(heldSong.videoId, needsLinks) {
                 if (!needsLinks) return@LaunchedEffect
                 menuLinksLoading = true
-                menuLinks = YtMusicRepository.trackLinks(heldSong.videoId).getOrNull()
+                menuLinks = SpotifyRepository.trackLinks(heldSong.videoId).getOrNull()
                 menuLinksLoading = false
             }
             val song = menuLinks?.takeIf { needsLinks && it.videoId == heldSong.videoId }?.let { extra ->
@@ -4698,7 +4697,7 @@ private fun BitChordApp(
             val share: () -> Unit = {
                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.videoId}")
+                    putExtra(Intent.EXTRA_TEXT, SpotifyRepository.shareUrlForTrack(song.videoId))
                 }
                 context.startActivity(Intent.createChooser(sendIntent, song.title))
                 songActions = null
@@ -4725,13 +4724,13 @@ private fun BitChordApp(
             // becoming current, not the one about to be left.
             val versionEffectiveSong = optimisticVersionSong?.takeIf {
                 it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
-                    it.videoId == YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId ||
-                    it.videoId == YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId
+                    it.videoId == com.music.bitchord.data.YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId ||
+                    it.videoId == com.music.bitchord.data.YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId
             } ?: song
             fun versionAlignmentPending(targetId: String): Boolean =
                 AppSettings.smartVersionAlignment.value &&
                     VersionAudioAligner.getCachedOffsetMs(song.videoId, targetId) == null &&
-                    YtMusicRepository.versionTimeMap(song.videoId, targetId) == null
+                    com.music.bitchord.data.YtMusicRepository.versionTimeMap(song.videoId, targetId) == null
             val menuIsAudioVersion = if (optimisticVersionSong != null) {
                 !optimisticVersionSong!!.isVideo
             } else {
@@ -4741,6 +4740,7 @@ private fun BitChordApp(
             // whether or not the other version has been found yet: the
             // switch looks it up, and says so when there isn't one.
             val onToggleVersion: (() -> Unit)? = if (
+                !song.videoId.startsWith("spotify:") &&
                 controller?.currentMediaItem?.mediaId == song.videoId
             ) {
                 toggle@{
@@ -4779,8 +4779,8 @@ private fun BitChordApp(
                             c.swapToVersion(originalAudio)
                         }
                         versionEffectiveSong.isVideo || song.isVideo -> {
-                            val cached = YtMusicRepository.cachedAudioVersion(song.videoId)
-                                ?: YtMusicRepository.cachedAudioVersion(versionEffectiveSong.videoId)
+                            val cached = com.music.bitchord.data.YtMusicRepository.cachedAudioVersion(song.videoId)
+                                ?: com.music.bitchord.data.YtMusicRepository.cachedAudioVersion(versionEffectiveSong.videoId)
                             if (cached != null && cached.videoId != song.videoId &&
                                 !versionAlignmentPending(cached.videoId)
                             ) {
@@ -4797,8 +4797,8 @@ private fun BitChordApp(
                             scope.launch { switchToMusicOnly(song, pauseWhileResolving = false) }
                         }
                         else -> {
-                            val cached = YtMusicRepository.cachedVideoVersion(song.videoId)
-                                ?: YtMusicRepository.cachedVideoVersion(versionEffectiveSong.videoId)
+                            val cached = com.music.bitchord.data.YtMusicRepository.cachedVideoVersion(song.videoId)
+                                ?: com.music.bitchord.data.YtMusicRepository.cachedVideoVersion(versionEffectiveSong.videoId)
                             if (cached != null && cached.videoId != song.videoId &&
                                 !versionAlignmentPending(cached.videoId)
                             ) {
@@ -4999,6 +4999,7 @@ private fun BitChordApp(
                 // takes a broken track off the automatic path for the rest
                 // of the session, and `askByHand` is what clears that.
                 onUpgradeQuality = if (fromPlayer &&
+                    !song.videoId.startsWith("spotify:") &&
                     (
                         song.videoId in pinnedToOriginal ||
                             playingYouTubesOwn(song.videoId, controller)
@@ -5703,11 +5704,7 @@ private fun BitChordApp(
                     ?.takeIf { remote && (target.type == BrowseType.ALBUM || target.type == BrowseType.PLAYLIST) }
                     ?.let { id ->
                         {
-                            val url = if (target.type == BrowseType.PLAYLIST) {
-                                "https://music.youtube.com/playlist?list=${id.removePrefix("VL")}"
-                            } else {
-                                "https://music.youtube.com/browse/$id"
-                            }
+                            val url = SpotifyRepository.shareUrlForBrowse(id)
                             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, url)
@@ -5942,30 +5939,16 @@ private fun BitChordApp(
                             }
                         }
                     }
-                    YtMusicLoginScreen(
-                        mode = mode,
-                        initialCookie = if (mode == WebSessionMode.SWITCH_CHANNEL) {
-                            googleAccounts.firstOrNull { it.accountId == activeAccountId }?.cookie
-                        } else null,
-                        captureRequest = captureRequest,
-                        onPageReady = { pageReady = it },
-                        onCaptureUnavailable = {
+                    SpotifyLoginScreen(
+                        onSignedIn = {
                             confirmingProfile = false
-                            captureFailed = true
+                            webSession = null
+                            navigator.clear()
+                            selectedTab = TAB_LIBRARY
                         },
-                        onCaptured = { session ->
-                            viewModel.onWebSession(session, mode) { accepted ->
-                                confirmingProfile = false
-                                if (accepted) {
-                                    webSession = null
-                                    if (mode == WebSessionMode.SIGN_IN) {
-                                        navigator.clear()
-                                        selectedTab = TAB_LIBRARY
-                                    }
-                                } else {
-                                    captureFailed = true
-                                }
-                            }
+                        onBack = {
+                            confirmingProfile = false
+                            webSession = null
                         },
                     )
                 }
@@ -7095,7 +7078,7 @@ private fun homeSectionsFor(
         shelves.firstOrNull { shelf -> isSpeedDialSource(shelf.title) && shelf.items.isNotEmpty() }
     }
     shelves.forEachIndexed { index, shelf ->
-        val key = HomeLayout.keyForShelf(shelf.title, YtMusicRepository.RECENT_TITLE)
+        val key = HomeLayout.keyForShelf(shelf.title, SpotifyRepository.RECENT_TITLE)
         val title = when {
             key == HomeLayout.RECENTS -> recentsTitle
             shelf === speedDialShelf -> speedDialTitle

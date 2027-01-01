@@ -133,8 +133,10 @@ internal fun KaraokeControl(enabled: Boolean = true, onTouch: () -> Unit = {}) {
     val on by settings.karaokeEnabled.collectAsStateWithLifecycle()
     val status by settings.karaokeStatus.collectAsStateWithLifecycle()
     val unsupported by settings.karaokeUnsupported.collectAsStateWithLifecycle()
+    val spotifyDisabled by settings.karaokeSpotifyDisabled.collectAsStateWithLifecycle()
+    val disabledReason = unsupported || spotifyDisabled
     val chrome = LocalPlayerChrome.current
-    // Why a tap on a phone too slow for it did nothing, said for a few seconds.
+    // Why a tap on a phone too slow for it (or a Spotify track) did nothing, said for a few seconds.
     var explaining by remember { mutableStateOf(false) }
     LaunchedEffect(explaining) {
         if (explaining) {
@@ -146,7 +148,7 @@ internal fun KaraokeControl(enabled: Boolean = true, onTouch: () -> Unit = {}) {
     val preparing = on && status == KaraokeStatus.Preparing
     val discAlpha by animateFloatAsState(if (on) 0.34f else 0.18f, label = "karaokeDisc")
     val tint = when {
-        !enabled || unsupported -> chromeWhite(0.42f)
+        !enabled || disabledReason -> chromeWhite(0.42f)
         on && status != KaraokeStatus.Singing && !preparing -> chromeWhite(0.42f)
         on -> Color.White.copy(alpha = if (chrome) CHROME_FULL_ALPHA else 1f)
         else -> chromeWhite(0.78f)
@@ -157,6 +159,7 @@ internal fun KaraokeControl(enabled: Boolean = true, onTouch: () -> Unit = {}) {
         else -> stringResource(Res.string.karaoke_stop)
     }
     val note = when {
+        spotifyDisabled -> "Not available for Spotify tracks".takeIf { explaining }
         unsupported -> stringResource(Res.string.karaoke_device_too_slow).takeIf { explaining }
         !on -> null
         status == KaraokeStatus.NotOnThisOutput -> stringResource(Res.string.karaoke_not_on_output)
@@ -176,7 +179,7 @@ internal fun KaraokeControl(enabled: Boolean = true, onTouch: () -> Unit = {}) {
                 indication = null,
                 onClick = {
                     onTouch()
-                    if (unsupported) explaining = true else settings.setKaraokeEnabled(!on)
+                    if (disabledReason) explaining = true else settings.setKaraokeEnabled(!on)
                 },
             )
             .semantics { contentDescription = description },
@@ -197,7 +200,7 @@ internal fun KaraokeControl(enabled: Boolean = true, onTouch: () -> Unit = {}) {
                 properties = PopupProperties(focusable = false, clippingEnabled = false),
             ) {
                 AnimatedVisibility(visibleState = shown, enter = fadeIn(), exit = fadeOut()) {
-                    StemColumn(stems = on && !unsupported, note = note, onTouch = onTouch)
+                    StemColumn(stems = on && !disabledReason, note = note, onTouch = onTouch)
                 }
             }
         }

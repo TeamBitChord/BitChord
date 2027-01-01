@@ -770,6 +770,7 @@ private fun rememberLyricClock(
     LaunchedEffect(engine, playhead, isPlaying, active, foreground) {
         if (!isPlaying || !active || !foreground) return@LaunchedEffect
         engine.restart()
+        var lastUpdateMs = 0.0
         while (true) {
             withFrameNanos { frameNanos ->
                 // Readings are stamped on the System.nanoTime clock. The frame
@@ -778,7 +779,12 @@ private fun rememberLyricClock(
                 // two are seconds apart and the real clock is used instead.
                 val system = System.nanoTime()
                 val now = if (abs(system - frameNanos) < SAME_CLOCK_NANOS) frameNanos else system
-                clock.longValue = engine.frame(nanosToMs(now), playhead.reading(isPlaying))
+                val nowMs = nanosToMs(now)
+                val minIntervalMs = PlayerPlatform.host.lyricsFrameIntervalMs
+                if (minIntervalMs <= 0L || nowMs - lastUpdateMs >= minIntervalMs) {
+                    lastUpdateMs = nowMs
+                    clock.longValue = engine.frame(nowMs, playhead.reading(isPlaying))
+                }
             }
         }
     }

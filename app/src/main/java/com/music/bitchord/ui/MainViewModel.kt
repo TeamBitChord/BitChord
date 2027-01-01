@@ -14,7 +14,7 @@ import com.music.bitchord.auth.adjacentProfile
 import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.LikeState
-import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.spotify.SpotifyRepository
 import com.music.bitchord.playback.ChristmasProgress
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.AppleArtistPhotos
@@ -692,7 +692,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadReleaseLibrary(browseId: String) {
         if (browseId in _releaseLibrary.value) return
         viewModelScope.launch {
-            YtMusicRepository.releaseLibraryState(browseId).getOrNull()?.let { state ->
+            SpotifyRepository.releaseLibraryState(browseId).getOrNull()?.let { state ->
                 _releaseLibrary.value += (browseId to state)
             }
         }
@@ -703,11 +703,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!requireSignIn()) return
         viewModelScope.launch {
             val current = _releaseLibrary.value[browseId]
-                ?: YtMusicRepository.releaseLibraryState(browseId).getOrNull()
+                ?: SpotifyRepository.releaseLibraryState(browseId).getOrNull()
                 ?: return@launch
             val target = !current.saved
             _releaseLibrary.value += (browseId to current.copy(saved = target))
-            if (YtMusicRepository.setSaved(current.playlistId, target).isSuccess) {
+            if (SpotifyRepository.setSaved(current.playlistId, target).isSuccess) {
                 libraryStale = true
             } else {
                 _releaseLibrary.value += (browseId to current)
@@ -758,7 +758,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         LikeState.set(videoId, status)
         com.music.bitchord.connect.LanConnect.announceLike(videoId, status)
         viewModelScope.launch {
-            YtMusicRepository.rate(videoId, status).fold(
+            SpotifyRepository.rate(videoId, status).fold(
                 onSuccess = {
                     // Liked Music is now out of date either way.
                     libraryStale = true
@@ -793,9 +793,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * A song that was never saved has no removal token and this is a no-op.
      */
     private suspend fun forgetFromLibrary(videoId: String): Boolean {
-        val menu = YtMusicRepository.songMenu(videoId).getOrNull() ?: return false
+        val menu = SpotifyRepository.songMenu(videoId).getOrNull() ?: return false
         val token = menu.removeFromLibraryToken?.takeIf { menu.inLibrary } ?: return false
-        if (YtMusicRepository.setLibraryStatus(token).isFailure) return false
+        if (SpotifyRepository.setLibraryStatus(token).isFailure) return false
         // The menu may be the one on screen; don't leave it offering a
         // removal that has already happened.
         _songMenu.value = _songMenu.value?.copy(inLibrary = false)
@@ -825,7 +825,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         _detailStack.value = _detailStack.value.map { page ->
             val songs = (page.songs as? UiState.Success)?.data
-            if (page.browseId != YtMusicRepository.LIKED_MUSIC || songs == null) {
+            if (page.browseId != SpotifyRepository.LIKED_MUSIC || songs == null) {
                 page
             } else {
                 page.copy(songs = UiState.Success(songs.filterNot { it.videoId == videoId }))
@@ -872,7 +872,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val target = !current.saved
         setSavedOnPage(browseId, target)
         viewModelScope.launch {
-            if (YtMusicRepository.setSaved(current.playlistId, target).isSuccess) {
+            if (SpotifyRepository.setSaved(current.playlistId, target).isSuccess) {
                 // The Library tab's Albums/Playlists shelf is now out of date.
                 libraryStale = true
             } else {
@@ -895,7 +895,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val target = !current.subscribed
         setSubscribedOnPage(browseId, target)
         viewModelScope.launch {
-            if (YtMusicRepository.setSubscribed(current.channelId, target).isSuccess) {
+            if (SpotifyRepository.setSubscribed(current.channelId, target).isSuccess) {
                 // The Library tab's Subscriptions shelf is now out of date.
                 libraryStale = true
             } else {
@@ -963,7 +963,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _songMenu.value = null
         if (videoId == null || !_signedIn.value) return
         songMenuJob = viewModelScope.launch {
-            val menu = YtMusicRepository.songMenu(videoId).getOrNull() ?: return@launch
+            val menu = SpotifyRepository.songMenu(videoId).getOrNull() ?: return@launch
             _songMenu.value = menu
             LikeState.rememberStated(videoId, menu.likeStatus)
         }
@@ -982,7 +982,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val identity = listenerKey()
         _playlistsLoading.value = true
         viewModelScope.launch {
-            YtMusicRepository.userPlaylists().onSuccess { if (identity == listenerKey()) _playlists.value = it }
+            SpotifyRepository.userPlaylists().onSuccess { if (identity == listenerKey()) _playlists.value = it }
             if (identity == listenerKey()) _playlistsLoading.value = false
         }
     }
@@ -1009,7 +1009,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun editPlaylistShelf(edit: (List<ShelfItem>) -> List<ShelfItem>) {
         val page = (_library.value as? UiState.Success)?.data ?: return
-        val existing = page.shelves.firstOrNull { it.title == YtMusicRepository.PLAYLISTS_SHELF }
+        val existing = page.shelves.firstOrNull { it.title == SpotifyRepository.PLAYLISTS_SHELF }
         val items = edit(existing?.items.orEmpty())
         if (items == existing?.items) return
         val shelves = when {
@@ -1017,7 +1017,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // No shelf yet: this is the account's first playlist, so the feed
             // has never had one to send. Leads the page, as the feed orders it.
             existing == null ->
-                listOf(HomeShelf(YtMusicRepository.PLAYLISTS_SHELF, items)) + page.shelves
+                listOf(HomeShelf(SpotifyRepository.PLAYLISTS_SHELF, items)) + page.shelves
             // Emptied by deleting the last playlist. Dropped rather than left as
             // a heading over nothing; the create tile is drawn either way.
             items.isEmpty() -> page.shelves.filterNot { it === existing }
@@ -1094,12 +1094,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             playlists.forEach { playlist ->
                 val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
                     ?.songs as? UiState.Success)?.data
-                val known = openSongs ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
+                val known = openSongs ?: SpotifyRepository.allSongs(playlist.browseId).getOrNull()
                 val knownIds = known?.mapTo(HashSet()) { it.videoId }
                 val missing = uniqueSongs.filterNot { it.videoId in knownIds.orEmpty() }
                 alreadyThereCount += uniqueSongs.size - missing.size
                 missing.chunked(50).forEach { chunk ->
-                    YtMusicRepository.addToPlaylist(playlist.playlistId, chunk.map { it.videoId }).fold(
+                    SpotifyRepository.addToPlaylist(playlist.playlistId, chunk.map { it.videoId }).fold(
                         onSuccess = { returned ->
                             libraryStale = true
                             addedCount += chunk.size
@@ -1121,9 +1121,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
             ?.songs as? UiState.Success)?.data
         val known = openSongs
-            ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
+            ?: SpotifyRepository.allSongs(playlist.browseId).getOrNull()
         if (known?.any { it.videoId == song.videoId } == true) return AddOutcome.ALREADY_THERE
-        return YtMusicRepository.addToPlaylist(playlist.playlistId, listOf(song.videoId)).fold(
+        return SpotifyRepository.addToPlaylist(playlist.playlistId, listOf(song.videoId)).fold(
             onSuccess = { added ->
                 libraryStale = true
                 // The playlist's page may be open behind the picker — it is
@@ -1145,7 +1145,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!requireSignIn()) return
         val name = title.trim().ifBlank { text(R.string.new_playlist) }
         viewModelScope.launch {
-            YtMusicRepository.createPlaylist(
+            SpotifyRepository.createPlaylist(
                 title = name,
                 privacy = privacy,
                 videoIds = listOfNotNull(song?.videoId),
@@ -1182,7 +1182,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val uniqueSongs = songs.distinctBy { it.videoId }
         viewModelScope.launch {
             val initial = uniqueSongs.take(50)
-            val playlistId = YtMusicRepository.createPlaylist(
+            val playlistId = SpotifyRepository.createPlaylist(
                 title = name,
                 privacy = privacy,
                 videoIds = initial.map { it.videoId },
@@ -1195,7 +1195,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Each later chunk has its own acknowledgement; a rejected chunk
             // cannot be counted merely because the initial create succeeded.
             uniqueSongs.drop(50).chunked(50).forEach { chunk ->
-                if (YtMusicRepository.addToPlaylist(playlistId, chunk.map { it.videoId }).isSuccess) {
+                if (SpotifyRepository.addToPlaylist(playlistId, chunk.map { it.videoId }).isSuccess) {
                     accepted.addAll(chunk.map { it.videoId })
                 }
             }
@@ -1265,14 +1265,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             if (authStore.isSignedIn) {
                 val batches = playlistImportBatches(videoIds)
-                YtMusicRepository.createPlaylist(
+                SpotifyRepository.createPlaylist(
                     title = name,
                     privacy = privacy,
                     videoIds = batches.firstOrNull().orEmpty(),
                 ).fold(
                     onSuccess = { playlistId ->
                         batches.drop(1).forEach { chunk ->
-                            YtMusicRepository.addToPlaylist(playlistId, chunk)
+                            SpotifyRepository.addToPlaylist(playlistId, chunk)
                         }
                         setPlaylistOwned("VL$playlistId", true)
                         libraryStale = true
@@ -1318,7 +1318,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!requireSignIn()) return
         val playlistId = browseId.removePrefix("VL")
         viewModelScope.launch {
-            YtMusicRepository.removeFromPlaylist(
+            SpotifyRepository.removeFromPlaylist(
                 playlistId,
                 listOf(setVideoId to song.videoId),
             ).fold(
@@ -1354,7 +1354,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * suggesting a track that is now in the playlist.
      *
      * The row goes in complete, per-entry id included, because
-     * [YtMusicRepository.addToPlaylist] reports the one it was just filed
+     * [SpotifyRepository.addToPlaylist] reports the one it was just filed
      * under — so "Remove from this playlist" works on it immediately rather
      * than after a re-fetch. A response that named no id still adds the row;
      * it just can't offer to take it back out yet.
@@ -1374,7 +1374,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!requireSignIn()) return
         val playlistId = browseId.removePrefix("VL")
         viewModelScope.launch {
-            YtMusicRepository.addToPlaylist(playlistId, listOf(song.videoId)).fold(
+            SpotifyRepository.addToPlaylist(playlistId, listOf(song.videoId)).fold(
                 onSuccess = { added ->
                     libraryStale = true
                     _detailStack.value = _detailStack.value.map { page ->
@@ -1441,7 +1441,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val name = title.trim()
         if (name.isBlank() || name == playlist.title) return
         viewModelScope.launch {
-            YtMusicRepository.renamePlaylist(playlist.playlistId, name).fold(
+            SpotifyRepository.renamePlaylist(playlist.playlistId, name).fold(
                 onSuccess = {
                     setPlaylistTitle(playlist, name)
                     libraryStale = true
@@ -1453,12 +1453,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * The playlist's entries as they stand on YouTube, for the reorder page —
-     * see [YtMusicRepository.playlistEntries] for why not the open page's list.
+     * see [SpotifyRepository.playlistEntries] for why not the open page's list.
      */
     fun loadPlaylistEntries(playlist: UserPlaylist, onResult: (Result<List<Song>>) -> Unit) {
         if (!requireSignIn()) return onResult(Result.failure(IllegalStateException("signed out")))
         viewModelScope.launch {
-            onResult(YtMusicRepository.playlistEntries(playlist.browseId))
+            onResult(SpotifyRepository.playlistEntries(playlist.browseId))
         }
     }
 
@@ -1476,7 +1476,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     ) {
         if (!requireSignIn()) return onResult(false)
         viewModelScope.launch {
-            YtMusicRepository.reorderPlaylist(
+            SpotifyRepository.reorderPlaylist(
                 playlist.playlistId,
                 current = original.mapNotNull { it.setVideoId },
                 target = reordered.mapNotNull { it.setVideoId },
@@ -1500,7 +1500,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deletePlaylist(playlist: UserPlaylist) {
         if (!requireSignIn()) return
         viewModelScope.launch {
-            YtMusicRepository.deletePlaylist(playlist.playlistId).fold(
+            SpotifyRepository.deletePlaylist(playlist.playlistId).fold(
                 onSuccess = {
                     _playlists.value = _playlists.value
                         .filterNot { it.playlistId == playlist.playlistId }
@@ -1578,7 +1578,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_playlists.value.none { it.browseId == browseId }) return
         ownershipInFlight += browseId
         viewModelScope.launch {
-            YtMusicRepository.playlistOwned(browseId).onSuccess { owned ->
+            SpotifyRepository.playlistOwned(browseId).onSuccess { owned ->
                 if (owned != null) setPlaylistOwned(browseId, owned)
             }
             // Released either way. A failed lookup that stayed marked would
@@ -1711,7 +1711,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val identity = listenerKey()
         val generation = homeLoadGeneration.get()
         viewModelScope.launch {
-            YtMusicRepository.homeRecentlyPlayed().onSuccess { shelf ->
+            SpotifyRepository.homeRecentlyPlayed().onSuccess { shelf ->
                 // A full load that started meanwhile fetches Recents itself.
                 if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
                 shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
@@ -1722,7 +1722,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadAccount() {
         val identity = listenerKey()
         viewModelScope.launch {
-            val account = YtMusicRepository.account().getOrNull()
+            val account = SpotifyRepository.account().getOrNull()
             if (identity != listenerKey()) return@launch
             _account.value = account
             // A channel picked in the in-app browser arrives as ids and nothing
@@ -1820,7 +1820,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun fetchMixes(identity: String?) {
-        val state: UiState<List<KeyedMix>> = YtMusicRepository.mixedForYouKeyed().fold(
+        val state: UiState<List<KeyedMix>> = SpotifyRepository.mixedForYouKeyed().fold(
             onSuccess = { UiState.Success(it) },
             onFailure = { UiState.Error(it.friendly()) },
         )
@@ -1830,7 +1830,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun fetchExplore() {
-        val state = YtMusicRepository.moodAndGenres().fold(
+        val state = SpotifyRepository.moodAndGenres().fold(
             onSuccess = { sections ->
                 if (sections.isEmpty()) {
                     UiState.Error(text(R.string.nothing_to_explore))
@@ -1856,7 +1856,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 sections.flatMap(MoodGenreSection::items).forEach { item ->
                     launch {
                         val artwork = limiter.withPermit {
-                            YtMusicRepository.moodGenreArtwork(item.browseId, item.params).getOrNull()
+                            SpotifyRepository.moodGenreArtwork(item.browseId, item.params).getOrNull()
                         } ?: return@launch
                         val current = (_explore.value as? UiState.Success)?.data ?: return@launch
                         _explore.value = UiState.Success(current.map { section ->
@@ -1878,7 +1878,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _selectedMoodGenre.value = item
         _moodGenreShelves.value = UiState.Loading
         viewModelScope.launch {
-            _moodGenreShelves.value = YtMusicRepository.moodGenreShelves(item.browseId, item.params).fold(
+            _moodGenreShelves.value = SpotifyRepository.moodGenreShelves(item.browseId, item.params).fold(
                 onSuccess = { shelves ->
                     if (shelves.isEmpty()) UiState.Error(text(R.string.nothing_to_explore))
                     else UiState.Success(shelves)
@@ -1913,12 +1913,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // The core feed plus one browse per supplement. Recently played is left
         // out: it has its own skeleton at the head of the page rather than the
         // one at the tail.
-        _homePendingShelves.value = 1 + YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size
+        _homePendingShelves.value = 1 + SpotifyRepository.HOME_SUPPLEMENT_BROWSE_IDS.size
         loadTopPicks(identity, rebuild = false)
         viewModelScope.launch {
             launch {
                 try {
-                    YtMusicRepository.home()
+                    SpotifyRepository.home()
                         .onSuccess { feed ->
                             if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
                             homeContinuation = feed.continuation
@@ -1936,7 +1936,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (_signedIn.value) {
                 launch {
-                    YtMusicRepository.homeRecentlyPlayed()
+                    SpotifyRepository.homeRecentlyPlayed()
                         .onSuccess { shelf ->
                             if (isCurrentHomeLoad(identity, generation)) {
                                 _homeRecentlyPlayedLoading.value = false
@@ -1948,10 +1948,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                 }
             }
-            YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
+            SpotifyRepository.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
                 launch {
                     try {
-                        YtMusicRepository.homeSupplement(browseId).onSuccess { shelves ->
+                        SpotifyRepository.homeSupplement(browseId).onSuccess { shelves ->
                             if (isCurrentHomeLoad(identity, generation)) publishHomeShelves(shelves)
                         }
                     } finally {
@@ -2102,11 +2102,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Refreshes the core feed without blanking the current Play page first. */
     private suspend fun refreshHome(identity: String?) = coroutineScope {
-        val recent = if (_signedIn.value) async { YtMusicRepository.homeRecentlyPlayed() } else null
+        val recent = if (_signedIn.value) async { SpotifyRepository.homeRecentlyPlayed() } else null
         // Top Picks keeps to its hour; a pull refreshes the feed, not the
         // picks, unless the hour has already turned over.
         if (topPicksJob?.isActive != true) loadTopPicks(identity, rebuild = false)
-        YtMusicRepository.home().onSuccess { feed ->
+        SpotifyRepository.home().onSuccess { feed ->
             if (identity != listenerKey()) return@onSuccess
             homeContinuation = feed.continuation
             if (feed.chips.isNotEmpty()) _homeChips.value = feed.chips
@@ -2131,7 +2131,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val identity = listenerKey()
         _homeLoadingMore.value = true
         viewModelScope.launch {
-            YtMusicRepository.moreHome(token).onSuccess { feed ->
+            SpotifyRepository.moreHome(token).onSuccess { feed ->
                 if (identity == listenerKey()) {
                     val existing = (_home.value as? UiState.Success)?.data ?: emptyList()
                     val added = feed.shelves.withoutRepeatsOf(existing)
@@ -2182,7 +2182,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             homeChipContinuation = null
             _homeChipLoadingMore.value = false
         }
-        val result = YtMusicRepository.home(chip.params)
+        val result = SpotifyRepository.home(chip.params)
         if (identity != listenerKey() || _selectedHomeChip.value != chip) return
         result
             .onSuccess { feed ->
@@ -2212,7 +2212,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _homeChipLoadingMore.value = true
         homeChipJob = viewModelScope.launch {
             try {
-                YtMusicRepository.moreHome(token).onSuccess { feed ->
+                SpotifyRepository.moreHome(token).onSuccess { feed ->
                     if (identity != listenerKey() || _selectedHomeChip.value != chip) return@onSuccess
                     val existing = (_homeChipFeed.value as? UiState.Success)?.data.orEmpty()
                     val added = feed.shelves.withoutRepeatsOf(existing)
@@ -2234,7 +2234,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun fetchLibrary(identity: String?) {
-        val next = YtMusicRepository.library().fold(
+        val next = SpotifyRepository.library().fold(
             onSuccess = { page ->
                 // Liked Music is published with just its first page on the tab;
                 // the rest of the collection is synced into LikeState here, in
@@ -2265,8 +2265,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun syncLikedMusic(identity: String?, token: String) {
         likedSyncJob?.cancel()
         likedSyncJob = viewModelScope.launch {
-            YtMusicRepository.syncLikedMusic(token) { next ->
-                if (identity != listenerKey()) null else YtMusicRepository.moreSongs(next).getOrNull()
+            SpotifyRepository.syncLikedMusic(token) { next ->
+                if (identity != listenerKey()) null else SpotifyRepository.moreSongs(next).getOrNull()
             }
         }
     }
@@ -2288,7 +2288,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val identity = listenerKey()
         _history.value = UiState.Loading
         viewModelScope.launch {
-            val next = YtMusicRepository.history().fold(
+            val next = SpotifyRepository.history().fold(
                 onSuccess = { songs ->
                     if (songs.isEmpty()) UiState.Error(text(R.string.history_empty))
                     else UiState.Success(songs)
@@ -2302,14 +2302,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Removes a track from the account's listening history via its feedback token. Optimistically removes it from the in-memory list on success; leaves the list untouched on failure. */
     fun removeFromHistory(token: String, onSuccess: () -> Unit = {}, onFailure: (Throwable) -> Unit = {}) {
         viewModelScope.launch {
-            YtMusicRepository.removeFromHistory(token).onSuccess {
+            SpotifyRepository.removeFromHistory(token).onSuccess {
                 // Optimistically remove only the first entry whose feedbackToken matches, so the list updates immediately without a loading flash
                 val current = _history.value
                 if (current is UiState.Success) {
                     _history.value = current.copy(data = current.data.filterNot { it.feedbackToken == token })
                 }
                 // Invalidate the in-memory history cache so the next load fetches fresh data from YouTube
-                YtMusicRepository.invalidateHistoryCache()
+                SpotifyRepository.invalidateHistoryCache()
                 onSuccess()
             }.onFailure {
                 // Keep the existing history list untouched — do NOT replace it with an error
@@ -2657,7 +2657,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Signed in whenever there is an account: YouTube ranks a
                 // search by the listener's history, and an anonymous one is
                 // what filled results with songs the user never plays.
-                val result = YtMusicRepository.searchPage(request.query, request.filter, anonymous = false)
+                val result = SpotifyRepository.searchPage(request.query, request.filter, anonymous = false)
                 // A search that has been superseded shouldn't land on screen,
                 // whether it succeeded or failed.
                 if (request.requestId != newestRequestId.get()) return@collectLatest
@@ -2679,7 +2679,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_searchLoadingMore.value) return
         _searchLoadingMore.value = true
         viewModelScope.launch {
-            val next = YtMusicRepository.searchContinuation(token, session.filter)
+            val next = SpotifyRepository.searchContinuation(_query.value, token, session.filter)
             val stillCurrent = searchSession == session && session.requestId == newestRequestId.get()
             if (stillCurrent) {
                 next.onSuccess { page ->
@@ -2724,7 +2724,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .debounce(SUGGEST_DEBOUNCE_MS)
             .collectLatest { input ->
                 if (!stillWanted(input)) return@collectLatest
-                val fetched = YtMusicRepository.searchSuggestions(input).getOrNull()
+                val fetched = SpotifyRepository.searchSuggestions(input).getOrNull()
                     ?: return@collectLatest
                 // Asked again on the way back; the field is live throughout.
                 if (!stillWanted(input)) return@collectLatest
@@ -2756,7 +2756,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _typeaheadResults.value = emptyList()
                     return@collectLatest
                 }
-                val result = YtMusicRepository.searchTypeahead(input).getOrNull()
+                val result = SpotifyRepository.searchTypeahead(input).getOrNull()
                 // If the field moved on, drop the result silently.
                 if (_query.value != input) {
                     _typeaheadResults.value = emptyList()
@@ -2769,7 +2769,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Caches and publishes the initial result page without waiting for later pages. */
     private fun published(
-        page: YtMusicRepository.SearchPage,
+        page: com.music.bitchord.data.YtMusicRepository.SearchPage,
         key: String,
         requestId: Long,
     ): UiState<List<SearchResult>> {
@@ -3119,7 +3119,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val state = when {
                 local != null -> local
                 resolved == BrowseType.ARTIST -> {
-                    YtMusicRepository.artistPage(browseId).fold(
+                    SpotifyRepository.artistPage(browseId).fold(
                         onSuccess = { page ->
                             sections = page.sections
                             artwork = page.thumbnailUrl
@@ -3138,7 +3138,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
                 else -> {
-                    YtMusicRepository.browseSongs(browseId).fold(
+                    SpotifyRepository.browseSongs(browseId).fold(
                         onSuccess = { page ->
                             // Free here — the page that returned these rows is
                             // the one thing that states who made the playlist,
@@ -3232,7 +3232,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val songs = (page.songs as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             val picks = com.music.bitchord.data.PlaylistSuggestions.pick(songs) { videoId ->
-                YtMusicRepository.radio(videoId).getOrNull()
+                SpotifyRepository.radio(videoId).getOrNull()
             }
             if (picks.isEmpty()) return@launch
             _detailStack.value = _detailStack.value.map {
@@ -3474,7 +3474,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // One dropped request used to end the walk for good, leaving a
                 // long playlist cut short on screen and in its menu (#1178).
                 val fetched = retryingOrNull(FILL_IN_RETRIES_MS) {
-                    YtMusicRepository.moreSongs(token).getOrNull()
+                    SpotifyRepository.moreSongs(token).getOrNull()
                 } ?: return@launch
                 // Repository calls may finish after cancellation. Do not let
                 // an in-flight UI page append after the playback service has
@@ -3631,7 +3631,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 is UiState.Success -> Result.success(local.data)
                 is UiState.Error -> Result.failure(IllegalStateException(local.message))
                 UiState.Loading -> Result.failure(IllegalStateException(text(R.string.no_tracks_here)))
-                null -> YtMusicRepository.allSongs(browseId)
+                null -> SpotifyRepository.allSongs(browseId)
             }
             onResult(result.map { it.withArtwork(artworkFallback) })
         }
@@ -3689,7 +3689,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun loadChristmasPlaylist(): ChristmasPlaylist {
         var failure: Throwable = IllegalStateException(text(R.string.no_tracks_here))
         for (candidate in ChristmasProgress.PLAYLISTS) {
-            YtMusicRepository.browseSongs(candidate.browseId).fold(
+            SpotifyRepository.browseSongs(candidate.browseId).fold(
                 onSuccess = { page ->
                     val songs = page.songs.playableChristmas()
                     if (songs.isNotEmpty()) {
@@ -3741,7 +3741,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun readOn(playlist: ChristmasPlaylist): ChristmasPlaylist? {
         val token = playlist.continuation ?: return null
         if (playlist.songs.size >= CHRISTMAS_MAX_TRACKS) return null
-        val page = YtMusicRepository.moreSongs(token).getOrNull() ?: return null
+        val page = SpotifyRepository.moreSongs(token).getOrNull() ?: return null
         return playlist.copy(
             songs = (playlist.songs + page.songs.playableChristmas()).distinctBy { it.videoId },
             continuation = page.continuation,
@@ -3771,7 +3771,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!force && _channels.value.isNotEmpty()) return
         viewModelScope.launch {
             _channelsLoading.value = true
-            YtMusicRepository.accountChannels()
+            SpotifyRepository.accountChannels()
                 .onSuccess {
                     _channels.value = it
                     persistDetectedProfiles(it)
@@ -3836,10 +3836,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Innertube.selectChannel(session.pageId, session.dataSyncId, session.authUser)
 
             val account = withTimeoutOrNull(20_000L) {
-                var result = YtMusicRepository.account()
+                var result = SpotifyRepository.account()
                 if (result.isFailure) {
                     delay(750L)
-                    result = YtMusicRepository.account()
+                    result = SpotifyRepository.account()
                 }
                 result.getOrNull()
             }

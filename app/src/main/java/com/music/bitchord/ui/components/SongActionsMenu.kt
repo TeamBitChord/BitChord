@@ -235,7 +235,7 @@ fun SongActionsMenu(
                 if (signedIn && !isOffline) {
                     IosMenuQuickAction(
                         icon = if (disliked) BrokenHeart.Fill else BrokenHeart.Outline,
-                        label = stringResource(R.string.dislike),
+                        label = if (song.videoId.startsWith("spotify:")) "Exclude" else stringResource(R.string.dislike),
                         tint = if (disliked) palette.accent else null,
                         onClick = onToggleDislike,
                     )
@@ -559,7 +559,7 @@ private fun DownloadRow(song: Song, palette: ArtworkPalette, isOffline: Boolean,
                 tint = palette.accent,
                 accent = palette.accent,
             ) { scope.launch { Downloads.delete(context, song.videoId) } }
-        } else if (!isOffline) {
+        } else if (!isOffline && !song.videoId.startsWith("spotify:")) {
             ActionRow(
                 icon = SfIcons.Download,
                 label = stringResource(R.string.download),

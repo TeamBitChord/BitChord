@@ -72,6 +72,41 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()
         PlayerPlatform.install(AndroidPlayerHost(this))
+        com.music.bitchord.data.CatalogBridge.impl = object : com.music.bitchord.data.CatalogBridge {
+            override suspend fun songInfo(song: com.music.bitchord.data.model.Song): com.music.bitchord.data.SongInfo? {
+                if (!song.videoId.startsWith("spotify:")) return null
+                val linked = if (song.albumId == null) {
+                    com.music.bitchord.data.spotify.SpotifyRepository.trackLinks(song.videoId).getOrNull()
+                } else null
+                val album = song.albumName ?: linked?.albumName
+                val albumId = song.albumId ?: linked?.albumId
+                val year: String? = null
+                val credits = com.music.bitchord.data.spotify.SpotifyRepository.credits(song.videoId)
+                return com.music.bitchord.data.SongInfo(
+                    album = album,
+                    releaseYear = year,
+                    credits = credits,
+                )
+            }
+            override suspend fun trackLinks(videoId: String) =
+                com.music.bitchord.data.spotify.SpotifyRepository.trackLinks(videoId)
+            override suspend fun recentHistory() =
+                com.music.bitchord.data.spotify.SpotifyRepository.history()
+            override suspend fun artistLanding(browseId: String) =
+                com.music.bitchord.data.spotify.SpotifyRepository.artistPage(browseId)
+            override suspend fun watchQueue(target: com.music.bitchord.data.model.WatchTarget) =
+                com.music.bitchord.data.spotify.SpotifyRepository.radio(target.videoId ?: target.playlistId.orEmpty())
+            override suspend fun mixedForYou() =
+                com.music.bitchord.data.spotify.SpotifyRepository.home().map { feed ->
+                    feed.shelves.flatMap { it.items }
+                }
+            override suspend fun moodGenreShelves(browseId: String, params: String?) =
+                com.music.bitchord.data.spotify.SpotifyRepository.moodGenreShelves(browseId, params)
+            override suspend fun playlistAsAudio(playlistId: String) =
+                com.music.bitchord.data.spotify.SpotifyRepository.browseSongs(playlistId).map { it.songs }
+            override suspend fun browseSongs(browseId: String) =
+                com.music.bitchord.data.spotify.SpotifyRepository.browseSongs(browseId).map { it.songs }
+        }
         com.music.bitchord.ui.screens.SpeedDialSetting.enabled = AppSettings.homeSpeedDial
         com.music.bitchord.ui.AppUi.install(com.music.bitchord.ui.AndroidAppUiHost)
         // BitChord Connect: the desktop app on the same network finds this
