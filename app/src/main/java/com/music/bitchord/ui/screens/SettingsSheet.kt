@@ -1125,6 +1125,7 @@ fun SettingsScreen(
             val spatialAudioTitle = stringResource(R.string.spatial_audio)
             row(spatialAudioTitle, "surround", "3d") {
                 BypassedByBitPerfect(bitPerfectReady) {
+                    val thermalThrottled by com.music.bitchord.playback.spotify.ThermalAndPowerManager.thermalThrottled.collectAsStateWithLifecycle()
                     SettingsRow(
                         icon = SfIcons.SurroundSound,
                         title = spatialAudioTitle,
@@ -1136,10 +1137,10 @@ fun SettingsScreen(
                         // and a switch reading "on" over an effect that is not
                         // running is the same silent lie the equaliser screen used
                         // to tell.
-                        subtitle = if (playingDolbyAtmos) {
-                            stringResource(R.string.spatial_audio_atmos_subtitle)
-                        } else {
-                            stringResource(R.string.spatial_audio_subtitle)
+                        subtitle = when {
+                            spatialAudio && thermalThrottled -> "Paused due to thermal throttling"
+                            playingDolbyAtmos -> stringResource(R.string.spatial_audio_atmos_subtitle)
+                            else -> stringResource(R.string.spatial_audio_subtitle)
                         },
                         trailing = {
                             IosSwitch(

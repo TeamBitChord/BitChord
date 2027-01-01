@@ -395,8 +395,10 @@ object SoloistAudio {
 
     /** Applies the user's synced or independent speed & pitch live onto Soloist's AudioTrack. */
     fun applyPlaybackParams() {
-        val spd = SoloistHostRegistry.host.speed.coerceIn(0.5f, 2f)
-        val pit = SoloistHostRegistry.host.pitch.coerceIn(0.5f, 2f)
+        val bypass = SoloistHostRegistry.host.bitPerfect
+        fx.bypassDsp = bypass
+        val spd = if (bypass) 1f else SoloistHostRegistry.host.speed.coerceIn(0.5f, 2f)
+        val pit = if (bypass) 1f else SoloistHostRegistry.host.pitch.coerceIn(0.5f, 2f)
         synchronized(gate) {
             val t = track?.takeIf { it.state == AudioTrack.STATE_INITIALIZED } ?: return
             applyPlaybackParamsIfChangedLocked(t, spd, pit)

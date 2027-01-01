@@ -21,6 +21,7 @@ interface SoloistHost {
     val dataSaverActive: Boolean get() = false
     val cacheTracksEnabled: Boolean get() = true
     val mediaCacheMb: Int get() = 512
+    val bitPerfect: Boolean get() = false
 
     fun newHttpClientBuilder(): OkHttpClient.Builder = OkHttpClient.Builder()
     fun leaveNativeAudioForRemoteDevice(connectName: String) {}

@@ -63,9 +63,10 @@ object SpotifyPlaybackManager {
 
     private val nativeSpatial = com.music.bitchord.playback.SpatialAudioProcessor()
     private val nativeEqualizer = com.music.bitchord.playback.EqualizerProcessor()
+    private val nativeLoudness = com.music.bitchord.playback.LoudnessAudioProcessor()
 
     @Volatile var audioProcessorsProvider: () -> Array<AudioProcessor> = {
-        arrayOf(nativeSpatial, nativeEqualizer)
+        arrayOf(nativeSpatial, nativeEqualizer, nativeLoudness)
     }
 
     val spotifyPlayer: SpotifyPlayer? get() = _spotifyPlayer
@@ -104,6 +105,8 @@ object SpotifyPlaybackManager {
                 override val isShuffleOn: Boolean get() = AppSettings.shuffleEnabled.value
                 override val cacheTracksEnabled: Boolean get() = false
                 override val mediaCacheMb: Int get() = 0
+                override val bitPerfect: Boolean
+                    get() = com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput.status.value.active
 
                 override fun newHttpClientBuilder(): OkHttpClient.Builder = Http.client.newBuilder()
 
@@ -191,7 +194,17 @@ object SpotifyPlaybackManager {
         }
         ioScope.launch {
             AppSettings.loudnessNormalization.collect { enabled ->
+                val bitPerfect = com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput.status.value.active
                 SoloistAudio.fx.loudnessEnabled = enabled
+                nativeLoudness.enabled = enabled && !bitPerfect
+            }
+        }
+        ioScope.launch {
+            com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput.status.collect { status ->
+                SoloistAudio.fx.bypassDsp = status.active
+                nativeSpatial.enabled = AppSettings.spatialAudio.value && !ThermalAndPowerManager.thermalThrottled.value && !status.active
+                nativeLoudness.enabled = AppSettings.loudnessNormalization.value && !status.active
+                onSpeedOrPitchChanged()
             }
         }
         ioScope.launch {
@@ -227,7 +240,8 @@ object SpotifyPlaybackManager {
 
     fun onSpeedOrPitchChanged() {
         SoloistAudio.applyPlaybackParams()
-        val spd = AppSettings.playbackSpeed.value
+        val spd = if (com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput.status.value.active) 1f
+        else AppSettings.playbackSpeed.value
         ioScope.launch {
             nativeTransport?.setPlaybackParameters(androidx.media3.common.PlaybackParameters(spd))
         }
