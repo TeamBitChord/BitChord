@@ -57,6 +57,22 @@ object SpotifyParsers {
 
     fun parseUserId(root: JsonObject): String? = root.str("id")?.takeIf { it.isNotBlank() }
 
+    fun parseGqlAccount(root: JsonObject): Account? {
+        val profile = root.obj("data")?.obj("me")?.obj("profile") ?: return null
+        val username = profile.str("username")?.takeIf { it.isNotBlank() }
+        val displayName = profile.str("name")?.takeIf { it.isNotBlank() }
+            ?: username
+            ?: return null
+        val email = username?.let { "@$it" } ?: ""
+        val avatar = largestRestImage(profile.obj("avatar")?.arr("sources"))
+        return Account(name = displayName, email = email, thumbnailUrl = avatar)
+    }
+
+    fun parseGqlUserId(root: JsonObject): String? =
+        root.obj("data")?.obj("me")?.obj("profile")?.str("username")?.takeIf { it.isNotBlank() }
+            ?: root.obj("data")?.obj("me")?.obj("profile")?.str("uri")
+                ?.substringAfterLast(":")?.takeIf { it.isNotBlank() }
+
     // -------------------------------------------------------------------------
     // Home Feed (Pathfinder `home` + REST fallback)
     // -------------------------------------------------------------------------

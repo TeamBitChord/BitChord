@@ -114,7 +114,12 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         SpotifyApi.auth = object : SpotifyApi.AuthProvider {
             override suspend fun userTokens(): SpotifyApi.Tokens? {
                 val bearer = SpotifyToken.accessToken() ?: return null
-                return SpotifyApi.Tokens(bearer = bearer, clientToken = SpotifyToken.clientToken())
+                return SpotifyApi.Tokens(
+                    bearer = bearer,
+                    clientToken = SpotifyToken.clientToken(),
+                    appVersion = SpotifyToken.appVersion(),
+                    userAgent = SpotifyToken.userAgent(),
+                )
             }
 
             override fun invalidate() {

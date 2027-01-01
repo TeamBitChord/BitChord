@@ -32,15 +32,16 @@ import java.util.Locale
  * persisted query fails or changes shape.
  */
 object SpotifyHashes {
-    const val LIBRARY_V3 = "973e511ca44261fda7eebac8b653155e7caee3675abb4fb110cc1b8c78b091c3"
-    const val FETCH_PLAYLIST = "346811f856fb0b7e4f6c59f8ebea78dd081c6e2fb01b77c954b26259d5fc6763"
+    const val LIBRARY_V3 = "390c78e5b951029bad359785e69b07b536a509c581cbcd0aded5e5067f187455"
+    const val FETCH_PLAYLIST = "21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf"
     const val FETCH_LIBRARY_TRACKS = "087278b20b743578a6262c2b0b4bcd20d879c503cc359a2285baf083ef944240"
-    const val SEARCH_TRACKS_V1 = "bc1ca2fcd0ba1013a0fc88e6cc4f190af501851e3dafd3e1ef85840297694428"
-    const val SEARCH_DESKTOP = "75bbf6bfcfdf85b8fc8284179ad07d0a002801f536835c0a03a352527f589578"
-    const val HOME = "eb3fba2d388cf4fc4d6968dc757c5858b1f4040a4f0a8e67e8b12a21b54a8466"
-    const val GET_ALBUM = "46ae954ef2d2fe7732b4b2b4022157b2e18b7ea84f70591ceb164e4de1b5d5d3"
-    const val QUERY_ARTIST_OVERVIEW = "35648a112beb1794e39ab931365f6ae4a8d45e65396d641eeda94e4003d41497"
-    const val BROWSE_ALL = "140343a496f49e8a6b54f4c8451b1b97699a017b09d49492252692b1e901a0b9"
+    const val SEARCH_TRACKS_V1 = "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751"
+    const val SEARCH_DESKTOP = "eef7cc54888d91bdd6802623477873caa3948ae173a0c34fd86827b267e94c03"
+    const val HOME = "5fb7da7a03ee2776c0670856609cb85a189a3cecc36cc160b91cde79063b9cf1"
+    const val GET_ALBUM = "11c9cad9cb24c4f9e25ef9456f68621cfd6006a90f679e729c1d2f2fd70dfe16"
+    const val QUERY_ARTIST_OVERVIEW = "9f8134ef565e78621f1e1793555bd6633c5ac144ae0f89604ed3ae3f80b3c8e6"
+    const val BROWSE_ALL = "dbd8b55e09a58afc52eab438bc228ba28fd72ac2f2148c6c26354980e4579001"
+    const val PROFILE_ATTRIBUTES = "08ffb4730af3746e04a8301396f20875dbbce10c75243803091a9274eacc8ac0"
 }
 
 /**
@@ -60,15 +61,15 @@ object SpotifyApi {
     private const val SPCLIENT_BASE = "https://spclient.wg.spotify.com"
     private const val EMBED_SEED_URL = "https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M"
     private const val USER_AGENT =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/122.0.0.0 Safari/537.36"
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+            "Chrome/143.0.0.0 Safari/537.36"
 
     val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
     }
 
-    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+    private val jsonMediaType = "application/json;charset=UTF-8".toMediaType()
     private val anonMutex = Mutex()
 
     @Volatile
@@ -81,6 +82,8 @@ object SpotifyApi {
         val bearer: String,
         val clientToken: String? = null,
         val isAnonymous: Boolean = false,
+        val appVersion: String? = null,
+        val userAgent: String? = null,
     )
 
     interface AuthProvider {
@@ -214,7 +217,7 @@ object SpotifyApi {
         }
         val request = Request.Builder()
             .url(GQL_V2_URL)
-            .post(body.toString().toRequestBody(jsonMediaType))
+            .post(body.toString().toByteArray(Charsets.UTF_8).toRequestBody(jsonMediaType))
             .applySpotifyHeaders(tokens)
             .build()
         executeJsonRequest(request, "Spotify GQL $operation")
@@ -270,7 +273,7 @@ object SpotifyApi {
         requireUser: Boolean = true,
     ): JsonObject? = executeWithRetry(requireUser) { tokens ->
         val url = buildRestUrl(path, query)
-        val reqBody = (body?.toString() ?: "").toRequestBody(jsonMediaType)
+        val reqBody = (body?.toString() ?: "").toByteArray(Charsets.UTF_8).toRequestBody(jsonMediaType)
         val builder = Request.Builder()
             .url(url)
             .applySpotifyHeaders(tokens)
@@ -313,9 +316,10 @@ object SpotifyApi {
         header("Accept", "application/json")
         header("Accept-Language", acceptLanguageHeader)
         header("app-platform", "WebPlayer")
+        tokens.appVersion?.takeIf { it.isNotBlank() }?.let { header("spotify-app-version", it) }
         header("Origin", "https://open.spotify.com")
         header("Referer", "https://open.spotify.com/")
-        header("User-Agent", USER_AGENT)
+        header("User-Agent", tokens.userAgent?.takeIf { it.isNotBlank() } ?: USER_AGENT)
         tokens.clientToken?.takeIf { it.isNotBlank() }?.let { header("Client-Token", it) }
         return this
     }

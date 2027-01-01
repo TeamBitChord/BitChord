@@ -572,17 +572,42 @@ object SpotifyRepository {
     // -------------------------------------------------------------------------
 
     suspend fun account(): Result<Account> = call("spotify:account") {
-        val root = SpotifyApi.restGet("me", requireUser = true)
-        SpotifyParsers.parseUserId(root)?.let { cachedUserId = it }
-        SpotifyParsers.parseRestAccount(root)
+        val rest = runCatching {
+            val root = SpotifyApi.restGet("me", requireUser = true)
+            SpotifyParsers.parseUserId(root)?.let { cachedUserId = it }
+            SpotifyParsers.parseRestAccount(root)
+        }.getOrNull()
+        if (rest != null) return@call rest
+
+        val gqlRoot = SpotifyApi.gql(
+            operation = "profileAttributes",
+            hash = SpotifyHashes.PROFILE_ATTRIBUTES,
+            variables = buildJsonObject {},
+            requireUser = true,
+        )
+        SpotifyParsers.parseGqlUserId(gqlRoot)?.let { cachedUserId = it }
+        SpotifyParsers.parseGqlAccount(gqlRoot)
+            ?: error("Could not read Spotify account profile")
     }
 
     suspend fun accountChannels(): Result<List<AccountChannel>> = Result.success(emptyList())
 
     private suspend fun ensureUserId(): String {
         cachedUserId?.let { return it }
-        val root = SpotifyApi.restGet("me", requireUser = true)
-        val id = SpotifyParsers.parseUserId(root) ?: error("Could not resolve Spotify user id")
+        val restId = runCatching {
+            SpotifyParsers.parseUserId(SpotifyApi.restGet("me", requireUser = true))
+        }.getOrNull()
+        if (restId != null) {
+            cachedUserId = restId
+            return restId
+        }
+        val gqlRoot = SpotifyApi.gql(
+            operation = "profileAttributes",
+            hash = SpotifyHashes.PROFILE_ATTRIBUTES,
+            variables = buildJsonObject {},
+            requireUser = true,
+        )
+        val id = SpotifyParsers.parseGqlUserId(gqlRoot) ?: error("Could not resolve Spotify user id")
         cachedUserId = id
         return id
     }
