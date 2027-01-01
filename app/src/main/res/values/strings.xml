@@ -427,6 +427,8 @@
     <string name="lock_screen_clock_subtitle">A compact line beside the date, or the large clock above the artwork</string>
     <string name="lock_screen_clock_compact">Compact</string>
     <string name="lock_screen_clock_large">Large</string>
+    <string name="lock_screen_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_liquid_glass_subtitle">Changes the lock screen only</string>
     <string name="lock_screen_animated_artwork">Animated artwork</string>
     <string name="lock_screen_animated_artwork_subtitle">Plays Canvas and motion covers on the lock screen. Spotify Canvas fills the screen</string>
     <string name="lock_screen_tall_artwork">Tall artwork</string>

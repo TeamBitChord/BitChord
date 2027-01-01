@@ -553,6 +553,9 @@ object AppSettings {
     /** The lock screen player's clock: one compact line, or the large stacked clock. */
     val lockScreenLargeClock = MutableStateFlow(true)
 
+    /** Liquid glass on the lock screen, apart from the app's [liquidGlass]. */
+    val lockScreenLiquidGlass = MutableStateFlow(true)
+
     /** Play a track's Canvas or motion cover on the lock screen when it has one. */
     val lockScreenAnimatedArtwork = MutableStateFlow(true)
 
@@ -1322,6 +1325,7 @@ object AppSettings {
         lockScreenPlayer.value = prefs.getBoolean(KEY_LOCK_SCREEN_PLAYER, false)
         lockScreenWhenPaused.value = prefs.getBoolean(KEY_LOCK_SCREEN_WHEN_PAUSED, false)
         lockScreenLargeClock.value = prefs.getBoolean(KEY_LOCK_SCREEN_LARGE_CLOCK, true)
+        lockScreenLiquidGlass.value = prefs.getBoolean(KEY_LOCK_SCREEN_GLASS, true)
         lockScreenAnimatedArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_ANIMATED_ARTWORK, true)
         lockScreenTallArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_TALL_ARTWORK, true)
         lockScreenQuickActions.value = prefs.getBoolean(KEY_LOCK_SCREEN_QUICK_ACTIONS, true)
@@ -1836,6 +1840,11 @@ object AppSettings {
     fun setLockScreenLargeClock(value: Boolean) {
         lockScreenLargeClock.value = value
         prefs.edit().putBoolean(KEY_LOCK_SCREEN_LARGE_CLOCK, value).apply()
+    }
+
+    fun setLockScreenLiquidGlass(value: Boolean) {
+        lockScreenLiquidGlass.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_GLASS, value).apply()
     }
 
     fun setLockScreenAnimatedArtwork(value: Boolean) {
@@ -2891,6 +2900,7 @@ object AppSettings {
     private const val KEY_LOCK_SCREEN_PLAYER = "lock_screen_player"
     private const val KEY_LOCK_SCREEN_WHEN_PAUSED = "lock_screen_when_paused"
     private const val KEY_LOCK_SCREEN_LARGE_CLOCK = "lock_screen_large_clock"
+    private const val KEY_LOCK_SCREEN_GLASS = "lock_screen_liquid_glass"
     private const val KEY_LOCK_SCREEN_ANIMATED_ARTWORK = "lock_screen_animated_artwork"
     private const val KEY_LOCK_SCREEN_TALL_ARTWORK = "lock_screen_tall_artwork"
     private const val KEY_LOCK_SCREEN_QUICK_ACTIONS = "lock_screen_quick_actions"

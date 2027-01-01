@@ -1781,6 +1781,25 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
+            val lockGlassTitle = stringResource(R.string.lock_screen_liquid_glass)
+            row(lockGlassTitle, "liquid glass", "lock screen") {
+                val lockGlass by AppSettings.lockScreenLiquidGlass.collectAsStateWithLifecycle()
+                val usable = lockScreenPlayer && com.music.bitchord.ui.components.isGlassSupported()
+                SettingsRow(
+                    icon = SfIcons.Lock,
+                    title = lockGlassTitle,
+                    subtitle = stringResource(R.string.lock_screen_liquid_glass_subtitle),
+                    enabled = usable,
+                    trailing = {
+                        IosSwitch(
+                            checked = lockGlass,
+                            onCheckedChange = AppSettings::setLockScreenLiquidGlass,
+                            enabled = usable,
+                        )
+                    },
+                    onClick = { if (usable) AppSettings.setLockScreenLiquidGlass(!lockGlass) },
+                )
+            }
             val lockScreenAnimatedArtworkTitle = stringResource(R.string.lock_screen_animated_artwork)
             row(lockScreenAnimatedArtworkTitle, "canvas", "animated", "video", "lock screen") {
                 SettingsRow(
