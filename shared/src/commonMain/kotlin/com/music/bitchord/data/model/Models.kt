@@ -782,7 +782,7 @@ data class UserPlaylist(
     val subtitle: String,
     val thumbnailUrl: String?,
 ) {
-    val browseId: String get() = "VL$playlistId"
+    val browseId: String get() = SpotifyIds.playlist(playlistId)
 }
 
 /**

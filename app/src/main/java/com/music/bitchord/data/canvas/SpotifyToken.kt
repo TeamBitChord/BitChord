@@ -74,9 +74,23 @@ object SpotifyToken {
     private data class SessionInfo(val clientVersion: String, val deviceId: String)
     private data class HarvestedToken(val token: String, val expiresAt: Long, val clientId: String?)
 
+    @Volatile private var activeSessionSpDc: String? = null
+
     fun init(context: Context) {
         appContext = context.applicationContext
     }
+
+    /** Updates the active Spotify `sp_dc` session token and invalidates any cached tokens if it changed. */
+    fun setActiveSpDc(spDc: String?) {
+        val cleaned = spDc?.trim()?.takeIf { it.isNotBlank() }
+        if (cleaned != activeSessionSpDc) {
+            activeSessionSpDc = cleaned
+            invalidate()
+        }
+    }
+
+    fun currentSpDc(): String =
+        activeSessionSpDc?.takeIf { it.isNotBlank() } ?: AppSettings.spotifySpdcToken.value.trim()
 
     fun invalidate() {
         cachedAccessToken = null
@@ -86,19 +100,8 @@ object SpotifyToken {
         clientTokenExpiresAtMs = 0L
     }
 
-    /**
-     * The current bearer token, or null when there is no cookie to mint one
-     * from, [init] was never called, or the harvest failed. Cached until
-     * shortly before it expires so a skip through a queue doesn't pay for
-     * this per track.
-     *
-     * Minted by loading the real web player in an offscreen WebView with the
-     * listener's cookie applied and reading the token it mints for itself —
-     * see [harvestViaWebView] for why signing the request ourselves isn't
-     * enough.
-     */
     suspend fun accessToken(): String? {
-        val cookie = AppSettings.spotifySpdcToken.value
+        val cookie = currentSpDc()
         if (cookie.isBlank()) return null
 
         val now = System.currentTimeMillis()

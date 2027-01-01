@@ -292,7 +292,7 @@ private fun TvReleaseContent(
                             title = item.title,
                             subtitle = item.subtitle,
                             artworkUrl = item.thumbnailUrl,
-                            circle = item.browseId?.startsWith("UC") == true,
+                            circle = com.music.bitchord.data.model.SpotifyIds.isArtist(item.browseId),
                             width = 131.dp,
                             onClick = { openShelfItem(item, { song -> onPlay(listOf(song), 0) }, onNavigateToDetail) },
                         )

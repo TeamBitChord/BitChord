@@ -121,7 +121,7 @@ object TopPicks {
         recent: List<String> = emptyList(),
         random: Random = Random.Default,
     ): Build = coroutineScope {
-        val historyAsync = async { YtMusicRepository.recentHistory().getOrNull().orEmpty() }
+        val historyAsync = async { SpotifyRepository.recentHistory().getOrNull().orEmpty() }
         val mixesAsync = async { findMixes(homeShelves) }
 
         val history = historyAsync.await()
@@ -138,7 +138,7 @@ object TopPicks {
         // an artist on the last row sits behind every artist that wasn't.
         val picked = selectArtists(ranked.take(ARTIST_POOL), ARTISTS, recentArtists, random)
         val pages = picked.map { artist ->
-            async { YtMusicRepository.artistLanding(artist.browseId!!).getOrNull() }
+            async { SpotifyRepository.artistLanding(artist.browseId!!).getOrNull() }
         }.awaitAll()
         val artists = picked.zip(pages).mapNotNull { (ref, page) ->
             page?.let { ArtistCard(it.copy(name = it.name ?: ref.name), ref.browseId!!) }
@@ -265,30 +265,19 @@ object TopPicks {
         if (pick.kind == TopPickKind.PERSONAL_STATION || pick.kind == TopPickKind.DISCOVERY_STATION) {
             return freshStation(pick, target)
         }
-        return YtMusicRepository.watchQueue(target)
+        return SpotifyRepository.watchQueue(target)
     }
 
     /**
      * A Made for You station that sounds different on every tap.
-     *
-     * My Supermix and Discover Mix are rebuilt by YouTube about once a day
-     * and come back in the same order every time they're asked for, so
-     * played as they are, the station opened on the same songs every time.
-     * Here the mix is the core — a random half of it — blended with the
-     * radios of a few tracks drawn at random from the listener's history, and
-     * the whole thing shuffled.
-     *
-     * A Discovery Station leaves out everything already in that history (and
-     * the seed artist, when it's built off an artist's Mix rather than
-     * Discover Mix), so what it adds stays new to the listener.
      */
     private suspend fun freshStation(pick: TopPick, target: WatchTarget): Result<List<Song>> = coroutineScope {
-        val mixAsync = async { YtMusicRepository.watchQueue(target) }
-        val history = YtMusicRepository.recentHistory().getOrNull().orEmpty()
+        val mixAsync = async { SpotifyRepository.watchQueue(target) }
+        val history = SpotifyRepository.recentHistory().getOrNull().orEmpty()
         val seeds = history.take(SEED_POOL).shuffled().take(SEED_RADIOS)
         val radios = seeds.map { seed ->
             async {
-                YtMusicRepository.watchQueue(WatchTarget(playlistId = "RDAMVM${seed.videoId}", videoId = seed.videoId))
+                SpotifyRepository.radio(seed.videoId)
                     .getOrNull().orEmpty()
             }
         }
@@ -330,19 +319,12 @@ object TopPicks {
     private class ArtistCard(val page: ArtistPage, val browseId: String) {
         val name: String get() = page.name.orEmpty()
 
-        /**
-         * The page's "Fans might also like", by name, without the artist
-         * themselves — YouTube can list a second channel of the same person
-         * there — and without repeats. A few more than a card shows, so an
-         * artist Apple has no photo of can be passed over.
-         */
         val relatedNames: List<String> get() = related.keys.toList()
 
-        /** [relatedNames] → each one's channel, which their Apple photo is checked against. */
         val related: Map<String, String> by lazy {
             val own = normalizedArtistName(name)
             page.sections
-                .firstOrNull { shelf -> shelf.items.isNotEmpty() && shelf.items.all { it.browseId?.startsWith("UC") == true } }
+                .firstOrNull { shelf -> shelf.items.isNotEmpty() && shelf.items.all { com.music.bitchord.data.model.SpotifyIds.isArtist(it.browseId) } }
                 ?.items.orEmpty()
                 .filter { it.browseId != browseId }
                 .filter { normalizedArtistName(it.title).let { key -> key.isNotEmpty() && key != own } }
@@ -355,19 +337,13 @@ object TopPicks {
     private const val RELATED_CANDIDATES = 4
     private const val PHOTO_LOOKUPS_AT_ONCE = 4
 
-    /**
-     * Apple Music photos for [artists] and the people their fans also play, by
-     * name; an artist Apple has none of (or none provably theirs) is left out.
-     * A card's own artist is checked against the page already in hand; a
-     * related one's page is fetched only if their photo isn't known yet.
-     */
     private suspend fun applePhotos(artists: List<ArtistCard>): Map<String, String> = coroutineScope {
         val catalogues = LinkedHashMap<String, suspend () -> Collection<String>>()
         artists.forEach { artist -> catalogues.putIfAbsent(artist.name) { AppleCatalogue.titlesOf(artist.page) } }
         artists.forEach { artist ->
             artist.related.forEach { (name, channel) ->
                 catalogues.putIfAbsent(name) {
-                    YtMusicRepository.artistLanding(channel).getOrNull()?.let(AppleCatalogue::titlesOf).orEmpty()
+                    SpotifyRepository.artistLanding(channel).getOrNull()?.let(AppleCatalogue::titlesOf).orEmpty()
                 }
             }
         }
@@ -383,10 +359,8 @@ object TopPicks {
     ): TopPick? {
         data class Candidate(val rank: Int, val artist: ArtistCard, val item: ShelfItem, val year: Int, val single: Boolean)
         val candidates = artists.flatMapIndexed { rank, artist ->
-            // The release shelves are the ones of albums (MPRE… pages). Each is
-            // newest first, so only its lead card is a candidate.
             artist.page.sections
-                .mapNotNull { shelf -> shelf.items.firstOrNull()?.takeIf { it.browseId?.startsWith("MPRE") == true } }
+                .mapNotNull { shelf -> shelf.items.firstOrNull()?.takeIf { com.music.bitchord.data.model.SpotifyIds.isAlbum(it.browseId) } }
                 .map { item ->
                     Candidate(rank, artist, item, yearOf(item.subtitle), SINGLE.containsMatchIn(item.subtitle))
                 }
@@ -504,7 +478,7 @@ object TopPicks {
     ): List<ArtistRef> {
         val scores = LinkedHashMap<String, Pair<String, Double>>()
         fun credit(id: String?, name: String, weight: Double) {
-            if (id == null || !id.startsWith("UC") || name.isBlank()) return
+            if (id == null || !com.music.bitchord.data.model.SpotifyIds.isArtist(id) || name.isBlank()) return
             if (name.equals("Various Artists", ignoreCase = true)) return
             val (_, score) = scores[id] ?: (name to 0.0)
             scores[id] = name to score + weight
@@ -539,15 +513,6 @@ object TopPicks {
             .map { ArtistRef(name = it.value.first, browseId = it.key) }
     }
 
-    /**
-     * The next build's affinity map: yesterday's scores decayed, then each
-     * artist in [history] credited by how recently they were heard and each
-     * artist in the local chart credited by position and play count.
-     *
-     * Decaying before crediting is what makes it learn rather than total: a
-     * month of steady listening stays near the top, a burst of one album fades
-     * back over a few builds, and the row follows.
-     */
     internal fun updateAffinity(
         previous: Map<String, Double>,
         history: List<Song>,
@@ -555,17 +520,17 @@ object TopPicks {
     ): Map<String, Double> {
         val next = LinkedHashMap<String, Double>()
         previous.forEach { (id, score) ->
-            if (id.startsWith("UC") && score > 0.0) next[id] = score * AFFINITY_DECAY
+            if (com.music.bitchord.data.model.SpotifyIds.isArtist(id) && score > 0.0) next[id] = score * AFFINITY_DECAY
         }
         history.forEachIndexed { index, song ->
             val id = song.artists.firstOrNull { it.browseId != null }?.browseId
                 ?: song.artistId
-            if (id == null || !id.startsWith("UC")) return@forEachIndexed
+            if (id == null || !com.music.bitchord.data.model.SpotifyIds.isArtist(id)) return@forEachIndexed
             val recency = 1.0 - index.toDouble() / history.size.coerceAtLeast(1)
             next[id] = (next[id] ?: 0.0) + 1.0 + recency * 0.75
         }
         local.artists.forEachIndexed { index, artist ->
-            val id = artist.browseId?.takeIf { it.startsWith("UC") } ?: return@forEachIndexed
+            val id = artist.browseId?.takeIf { com.music.bitchord.data.model.SpotifyIds.isArtist(it) } ?: return@forEachIndexed
             val position = (local.artists.size - index).toDouble()
             val plays = local.artistPlays[id]?.coerceAtMost(PLAYS_CAP)?.toDouble() ?: 0.0
             next[id] = (next[id] ?: 0.0) + position * 0.5 + plays * 0.2
@@ -577,12 +542,6 @@ object TopPicks {
             .associate { it.key to it.value }
     }
 
-    /**
-     * The memory the next build reads. The picks just drawn and the artists
-     * they were built from are named first, then what was already remembered;
-     * the list is trimmed to [RECENT_LIMIT] so it stays a rotation window
-     * rather than a permanent ban.
-     */
     private fun recentAfter(
         picks: List<TopPick>,
         artists: List<ArtistRef>,
@@ -590,7 +549,7 @@ object TopPicks {
     ): List<String> {
         val fresh = buildList {
             addAll(picks.map(::pickSignature))
-            addAll(artists.mapNotNull { it.browseId?.takeIf { id -> id.startsWith("UC") } }
+            addAll(artists.mapNotNull { it.browseId?.takeIf { id -> com.music.bitchord.data.model.SpotifyIds.isArtist(id) } }
                 .map { ARTIST_PREFIX + it })
         }
         return (fresh + previous).distinct().take(RECENT_LIMIT)
@@ -600,24 +559,18 @@ object TopPicks {
 
     private enum class Mix { SUPERMIX, DISCOVER, NEW_RELEASE }
 
-    /**
-     * The account's mixes. All of them are `RDTMAK…` playlists, so the id says
-     * "a mix" but not which; the title does, in English. In another interface
-     * language only the Supermix is placed, as the lead mix, which is where
-     * YouTube puts it.
-     */
     private suspend fun findMixes(homeShelves: List<HomeShelf>): Map<Mix, ShelfItem> {
         val onHome = homeShelves.flatMap { it.items }.filter { it.isMix() }
         val mixes = onHome.takeIf { it.isNotEmpty() }
-            ?: YtMusicRepository.mixedForYou().getOrNull().orEmpty().filter { it.isMix() }
+            ?: SpotifyRepository.mixedForYou().getOrNull().orEmpty().filter { it.isMix() }
         if (mixes.isEmpty()) return emptyMap()
         val found = mutableMapOf<Mix, ShelfItem>()
         mixes.forEach { item ->
             val title = item.title.lowercase(Locale.ROOT)
             val kind = when {
-                "supermix" in title -> Mix.SUPERMIX
+                "daily mix" in title || "supermix" in title || "on repeat" in title -> Mix.SUPERMIX
                 "discover" in title -> Mix.DISCOVER
-                "new release" in title -> Mix.NEW_RELEASE
+                "release radar" in title || "new release" in title -> Mix.NEW_RELEASE
                 else -> null
             }
             if (kind != null) found.putIfAbsent(kind, item)
@@ -626,20 +579,19 @@ object TopPicks {
         return found
     }
 
-    private fun ShelfItem.isMix(): Boolean =
-        browseId?.removePrefix("VL")?.startsWith("RDTMAK") == true
+    private fun ShelfItem.isMix(): Boolean {
+        val id = browseId ?: return false
+        if (id.removePrefix("VL").startsWith("RDTMAK")) return true
+        if (!com.music.bitchord.data.model.SpotifyIds.isPlaylist(id)) return false
+        val t = title.lowercase(Locale.ROOT)
+        return "mix" in t || "discover" in t || "release radar" in t || "on repeat" in t || "made for" in t
+    }
 
     private fun ShelfItem.watchTarget(): WatchTarget? =
-        browseId?.removePrefix("VL")?.let { WatchTarget(playlistId = it) }
+        browseId?.let { WatchTarget(playlistId = it) }
 
     // ---- Moods --------------------------------------------------------------
 
-    /**
-     * A mood at random, leaning on the hour: most of the time one that suits
-     * it (Focus mid-morning, Love late in the evening), sometimes any of
-     * them. Only Apple's seven Find Your Mood moods, as on Apple Music's own
-     * Top Picks — the activities live in Find Your Mood's Show all.
-     */
     fun moodFor(now: LocalDateTime, random: Random = Random.Default): TopPickMood {
         val suited = when (now.hour) {
             in 5..8 -> listOf(TopPickMood.ENERGY, TopPickMood.FEEL_GOOD, TopPickMood.FOCUS)
@@ -653,21 +605,14 @@ object TopPicks {
         else TopPickMood.entries.filter { it.isCoreMood }.random(random)
     }
 
-    /**
-     * A mood's queue: the mood's own playlists, played as they are and
-     * shuffled together. Not a playlist *radio* — a radio wanders off to
-     * whatever sounds like the seed, and a Love station drifted into plain
-     * feel-good pop within a few tracks.
-     *
-     * The category is shelves of playlists by scene ("Romantic Bollywood &
-     * Indian", "Pop romance", …). A shelf naming the listener's own scene
-     * wins; two of its playlists are drawn at random and mixed.
-     */
     private suspend fun moodQueue(pick: TopPick): Result<List<Song>> = coroutineScope {
         val mood = pick.mood ?: return@coroutineScope Result.failure(IllegalStateException("mood card without a mood"))
-        val shelves = YtMusicRepository.moodGenreShelves(TopPickMood.CATEGORY_BROWSE_ID, mood.params)
-            .getOrElse { return@coroutineScope Result.failure(it) }
-        val playlists = { shelf: HomeShelf -> shelf.items.filter { it.browseId?.startsWith("VL") == true } }
+        val queryWord = mood.shelfWords.firstOrNull() ?: mood.name.lowercase(Locale.ROOT)
+        val shelves = SpotifyRepository.moodGenreShelves(
+            com.music.bitchord.data.model.SpotifyIds.category(queryWord),
+            queryWord,
+        ).getOrElse { return@coroutineScope Result.failure(it) }
+        val playlists = { shelf: HomeShelf -> shelf.items.filter { com.music.bitchord.data.model.SpotifyIds.isPlaylist(it.browseId) } }
         val candidates = shelves.filter { playlists(it).isNotEmpty() }
         val score = { shelf: HomeShelf ->
             val title = shelf.title.lowercase(Locale.ROOT)
@@ -675,20 +620,14 @@ object TopPicks {
         }
         val best = candidates.maxOfOrNull(score)
             ?: return@coroutineScope Result.failure(IllegalStateException("no playlists for $mood"))
-        // With no scene in common, any shelf of the mood will do.
         val shelf = candidates.filter { score(it) == best }.random()
         val chosen = playlists(shelf).take(6).shuffled().take(MOOD_PLAYLISTS)
         val songs = chosen.map { item ->
             async {
-                val playlistId = item.browseId!!.removePrefix("VL")
-                // As a watch queue, so YouTube hands over each official video's
-                // song version directly; the playlist page only lists videos.
-                YtMusicRepository.playlistAsAudio(playlistId).getOrNull()?.takeIf { it.isNotEmpty() }
-                    ?: YtMusicRepository.browseSongs(item.browseId!!).getOrNull()?.songs.orEmpty()
+                val id = item.browseId ?: return@async emptyList()
+                SpotifyRepository.browseSongs(id).getOrNull()?.songs.orEmpty()
             }
         }.awaitAll().flatten()
-            // A row YouTube couldn't pair stays the video, and plays as one;
-            // the player menu's version switch turns it into the song.
             .distinctBy { it.videoId }
             .shuffled()
             .take(MOOD_QUEUE)

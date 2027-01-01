@@ -211,7 +211,7 @@ internal fun TvArtistContent(
                 sections.forEachIndexed { index, shelf ->
                     if (shelf.items.isEmpty()) return@forEachIndexed
                     item(key = "section#$index", contentType = "section") {
-                        val artists = shelf.items.count { it.browseId?.startsWith("UC") == true } * 2 > shelf.items.size
+                        val artists = shelf.items.count { com.music.bitchord.data.model.SpotifyIds.isArtist(it.browseId) } * 2 > shelf.items.size
                         TvShelf(
                             title = shelf.title,
                             subtitle = shelf.subtitle.takeIf { it.isNotBlank() },
@@ -433,7 +433,7 @@ private fun TvAbout(text: String?, stats: List<String>, modifier: Modifier = Mod
 private fun List<HomeShelf>.topRelease(): ShelfItem? =
     asSequence()
         .flatMap { it.items.asSequence() }
-        .filter { it.browseId?.startsWith("MPRE") == true }
+        .filter { com.music.bitchord.data.model.SpotifyIds.isAlbum(it.browseId) }
         .withIndex()
         .maxWithOrNull(
             compareBy<IndexedValue<ShelfItem>> { it.value.releaseYear() ?: 0 }

@@ -27,7 +27,7 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.transformer.DefaultAssetLoaderFactory
 import androidx.media3.transformer.DefaultDecoderFactory
 import com.music.bitchord.playback.AudioCache
-import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.SpotifyRepository
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
@@ -327,7 +327,7 @@ private suspend fun youTubeIdOf(song: Song): String? {
     if (target.title.isBlank()) return null
     return withContext(Dispatchers.IO) {
         for (query in TrackMatcher.queries(target)) {
-            val candidates = runCatching { YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull() }
+            val candidates = runCatching { SpotifyRepository.search(query, SearchFilter.SONGS).getOrNull() }
                 .getOrNull()
                 ?.filterIsInstance<SearchResult.Track>()
                 ?.map { it.song }

@@ -1129,13 +1129,9 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                com.music.bitchord.auth.YtMusicLoginScreen(
-                    mode = WebSessionMode.SIGN_IN,
-                    configureWebView = ::configureTvSignInWebView,
-                    captureRequest = capture,
-                    onPageReady = { ready -> if (ready) capture++ },
-                    onCaptured = { session ->
-                        viewModel.onWebSession(session, WebSessionMode.SIGN_IN) { success ->
+                com.music.bitchord.auth.SpotifyLoginScreen(
+                    onConnected = { token ->
+                        viewModel.onSpotifySignIn(token) { success ->
                             if (success) onSignedIn()
                         }
                     },

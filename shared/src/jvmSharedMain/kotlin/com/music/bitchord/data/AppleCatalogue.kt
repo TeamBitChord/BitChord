@@ -77,7 +77,7 @@ object AppleCatalogue {
      */
     fun titlesOf(songs: List<Song>, sections: List<HomeShelf>): List<String> =
         songs.map { it.title } +
-            sections.flatMap { it.items }.filter { it.browseId?.startsWith("MPRE") == true }.map { it.title }
+            sections.flatMap { it.items }.filter { com.music.bitchord.data.model.SpotifyIds.isAlbum(it.browseId) }.map { it.title }
 
     fun titlesOf(page: ArtistPage): List<String> = titlesOf(page.songs, page.sections)
 }

@@ -62,17 +62,19 @@ object SongInfoRepository {
     }
 
     suspend fun load(song: Song): SongInfo = withContext(Dispatchers.IO) {
-        if (song.localUri != null || !Regex("[A-Za-z0-9_-]{11}").matches(song.videoId)) {
+        if (song.localUri != null) {
+            return@withContext SongInfo(album = song.albumName)
+        }
+        if (com.music.bitchord.data.model.SpotifyIds.isTrack(song.videoId)) {
+            return@withContext loadSpotifySongInfo(song)
+        }
+        if (!Regex("[A-Za-z0-9_-]{11}").matches(song.videoId)) {
             return@withContext SongInfo(album = song.albumName)
         }
         val statistics = async {
             attempt {
                 val response = client.get("https://www.youtube.com/watch") {
                     header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-                    // Without a consent answer an EU request is redirected to
-                    // consent.youtube.com, whose page has no player response.
-                    // SOCS=CAI is "reject all": it answers the question and
-                    // opts into nothing.
                     header("Cookie", "SOCS=CAI")
                     parameter("v", song.videoId)
                     parameter("hl", Innertube.currentLanguage)
@@ -81,28 +83,45 @@ object SongInfoRepository {
                 SongInfoParser.parse(response.bodyAsText(), song.videoId)
             }
         }
-        val credits = async { attempt { fetchCredits(song.videoId) }.getOrDefault(emptyList()) }
-        var album = song.albumName
-        var year: String? = null
-        val release = attempt {
-            val linked = if (song.albumId == null) {
-                YtMusicRepository.trackLinks(song.videoId).getOrThrow()
-            } else song
-            album = album ?: linked.albumName
-            linked.albumId?.let { id ->
-                val header = InnertubeParser.parseBrowseHeader(Innertube.browse(id))
-                album = album ?: header?.title
-                year = header?.subtitle?.split('•')?.map { it.trim() }
-                    ?.firstOrNull { it.matches(Regex("(?:19|20)[0-9]{2}")) }
+        val stat = statistics.await().getOrNull()
+        (stat ?: SongInfo(failed = true)).copy(
+            album = song.albumName,
+        )
+    }
+
+    private suspend fun loadSpotifySongInfo(song: Song): SongInfo {
+        val rawId = com.music.bitchord.data.model.SpotifyIds.raw(song.videoId)
+        val trackJson = runCatching {
+            com.music.bitchord.data.spotify.SpotifyApi.restGet(
+                "tracks/$rawId",
+                mapOf("market" to com.music.bitchord.data.spotify.SpotifyApi.currentMarket),
+            )
+        }.getOrNull() ?: return SongInfo(album = song.albumName, failed = true)
+
+        val albumObj = trackJson["album"] as? JsonObject
+        val albumName = (albumObj?.get("name") as? JsonPrimitive)?.contentOrNull ?: song.albumName
+        val releaseDate = (albumObj?.get("release_date") as? JsonPrimitive)?.contentOrNull
+        val releaseYear = releaseDate?.take(4)?.takeIf { it.matches(Regex("(?:19|20)[0-9]{2}")) }
+        val artistNames = (trackJson["artists"] as? JsonArray).orEmpty()
+            .mapNotNull { (it as? JsonObject)?.get("name")?.let { p -> (p as? JsonPrimitive)?.contentOrNull } }
+        val credits = buildList {
+            if (artistNames.isNotEmpty()) add(SongCredit("Performed by", artistNames))
+            val albumId = (albumObj?.get("id") as? JsonPrimitive)?.contentOrNull
+            if (!albumId.isNullOrBlank()) {
+                val albumFull = runCatching {
+                    com.music.bitchord.data.spotify.SpotifyApi.restGet("albums/$albumId")
+                }.getOrNull()
+                val label = (albumFull?.get("label") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                if (label != null) add(SongCredit("Label", listOf(label)))
             }
         }
-        val stat = statistics.await().getOrNull()
-        val ytmCredits = credits.await()
-        (stat ?: SongInfo(failed = true)).copy(
-            album = album,
-            releaseYear = year,
-            credits = ytmCredits.ifEmpty { stat?.credits.orEmpty() },
-        ).let { it.copy(failed = it.failed || release.isFailure) }
+        return SongInfo(
+            album = albumName,
+            releaseYear = releaseYear,
+            releaseDate = releaseDate,
+            credits = credits,
+            failed = false,
+        )
     }
 
     private suspend fun fetchCredits(videoId: String): List<SongCredit> {

@@ -290,7 +290,14 @@ object StreamResolver {
         // See [rememberUnplayable] for why this is the fix for "stuck loading".
         unplayableReason(videoId)?.let { throw PermanentlyUnplayableException(it) }
 
-        val stream = coalescedResolve(videoId)
+        val targetVideoId = if (com.music.bitchord.data.model.SpotifyIds.isTrack(videoId)) {
+            com.music.bitchord.data.spotify.SpotifyAudioBridge.resolveAudioVideoId(videoId)
+                ?: throw PermanentlyUnplayableException("No fallback audio stream found for $videoId")
+        } else {
+            videoId
+        }
+
+        val stream = coalescedResolve(targetVideoId)
 
         // The container carries no bitrate field, so this is the only place the
         // real figure is ever known.

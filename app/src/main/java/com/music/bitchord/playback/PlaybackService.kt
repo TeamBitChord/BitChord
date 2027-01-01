@@ -110,7 +110,7 @@ import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.innertube.InnertubeParser
-import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.SpotifyRepository
 import com.music.bitchord.data.lyrics.EmbeddedLyrics
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsRepository
@@ -137,7 +137,6 @@ import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.discord.DiscordRPC
 import com.music.bitchord.data.discord.discordAudioQualityLine
-import com.music.bitchord.data.innertube.PlaybackTracker
 import com.music.bitchord.data.stats.ListeningRecorder
 import com.music.bitchord.data.innertube.PlayerClient
 import com.music.bitchord.data.innertube.StreamResolver
@@ -360,7 +359,7 @@ class PlaybackService : MediaLibraryService() {
     private val songCache = ConcurrentHashMap<String, Song>()
 
     /**
-     * [YtMusicRepository.home] cached briefly for Android Auto's browse tree.
+     * [SpotifyRepository.home] cached briefly for Android Auto's browse tree.
      *
      * Recents and Quick Picks each read the same home feed, and Auto re-runs
      * `onGetChildren` every time either folder is opened — including just
@@ -371,7 +370,7 @@ class PlaybackService : MediaLibraryService() {
      * never has to wait this long for it.
      */
     /**
-     * [YtMusicRepository.recents] cached for Android Auto's browse tree.
+     * [SpotifyRepository.recents] cached for Android Auto's browse tree.
      */
     private var cachedRecents: Pair<Long, List<Song>>? = null
     private var cachedRecentsCookie: String? = null
@@ -380,7 +379,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Null when the fetch failed or timed out, which the car must not show as "no songs". */
     private suspend fun cachedRecentsSongs(): List<Song>? = recentsMutex.withLock {
-        val cookie = com.music.bitchord.data.innertube.Innertube.identity
+        val cookie = SpotifyRepository.sessionIdentity
         cachedRecents?.let { (at, songs) ->
             if (SystemClock.elapsedRealtime() - at < RECENTS_CACHE_TTL_MS && songs.isNotEmpty() &&
                 cachedRecentsCookie == cookie
@@ -391,13 +390,13 @@ class PlaybackService : MediaLibraryService() {
                 // history(), not recents(): recents() turns a failed fetch into an
                 // empty success, which read as "nothing played" on weak car data.
                 // The tab is signed-in only, which is all recents() adds.
-                YtMusicRepository.history().getOrNull()
+                SpotifyRepository.history().getOrNull()
             }
         } catch (_: Exception) {
             null
         }
         // Fetched for an account that's no longer signed in: neither kept nor shown.
-        if (cookie != com.music.bitchord.data.innertube.Innertube.identity) return null
+        if (cookie != SpotifyRepository.sessionIdentity) return null
         if (!songs.isNullOrEmpty()) {
             cachedRecents = SystemClock.elapsedRealtime() to songs
             cachedRecentsCookie = cookie
@@ -407,7 +406,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * [YtMusicRepository.quickPicks] cached for Android Auto's browse tree.
+     * [SpotifyRepository.quickPicks] cached for Android Auto's browse tree.
      * Excludes listening history songs to guarantee strictly unique data.
      */
     private var cachedQuickPicks: Pair<Long, List<Song>>? = null
@@ -418,7 +417,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Null when the fetch failed or timed out, as with [cachedRecentsSongs]. */
     private suspend fun cachedQuickPicksSongs(): List<Song>? = quickPicksMutex.withLock {
-        val cookie = com.music.bitchord.data.innertube.Innertube.identity
+        val cookie = SpotifyRepository.sessionIdentity
         cachedQuickPicks?.let { (at, songs) ->
             if (SystemClock.elapsedRealtime() - at < QUICK_PICKS_CACHE_TTL_MS && songs.isNotEmpty() &&
                 cachedQuickPicksCookie == cookie
@@ -434,7 +433,7 @@ class PlaybackService : MediaLibraryService() {
                 // copy; without one, quickPicks fetches it. Inside the timeout, so a dead
                 // connection still falls back to downloads after 4 s, not 4 s plus home's 2.5.
                 val home = cachedHomeFeed()?.shelves
-                YtMusicRepository.quickPicks(excludeSongIds = recentsIds, shelves = home).getOrNull()
+                SpotifyRepository.quickPicks(excludeSongIds = recentsIds, shelves = home).getOrNull()
             }
         } catch (_: Exception) {
             null
@@ -444,7 +443,7 @@ class PlaybackService : MediaLibraryService() {
             it.isEmpty()
         }
         if (songs == null) quickPicksFailedAt = SystemClock.elapsedRealtime()
-        if (cookie != com.music.bitchord.data.innertube.Innertube.identity) return null
+        if (cookie != SpotifyRepository.sessionIdentity) return null
         if (!songs.isNullOrEmpty()) {
             cachedQuickPicks = SystemClock.elapsedRealtime() to songs
             cachedQuickPicksCookie = cookie
@@ -454,11 +453,11 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * [YtMusicRepository.browseSongs] for Liked Music cached for Android Auto's browse tree.
+     * [SpotifyRepository.browseSongs] for Liked Music cached for Android Auto's browse tree.
      */
     private var cachedLiked: Pair<Long, List<Song>>? = null
     private var cachedLikedCookie: String? = null
-    private var cachedLikedPage: YtMusicRepository.SongPage? = null
+    private var cachedLikedPage: SpotifyRepository.SongPage? = null
 
     private class ExpiredBrowseContextException :
         IllegalArgumentException("Browse context expired; reopen the folder")
@@ -473,7 +472,7 @@ class PlaybackService : MediaLibraryService() {
     private class PlayedInPlaceException : IllegalStateException("Already queued; playing in place")
 
     private data class AutoBrowseContext(
-        val page: YtMusicRepository.SongPage,
+        val page: SpotifyRepository.SongPage,
         val cookie: String?,
         val source: QueueSource,
     )
@@ -485,11 +484,11 @@ class PlaybackService : MediaLibraryService() {
         songs: List<Song>,
         source: QueueSource,
         continuation: String? = null,
-        cookie: String? = com.music.bitchord.data.innertube.Innertube.identity,
+        cookie: String? = SpotifyRepository.sessionIdentity,
         withShuffle: Boolean = false,
     ): List<MediaItem> {
         if (songs.isEmpty()) return emptyList()
-        val context = AutoBrowseContext(YtMusicRepository.SongPage(songs, continuation), cookie, source)
+        val context = AutoBrowseContext(SpotifyRepository.SongPage(songs, continuation), cookie, source)
         val token = synchronized(autoBrowseContexts) {
             val existing = autoBrowseContexts.entries.firstOrNull { it.value == context }
             if (existing != null) {
@@ -517,10 +516,10 @@ class PlaybackService : MediaLibraryService() {
 
     /** Null when the fetch failed or timed out, as with the other car lists. */
     private suspend fun cachedExploreSections(): List<com.music.bitchord.data.model.MoodGenreSection>? {
-        val identity = com.music.bitchord.data.innertube.Innertube.identity
+        val identity = SpotifyRepository.sessionIdentity
         cachedExplore?.takeIf { it.first == identity }?.let { return it.second }
-        val sections = withTimeoutOrNull(4000L) { YtMusicRepository.moodAndGenres().getOrNull() } ?: return null
-        if (identity == com.music.bitchord.data.innertube.Innertube.identity && sections.isNotEmpty()) cachedExplore = identity to sections
+        val sections = withTimeoutOrNull(4000L) { SpotifyRepository.moodAndGenres().getOrNull() } ?: return null
+        if (identity == SpotifyRepository.sessionIdentity && sections.isNotEmpty()) cachedExplore = identity to sections
         return sections
     }
 
@@ -550,7 +549,7 @@ class PlaybackService : MediaLibraryService() {
     private val LIKED_CACHE_TTL_MS = 60_000L
 
     private suspend fun cachedLikedSongs(): List<Song>? = likedMutex.withLock {
-        val cookie = com.music.bitchord.data.innertube.Innertube.identity
+        val cookie = SpotifyRepository.sessionIdentity
         if (cookie == null) {
             cachedLiked = null
             cachedLikedPage = null
@@ -566,29 +565,29 @@ class PlaybackService : MediaLibraryService() {
         }
         val page = try {
             withTimeoutOrNull(4000L) {
-                val liked = YtMusicRepository.browseSongs(YtMusicRepository.LIKED_MUSIC)
+                val liked = SpotifyRepository.browseSongs(SpotifyRepository.LIKED_MUSIC)
                 liked.getOrNull()?.takeIf { it.songs.isNotEmpty() }
-                    ?: YtMusicRepository.browseSongs("LM").getOrNull()?.takeIf { it.songs.isNotEmpty() }
+                    ?: SpotifyRepository.browseSongs("LM").getOrNull()?.takeIf { it.songs.isNotEmpty() }
                     ?: run {
-                        val libPlaylists = YtMusicRepository.libraryPlaylists().getOrNull()
+                        val libPlaylists = SpotifyRepository.libraryPlaylists().getOrNull()
                         val likedCard = libPlaylists?.firstOrNull {
                             it.browseId == "VLLM" || it.title.contains("liked", ignoreCase = true)
                         }
                         val likedBrowseId = likedCard?.browseId
                         if (likedBrowseId != null) {
-                            YtMusicRepository.browseSongs(likedBrowseId).getOrNull()?.takeIf { it.songs.isNotEmpty() }
+                            SpotifyRepository.browseSongs(likedBrowseId).getOrNull()?.takeIf { it.songs.isNotEmpty() }
                         } else null
                     }
-                    ?: YtMusicRepository.browseSongs("FEmusic_liked_videos").getOrNull()?.takeIf { it.songs.isNotEmpty() }
+                    ?: SpotifyRepository.browseSongs("FEmusic_liked_videos").getOrNull()?.takeIf { it.songs.isNotEmpty() }
                     // Every route came back empty. If the main one failed outright that is
                     // "couldn't load" (null), not "no liked songs".
-                    ?: if (liked.isFailure) null else YtMusicRepository.SongPage(emptyList(), null)
+                    ?: if (liked.isFailure) null else SpotifyRepository.SongPage(emptyList(), null)
             }
         } catch (_: Exception) {
             null
         }
         // Fetched for an account that's no longer signed in: neither cached, seeded nor shown.
-        if (cookie != com.music.bitchord.data.innertube.Innertube.identity) return null
+        if (cookie != SpotifyRepository.sessionIdentity) return null
         val songs = page?.songs ?: return null
         if (songs.isNotEmpty()) {
             cachedLikedPage = page
@@ -607,18 +606,18 @@ class PlaybackService : MediaLibraryService() {
     private val HOME_NETWORK_TIMEOUT_MS = 2_500L
 
     private suspend fun cachedHomeFeed(): com.music.bitchord.data.model.HomeFeed? = homeMutex.withLock {
-        val cookie = com.music.bitchord.data.innertube.Innertube.identity
+        val cookie = SpotifyRepository.sessionIdentity
         cachedHome?.let { (at, feed) ->
             if (SystemClock.elapsedRealtime() - at < HOME_CACHE_TTL_MS && cachedHomeCookie == cookie) return feed
         }
         val feed = try {
             withTimeoutOrNull(HOME_NETWORK_TIMEOUT_MS) {
-                YtMusicRepository.home().getOrNull()
+                SpotifyRepository.home().getOrNull()
             }
         } catch (_: Exception) {
             null
         } ?: return null
-        if (cookie != com.music.bitchord.data.innertube.Innertube.identity) return null
+        if (cookie != SpotifyRepository.sessionIdentity) return null
         cachedHome = SystemClock.elapsedRealtime() to feed
         cachedHomeCookie = cookie
         feed
@@ -632,8 +631,8 @@ class PlaybackService : MediaLibraryService() {
     /** Null when the fetch failed or timed out, as with [cachedRecentsSongs]. */
     private suspend fun fetchPlaylistCards(): List<ShelfItem>? = try {
         withTimeoutOrNull(3_000L) {
-            YtMusicRepository.libraryPlaylists().getOrNull()
-                ?: YtMusicRepository.userPlaylists().getOrNull()?.map {
+            SpotifyRepository.libraryPlaylists().getOrNull()
+                ?: SpotifyRepository.userPlaylists().getOrNull()?.map {
                     ShelfItem(
                         title = it.title,
                         subtitle = it.subtitle,
@@ -648,7 +647,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private suspend fun cachedPlaylistCards(): List<ShelfItem>? = playlistsMutex.withLock {
-        val cookie = com.music.bitchord.data.innertube.Innertube.identity
+        val cookie = SpotifyRepository.sessionIdentity
         if (cookie == null) {
             cachedPlaylistCards = null
             cachedPlaylistCookie = null
@@ -661,7 +660,7 @@ class PlaybackService : MediaLibraryService() {
             if (SystemClock.elapsedRealtime() - at < PLAYLISTS_CACHE_TTL_MS && cards.isNotEmpty()) return cards
         }
         val cards = fetchPlaylistCards()
-        if (cookie != com.music.bitchord.data.innertube.Innertube.identity) return null
+        if (cookie != SpotifyRepository.sessionIdentity) return null
         if (!cards.isNullOrEmpty()) {
             cachedPlaylistCards = SystemClock.elapsedRealtime() to cards
             cachedPlaylistCookie = cookie
@@ -671,17 +670,17 @@ class PlaybackService : MediaLibraryService() {
 
     // After an account switch the old account's lists are not shown, even briefly.
     private fun snapshotRecents(): List<Song> =
-        ofAccount(cachedRecents?.second, cachedRecentsCookie, com.music.bitchord.data.innertube.Innertube.identity).orEmpty()
+        ofAccount(cachedRecents?.second, cachedRecentsCookie, SpotifyRepository.sessionIdentity).orEmpty()
     private fun snapshotQuickPicks(): List<Song> =
-        ofAccount(cachedQuickPicks?.second, cachedQuickPicksCookie, com.music.bitchord.data.innertube.Innertube.identity).orEmpty()
+        ofAccount(cachedQuickPicks?.second, cachedQuickPicksCookie, SpotifyRepository.sessionIdentity).orEmpty()
     // Signed out has no Liked songs or playlists of its own.
     private fun snapshotLiked(): List<Song> =
-        com.music.bitchord.data.innertube.Innertube.identity?.let { ofAccount(cachedLiked?.second, cachedLikedCookie, it) }.orEmpty()
+        SpotifyRepository.sessionIdentity?.let { ofAccount(cachedLiked?.second, cachedLikedCookie, it) }.orEmpty()
     private fun snapshotPlaylistCards(): List<ShelfItem> =
-        com.music.bitchord.data.innertube.Innertube.identity?.let { ofAccount(cachedPlaylistCards?.second, cachedPlaylistCookie, it) }.orEmpty()
+        SpotifyRepository.sessionIdentity?.let { ofAccount(cachedPlaylistCards?.second, cachedPlaylistCookie, it) }.orEmpty()
     // Any age is fine for an offline fallback; another account's feed is not.
     private fun snapshotHome(): com.music.bitchord.data.model.HomeFeed? =
-        ofAccount(cachedHome?.second, cachedHomeCookie, com.music.bitchord.data.innertube.Innertube.identity)
+        ofAccount(cachedHome?.second, cachedHomeCookie, SpotifyRepository.sessionIdentity)
 
     private fun isFresh(at: Long, ttlMs: Long): Boolean =
         SystemClock.elapsedRealtime() - at < ttlMs
@@ -1526,7 +1525,6 @@ class PlaybackService : MediaLibraryService() {
                 // watchtime the 30-second sampler happened to have reported and
                 // is never marked finished — so the one play most likely to be
                 // a full, deliberate listen is the one recorded as abandoned.
-                PlaybackTracker.onPlaybackFinished(lastPositionSeconds)
                 lastPositionSeconds = 0
                 // The last track finished with nothing after it, so no
                 // transition will ever close it out. Scrobble it now.
@@ -1749,8 +1747,11 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
 
-        if (com.music.bitchord.data.innertube.Innertube.cookie == null) {
-            com.music.bitchord.data.innertube.Innertube.cookie = com.music.bitchord.auth.AuthStore(this).cookie
+        if (com.music.bitchord.data.canvas.SpotifyToken.currentSpDc().isBlank()) {
+            val spDc = com.music.bitchord.auth.AuthStore.extractSpDc(
+                com.music.bitchord.auth.AuthStore(this).activeSession?.cookie,
+            )
+            com.music.bitchord.data.canvas.SpotifyToken.setActiveSpDc(spDc)
         }
 
         // First, because everything below assumes it is standing up fresh and
@@ -1948,6 +1949,24 @@ class PlaybackService : MediaLibraryService() {
             }
             val videoId = dataSpec.uri.getQueryParameter("v")
                 ?: return@Resolver dataSpec
+            if (com.music.bitchord.data.model.SpotifyIds.isTrack(videoId) &&
+                com.music.bitchord.data.spotify.SpotifyAudioBridge.cachedTarget(videoId) == null
+            ) {
+                val target = SourceResolver.targetIn(dataSpec.uri)
+                if (target.title.isNotBlank()) {
+                    com.music.bitchord.data.spotify.SpotifyAudioBridge.remember(
+                        Song(
+                            videoId = videoId,
+                            title = target.title,
+                            artist = target.artist,
+                            thumbnailUrl = null,
+                            durationText = target.durationSec?.let { s -> "%d:%02d".format(s / 60, s % 60) },
+                            albumName = target.album,
+                            isExplicit = target.isExplicit,
+                        ),
+                    )
+                }
+            }
             // Direct Source Stream holds every playback open of a track that
             // is neither playing nor next inside the window: read-ahead and
             // ExoPlayer's own early preparation of the next item alike. Not
@@ -3004,7 +3023,7 @@ class PlaybackService : MediaLibraryService() {
         // YouTube's own map for an officially paired cut, which needs nothing
         // fetched or measured — so it is used whether or not smart alignment
         // is on, and the measurement is skipped.
-        val officialMap = YtMusicRepository.versionTimeMap(sourceSong.videoId, targetSong.videoId)
+        val officialMap = SpotifyRepository.versionTimeMap(sourceSong.videoId, targetSong.videoId)
         val measureAlignment = officialMap == null && AppSettings.smartVersionAlignment.value
         // The bar's sheen still covers the whole swap — standby buffering and
         // the fade — for a mapped cut. Switching back to the version a switch
@@ -3470,7 +3489,6 @@ class PlaybackService : MediaLibraryService() {
         // The new item has a different id, so the transition callback must be
         // told to treat it as the same listen, not a new track to record.
         swappingMediaId = targetVideoId
-        PlaybackTracker.onVersionSwapped(song.videoId, targetVideoId)
 
         // Create the target song with the appropriate flags
         val targetSong = song.copy(
@@ -4179,7 +4197,7 @@ class PlaybackService : MediaLibraryService() {
             while (isActive && boundedContextToken == contextToken) {
                 val request = boundedContextRegistry.claimContinuation(contextToken) ?: return@launch
                 val page = withContext(Dispatchers.IO) {
-                    YtMusicRepository.moreSongs(request.continuationToken).getOrNull()
+                    SpotifyRepository.moreSongs(request.continuationToken).getOrNull()
                 }
                 if (page == null) {
                     // fail() leaves the token claimable. A single dropped
@@ -4708,7 +4726,7 @@ class PlaybackService : MediaLibraryService() {
         com.music.bitchord.connect.LanConnect.announceLike(videoId, target)
         refreshCustomLayouts()
         favoriteActionJob = scope.launch {
-            YtMusicRepository.rate(videoId, target)
+            SpotifyRepository.rate(videoId, target)
                 .onFailure {
                     LikeState.set(videoId, previous)
                     com.music.bitchord.connect.LanConnect.announceLike(videoId, previous)
@@ -4885,7 +4903,7 @@ class PlaybackService : MediaLibraryService() {
     )
 
     private fun registerCurrentPlay() {
-        player?.currentMediaItem?.mediaId?.let(PlaybackTracker::onPlaying)
+        // Listening stats and scrobbling handle playback tracking locally.
     }
 
     /**
@@ -5044,7 +5062,6 @@ class PlaybackService : MediaLibraryService() {
 
         // currentPosition already belongs to the new item by now, so
         // the outgoing track is closed out on the last sampled value.
-        PlaybackTracker.onTrackChanged(lastPositionSeconds)
         lastPositionSeconds = 0
 
         // Scrobbling: stop old song, start new song
@@ -8048,7 +8065,7 @@ class PlaybackService : MediaLibraryService() {
             val item = exoPlayer.getMediaItemAt(index)
             if (!MusicOnlyPlayback.wants(item)) continue
             val video = item.toSong()
-            val audio = YtMusicRepository.cachedAudioVersion(video.videoId)
+            val audio = SpotifyRepository.cachedAudioVersion(video.videoId)
             when {
                 audio == null -> lookUpMusicOnly(video)
                 audio.videoId == video.videoId || audio.isVideo -> MusicOnlyPlayback.settle(video.videoId)
@@ -8073,10 +8090,10 @@ class PlaybackService : MediaLibraryService() {
             if (audio == null || audio.videoId == video.videoId || audio.isVideo) {
                 TrackLog.d("BitChord", "music-only: no audio version, playing the original video", about = video.videoId)
                 MusicOnlyPlayback.settle(video.videoId)
-            } else if (audio != YtMusicRepository.cachedAudioVersion(video.videoId)) {
+            } else if (audio != SpotifyRepository.cachedAudioVersion(video.videoId)) {
                 // An addon match, not the repository's own answer: keep it so
                 // the next queue conversion and a manual switch reuse the row.
-                YtMusicRepository.rememberAudioVersion(video.videoId, audio)
+                SpotifyRepository.rememberAudioVersion(video.videoId, audio)
             }
             val live = player ?: return@launch
             convertVideosAround(live)
@@ -8097,7 +8114,7 @@ class PlaybackService : MediaLibraryService() {
     private suspend fun resolveMusicOnly(video: Song): Song? {
         val hasAddons = SourceRegistry.activeForPlayback().any { it.kind == SourceKind.ADDON }
         if (!hasAddons) {
-            return runCatching { YtMusicRepository.resolveAudio(video) }.getOrNull()
+            return runCatching { SpotifyRepository.resolveAudio(video) }.getOrNull()
         }
         return coroutineScope {
             val target = TrackMatcher.targetOf(video)
@@ -8105,7 +8122,7 @@ class PlaybackService : MediaLibraryService() {
                 runCatching { SourceResolver.addonAudioFor(target) }.getOrNull()
             }
             val youtube = async(Dispatchers.IO + TrackLog.about(video.videoId)) {
-                runCatching { YtMusicRepository.resolveAudio(video) }.getOrNull()
+                runCatching { SpotifyRepository.resolveAudio(video) }.getOrNull()
             }
             val addonFirst = select<Boolean> {
                 addon.onAwait { true }
@@ -8152,7 +8169,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun applyMusicOnly(exoPlayer: ExoPlayer, index: Int, item: MediaItem, video: Song, audio: Song) {
         TrackLog.d("BitChord", "music-only: playing '${audio.title}' (${audio.videoId})", about = video.videoId)
-        YtMusicRepository.rememberVideoVersion(audio.videoId, video)
+        SpotifyRepository.rememberVideoVersion(audio.videoId, video)
         val replacement = QueueShuffle.withQueueMetadata(
             audio.asMusicOnlyOf(video).toMediaItem(),
             newCanonicalIndex = item.canonicalIndex,
@@ -8169,7 +8186,7 @@ class PlaybackService : MediaLibraryService() {
         exoPlayer.replaceMediaItem(index, replacement)
         // A queue restored paused part-way through a video resumes where it was.
         if (position > 0L) {
-            val mapped = YtMusicRepository.versionTimeMap(video.videoId, audio.videoId)?.map(position) ?: position
+            val mapped = SpotifyRepository.versionTimeMap(video.videoId, audio.videoId)?.map(position) ?: position
             exoPlayer.seekTo(exoPlayer.currentMediaItemIndex, mapped.coerceAtLeast(0L))
         }
     }
@@ -8332,9 +8349,6 @@ class PlaybackService : MediaLibraryService() {
                 val player = this@PlaybackService.player
                 if (player != null && player.isPlaying) {
                     lastPositionSeconds = player.currentPosition / 1000
-                    player.currentMediaItem?.mediaId?.let {
-                        PlaybackTracker.onProgress(it, lastPositionSeconds)
-                    }
                     // The device's own listening record — see [ListeningRecorder],
                     // which counts wall-clock time between ticks rather than
                     // reading the position. This loop is the only place in the app
@@ -9727,9 +9741,6 @@ class PlaybackService : MediaLibraryService() {
         // on the same terms as the ListenBrainz submit below: a swipe-away never
         // fires STATE_ENDED, and the tracker's own scope outlives this service,
         // so the ping still goes out after the service scope is cancelled.
-        PlaybackTracker.onPlaybackFinished(
-            player?.currentPosition?.div(1000) ?: lastPositionSeconds,
-        )
         // Also the last chance to close out the track that was playing — a
         // swipe-away or stop never fires STATE_ENDED, so the session would
         // otherwise end with an un-scrobbled song. This must not ride on the
@@ -10851,7 +10862,7 @@ class PlaybackService : MediaLibraryService() {
                 // Empty when nothing has played, which is how it knows to show no card.
                 MEDIA_RESUME_ID -> listOfNotNull(resumeItem())
                 // Recent is the account's listening history: nothing to show signed out.
-                MEDIA_RECENTS_ID -> if (com.music.bitchord.data.innertube.Innertube.identity == null) {
+                MEDIA_RECENTS_ID -> if (SpotifyRepository.sessionIdentity == null) {
                     listOf(createLoginPromptItem()).also { promptSignIn() }
                 } else {
                     val snapshot = snapshotRecents()
@@ -10863,11 +10874,11 @@ class PlaybackService : MediaLibraryService() {
                         }
                         snapshot
                     } else {
-                        val asked = com.music.bitchord.data.innertube.Innertube.identity
-                        cachedRecentsSongs() ?: if (asked != com.music.bitchord.data.innertube.Innertube.identity && com.music.bitchord.data.innertube.Innertube.identity != null) cachedRecentsSongs() else null
+                        val asked = SpotifyRepository.sessionIdentity
+                        cachedRecentsSongs() ?: if (asked != SpotifyRepository.sessionIdentity && SpotifyRepository.sessionIdentity != null) cachedRecentsSongs() else null
                     }
                     songs?.forEach { songCache[it.videoId] = it }
-                    if (songs == null && com.music.bitchord.data.innertube.Innertube.identity == null) listOf(createLoginPromptItem()).also { promptSignIn() }
+                    if (songs == null && SpotifyRepository.sessionIdentity == null) listOf(createLoginPromptItem()).also { promptSignIn() }
                     else if (songs == null) listOf(loadFailedItem(parentId)) else if (songs.isNotEmpty()) autoBrowseItems(songs, QueueSource(getString(R.string.shelf_recents), PlaybackSourceType.BROWSE, parentId)) else listOf(
                         createInfoItem(
                             "msg:empty_recents",
@@ -10886,8 +10897,8 @@ class PlaybackService : MediaLibraryService() {
                         }
                         snapshot
                     } else {
-                        val asked = com.music.bitchord.data.innertube.Innertube.identity
-                        val fetched = cachedQuickPicksSongs() ?: if (asked != com.music.bitchord.data.innertube.Innertube.identity) cachedQuickPicksSongs() else null
+                        val asked = SpotifyRepository.sessionIdentity
+                        val fetched = cachedQuickPicksSongs() ?: if (asked != SpotifyRepository.sessionIdentity) cachedQuickPicksSongs() else null
                         if (fetched == null) {
                             // Showing a fallback: try once more after the failure memo, and
                             // put real picks in place if the signal has come back.
@@ -10913,7 +10924,7 @@ class PlaybackService : MediaLibraryService() {
                     if (songs.isNotEmpty()) autoBrowseItems(songs, QueueSource(getString(R.string.shelf_quick_picks), PlaybackSourceType.BROWSE, parentId)) else listOf(loadFailedItem(parentId))
                 }
                 MEDIA_LIKED_ID -> {
-                    if (com.music.bitchord.data.innertube.Innertube.identity == null) {
+                    if (SpotifyRepository.sessionIdentity == null) {
                         listOf(createLoginPromptItem()).also { promptSignIn() }
                     } else {
                         val snapshot = snapshotLiked()
@@ -10929,22 +10940,22 @@ class PlaybackService : MediaLibraryService() {
                             }
                             snapshot
                         } else {
-                            val asked = com.music.bitchord.data.innertube.Innertube.identity
-                            (cachedLikedSongs() ?: if (asked != com.music.bitchord.data.innertube.Innertube.identity && com.music.bitchord.data.innertube.Innertube.identity != null) cachedLikedSongs() else null).also {
+                            val asked = SpotifyRepository.sessionIdentity
+                            (cachedLikedSongs() ?: if (asked != SpotifyRepository.sessionIdentity && SpotifyRepository.sessionIdentity != null) cachedLikedSongs() else null).also {
                                 page = cachedLikedPage
                                 pageCookie = cachedLikedCookie
                             }
                         }
                         songs?.forEach { songCache[it.videoId] = it }
-                        if (songs == null && com.music.bitchord.data.innertube.Innertube.identity == null) {
+                        if (songs == null && SpotifyRepository.sessionIdentity == null) {
                             listOf(createLoginPromptItem()).also { promptSignIn() }
                         } else if (songs == null) {
                             listOf(loadFailedItem(parentId))
                         } else if (songs.isNotEmpty()) {
-                            if (pageCookie != com.music.bitchord.data.innertube.Innertube.identity) listOf(unavailableItem(parentId))
+                            if (pageCookie != SpotifyRepository.sessionIdentity) listOf(unavailableItem(parentId))
                             else autoBrowseItems(
                                 page?.songs ?: songs,
-                                QueueSource(getString(R.string.auto_liked), PlaybackSourceType.BROWSE, YtMusicRepository.LIKED_MUSIC),
+                                QueueSource(getString(R.string.auto_liked), PlaybackSourceType.BROWSE, SpotifyRepository.LIKED_MUSIC),
                                 page?.continuation,
                                 pageCookie,
                                 withShuffle = true,
@@ -10972,7 +10983,7 @@ class PlaybackService : MediaLibraryService() {
                     )
                 }
                 MEDIA_PLAYLISTS_ID -> {
-                    if (com.music.bitchord.data.innertube.Innertube.identity == null) {
+                    if (SpotifyRepository.sessionIdentity == null) {
                         listOf(createLoginPromptItem()).also { promptSignIn() }
                     } else {
                         val snapshot = snapshotPlaylistCards()
@@ -10984,10 +10995,10 @@ class PlaybackService : MediaLibraryService() {
                             }
                             snapshot
                         } else {
-                            val asked = com.music.bitchord.data.innertube.Innertube.identity
-                            cachedPlaylistCards() ?: if (asked != com.music.bitchord.data.innertube.Innertube.identity && com.music.bitchord.data.innertube.Innertube.identity != null) cachedPlaylistCards() else null
+                            val asked = SpotifyRepository.sessionIdentity
+                            cachedPlaylistCards() ?: if (asked != SpotifyRepository.sessionIdentity && SpotifyRepository.sessionIdentity != null) cachedPlaylistCards() else null
                         }
-                        if (playlists == null && com.music.bitchord.data.innertube.Innertube.identity == null) {
+                        if (playlists == null && SpotifyRepository.sessionIdentity == null) {
                             listOf(createLoginPromptItem()).also { promptSignIn() }
                         } else if (playlists == null) {
                             listOf(loadFailedItem(parentId))
@@ -11029,7 +11040,7 @@ class PlaybackService : MediaLibraryService() {
                         // A mood or genre: its playlists as covers, one heading per YouTube shelf.
                         parseMoodMediaId(parentId) != null -> {
                             val (browseId, moodParams) = parseMoodMediaId(parentId)!!
-                            val shelves = withTimeoutOrNull(4000L) { YtMusicRepository.moodGenreShelves(browseId, moodParams).getOrNull() }
+                            val shelves = withTimeoutOrNull(4000L) { SpotifyRepository.moodGenreShelves(browseId, moodParams).getOrNull() }
                             val rows = shelves?.flatMap { shelf ->
                                 // "Playlist • YouTube Music" on every tile only gets cut off; the title is enough.
                                 shelf.items.filter { it.browseId != null }.map { shelfToGridPlaylistItem(it.copy(subtitle = "")).inGroup(shelf.title) }
@@ -11043,7 +11054,7 @@ class PlaybackService : MediaLibraryService() {
                         parentId.startsWith("playlist:") || parentId.startsWith("browse:") -> {
                             val id = parentId.substringAfter(':')
                             val browseId = if (parentId.startsWith("playlist:")) "VL$id" else id
-                            val cookie = com.music.bitchord.data.innertube.Innertube.identity
+                            val cookie = SpotifyRepository.sessionIdentity
                             val (songPage, artistName) = browsePage(id, browseId)
                             val rows = songPage?.let {
                                 it.songs.forEach { song -> songCache[song.videoId] = song }
@@ -11370,7 +11381,7 @@ class PlaybackService : MediaLibraryService() {
                 }
                 require(!context.page.songs[index].isUnresolvedSpotify) { "Selected track is unavailable" }
                 val bounded = withContext(Dispatchers.Main) {
-                    if (context.cookie != null && context.cookie != com.music.bitchord.data.innertube.Innertube.identity) throw ExpiredBrowseContextException()
+                    if (context.cookie != null && context.cookie != SpotifyRepository.sessionIdentity) throw ExpiredBrowseContextException()
                     // As the phone's playlist Shuffle button: shuffle on, for the queue about to start.
                     if (shuffleAll) QueueShuffle.enableForNextQueue()
                     if (CastController.state.value.casting || castPlayback.active) return@withContext null
@@ -11449,7 +11460,7 @@ class PlaybackService : MediaLibraryService() {
             val row = requireNotNull(parseAutoBrowseRowId(mediaId)) { "Invalid browse id" }
             val context = synchronized(autoBrowseContexts) { autoBrowseContexts[row.token] }
             if (context == null) throw ExpiredBrowseContextException()
-            if (context.cookie != null && context.cookie != com.music.bitchord.data.innertube.Innertube.identity) throw ExpiredBrowseContextException()
+            if (context.cookie != null && context.cookie != SpotifyRepository.sessionIdentity) throw ExpiredBrowseContextException()
             val index = row.index
             require(index in context.page.songs.indices) { "Invalid browse index" }
             return context to index
@@ -11478,7 +11489,7 @@ class PlaybackService : MediaLibraryService() {
             val token = requireNotNull(parseAutoShuffleId(mediaId)) { "Invalid shuffle id" }.first
             val context = synchronized(autoBrowseContexts) { autoBrowseContexts[token] }
                 ?: throw ExpiredBrowseContextException()
-            if (context.cookie != null && context.cookie != com.music.bitchord.data.innertube.Innertube.identity) throw ExpiredBrowseContextException()
+            if (context.cookie != null && context.cookie != SpotifyRepository.sessionIdentity) throw ExpiredBrowseContextException()
             val index = shuffleStartIndex(context.page.songs) ?: throw NothingToPlayException()
             return context to index
         }
@@ -11505,8 +11516,8 @@ class PlaybackService : MediaLibraryService() {
                         val playlistId = id.removePrefix("playlist:")
                         val songs = try {
                             withTimeoutOrNull(3000L) {
-                                YtMusicRepository.browseSongs("VL$playlistId").getOrNull()?.songs
-                                    ?: YtMusicRepository.browseSongs(playlistId).getOrNull()?.songs
+                                SpotifyRepository.browseSongs("VL$playlistId").getOrNull()?.songs
+                                    ?: SpotifyRepository.browseSongs(playlistId).getOrNull()?.songs
                             } ?: emptyList()
                         } catch (_: Exception) {
                             emptyList()
@@ -11518,7 +11529,7 @@ class PlaybackService : MediaLibraryService() {
                         val browseId = id.removePrefix("browse:")
                         val songs = try {
                             withTimeoutOrNull(3000L) {
-                                YtMusicRepository.browseSongs(browseId).getOrNull()?.songs
+                                SpotifyRepository.browseSongs(browseId).getOrNull()?.songs
                             } ?: emptyList()
                         } catch (_: Exception) {
                             emptyList()
@@ -11551,11 +11562,11 @@ class PlaybackService : MediaLibraryService() {
                     id == MEDIA_PLAYLISTS_ID -> {
                         val songs = try {
                             withTimeoutOrNull(2500L) {
-                                val playlists = YtMusicRepository.userPlaylists().getOrNull() ?: emptyList()
+                                val playlists = SpotifyRepository.userPlaylists().getOrNull() ?: emptyList()
                                 val first = playlists.firstOrNull()
                                 if (first != null) {
-                                    YtMusicRepository.browseSongs("VL${first.playlistId}").getOrNull()?.songs
-                                        ?: YtMusicRepository.browseSongs(first.playlistId).getOrNull()?.songs
+                                    SpotifyRepository.browseSongs("VL${first.playlistId}").getOrNull()?.songs
+                                        ?: SpotifyRepository.browseSongs(first.playlistId).getOrNull()?.songs
                                 } else null
                             } ?: emptyList()
                         } catch (_: Exception) {
@@ -11673,11 +11684,11 @@ class PlaybackService : MediaLibraryService() {
         ).build()
     }
 
-    private fun ShelfItem.isLikedMusic(): Boolean = browseId == "VLLM" || browseId == "LM"
+    private fun ShelfItem.isLikedMusic(): Boolean = com.music.bitchord.data.model.SpotifyIds.isLiked(browseId)
 
     private fun shelfToGridPlaylistItem(playlist: ShelfItem): MediaItem {
-        val browseId = playlist.browseId ?: "VL${playlist.videoId}"
-        val mediaId = if (browseId.startsWith("VL")) "playlist:${browseId.removePrefix("VL")}" else "browse:$browseId"
+        val browseId = playlist.browseId ?: com.music.bitchord.data.model.SpotifyIds.playlist(playlist.videoId.orEmpty())
+        val mediaId = "browse:$browseId"
         return createGridPlaylistItem(
             mediaId = mediaId,
             title = playlist.title,
@@ -11692,7 +11703,7 @@ class PlaybackService : MediaLibraryService() {
         if (safeQuery.isEmpty()) return emptyList()
         val results = try {
             withTimeoutOrNull(3_500L) {
-                YtMusicRepository.search(safeQuery, SearchFilter.ALL).getOrNull()
+                SpotifyRepository.search(safeQuery, SearchFilter.ALL).getOrNull()
             } ?: emptyList()
         } catch (_: Exception) {
             emptyList()
@@ -11786,7 +11797,7 @@ class PlaybackService : MediaLibraryService() {
     private suspend fun voiceSongs(query: String): List<Song> = coroutineScope {
         val songSearch = async {
             withTimeoutOrNull(3000L) {
-                runCatching { YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull() }.getOrNull()
+                runCatching { SpotifyRepository.search(query, SearchFilter.SONGS).getOrNull() }.getOrNull()
                     ?.mapNotNull { (it as? SearchResult.Track)?.song }
             }.orEmpty()
         }
@@ -11799,23 +11810,23 @@ class PlaybackService : MediaLibraryService() {
             .onEach { songCache[it.videoId] = it }
     }
 
-    private val browsePages = ShortLivedCache<String, Pair<YtMusicRepository.SongPage, String?>>(
+    private val browsePages = ShortLivedCache<String, Pair<SpotifyRepository.SongPage, String?>>(
         ttlMs = 60_000L,
         maxEntries = 8,
         now = SystemClock::elapsedRealtime,
     )
 
     /** [fetchBrowsePage], served again for a minute: the car often goes back and reopens a list. */
-    private suspend fun browsePage(id: String, browseId: String = id): Pair<YtMusicRepository.SongPage?, String?> {
+    private suspend fun browsePage(id: String, browseId: String = id): Pair<SpotifyRepository.SongPage?, String?> {
         // Keyed by account too, so a switch never shows the last account's list (VLLM, private
         // playlists); and only kept if the account didn't change during the fetch.
-        val identity = com.music.bitchord.data.innertube.Innertube.identity
+        val identity = SpotifyRepository.sessionIdentity
         val key = "$identity|$id|$browseId"
         browsePages.get(key)?.let { return it }
         val (page, artistName, complete) = fetchBrowsePage(id, browseId)
         // A blip's empty page or an artist's top-songs fallback is worth retrying on the next open.
         if (complete && page != null && page.songs.isNotEmpty() &&
-            identity == com.music.bitchord.data.innertube.Innertube.identity
+            identity == SpotifyRepository.sessionIdentity
         ) {
             browsePages.put(key, page to artistName)
         }
@@ -11827,22 +11838,22 @@ class PlaybackService : MediaLibraryService() {
      * an artist; a null page when it didn't load in time.
      */
     /** The page, the artist's name for an artist, and false when the page is only a fallback. */
-    private suspend fun fetchBrowsePage(id: String, browseId: String): Triple<YtMusicRepository.SongPage?, String?, Boolean> {
+    private suspend fun fetchBrowsePage(id: String, browseId: String): Triple<SpotifyRepository.SongPage?, String?, Boolean> {
         var artistName: String? = null
         var complete = true
         val page = withTimeoutOrNull(2500L) {
             // An artist has no track list of its own: its landing page links one,
             // and carries its top songs meanwhile.
-            if (id.startsWith("UC")) {
-                val landing = YtMusicRepository.artistLanding(id).getOrNull() ?: return@withTimeoutOrNull null
+            if (com.music.bitchord.data.model.SpotifyIds.isArtist(id)) {
+                val landing = SpotifyRepository.artistLanding(id).getOrNull() ?: return@withTimeoutOrNull null
                 artistName = landing.name
                 landing.moreSongsBrowseId
-                    ?.let { withTimeoutOrNull(1500L) { YtMusicRepository.browseSongs(it).getOrNull() } }
+                    ?.let { withTimeoutOrNull(1500L) { SpotifyRepository.browseSongs(it).getOrNull() } }
                     ?.takeIf { it.songs.isNotEmpty() }
-                    ?: YtMusicRepository.SongPage(landing.songs, null).also { complete = false }
+                    ?: SpotifyRepository.SongPage(landing.songs, null).also { complete = false }
             } else {
-                YtMusicRepository.browseSongs(browseId).getOrNull()
-                    ?: if (browseId != id) YtMusicRepository.browseSongs(id).getOrNull() else null
+                SpotifyRepository.browseSongs(browseId).getOrNull()
+                    ?: if (browseId != id) SpotifyRepository.browseSongs(id).getOrNull() else null
             }
         }
         return Triple(page, artistName, complete)

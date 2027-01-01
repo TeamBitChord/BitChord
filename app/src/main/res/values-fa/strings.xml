@@ -43,7 +43,7 @@
     <string name="on_device">روی دستگاه</string>
     <string name="playlists">لیست‌های پخش</string>
     <string name="new_playlist">لیست پخش جدید</string>
-    <string name="saved_to_youtube_music">در یوتیوب موزیک ذخیره شد</string>
+    <string name="saved_to_youtube_music">در اسپاتیفای ذخیره شد</string>
     <string name="sign_in">ورود</string>
     <string name="sign_out">خروج</string>
     <string name="signed_in">وارد شده</string>
@@ -96,7 +96,7 @@
     <string name="artists">هنرمندان</string>
     <string name="albums">آلبوم‌ها</string>
     <string name="no_album_metadata">هیچ‌یک از این قطعات مشخص نکرده‌اند مربوط به چه آلبومی هستند.</string>
-    <string name="search_empty">در میان میلیون‌ها آهنگ در یوتیوب موزیک جست‌وجو کنید.</string>
+    <string name="search_empty">در میان میلیون‌ها آهنگ در اسپاتیفای جست‌وجو کنید.</string>
     <string name="recent_searches">جست‌وجوهای اخیر</string>
     <string name="clear">پاک کردن</string>
     <string name="search_hint">هنرمندان، آهنگ‌ها، متن آهنگ و بیشتر</string>
@@ -165,7 +165,7 @@
     <string name="open_releases_page">باز کردن صفحهٔ نسخه‌ها</string>
     <string name="whats_new">تغییرات جدید</string>
     <string name="log_copied">گزارش کپی شد · %1$d خط</string>
-    <string name="sign_in_youtube_music">ورود به یوتیوب موزیک</string>
+    <string name="sign_in_youtube_music">ورود به اسپاتیفای</string>
     <string name="choose_a_channel">انتخاب یک کانال</string>
     <string name="channel_session_unavailable">هنوز نشستی در این صفحه نیست — ابتدا یوتیوب موزیک را باز کنید</string>
     <string name="channel_switch_instructions">با تصویر نمایه جابه‌جا شوید، سپس روی «استفاده از این کانال» ضربه بزنید</string>
@@ -566,7 +566,7 @@
     <string name="wifi_only_download_refusal">دانلودها به وای‌فای محدود شده‌اند. برای استفاده از دادهٔ همراه، این گزینه را در تنظیمات خاموش کنید.</string>
     <string name="pinned_playlist_limit">حداکثر %1$d لیست پخش را می‌توان سنجاق کرد</string>
     <string name="downloaded_playlist">لیست پخش دانلودشده</string>
-    <string name="library_sign_in_description">برای مشاهدهٔ آهنگ‌های پسندیده، لیست‌های پخش و تاریخچهٔ یوتیوب موزیک وارد حساب گوگل خود شوید.</string>
+    <string name="library_sign_in_description">برای مشاهدهٔ آهنگ‌های پسندیده، لیست‌های پخش و تاریخچهٔ پخش وارد حساب اسپاتیفای خود شوید.</string>
     <string name="downloads_progress">دانلودها · %1$d%%</string>
     <string name="downloads_finished">دانلودها · پایان یافت</string>
     <string name="downloading_progress">در حال دانلود · %1$d%%</string>
@@ -578,7 +578,7 @@
     <string name="saved_to_bitchord_folder">در Music/BitChord ذخیره شد</string>
     <string name="nothing_downloading">چیزی در حال دانلود نیست</string>
     <string name="nothing_to_explore">در حال حاضر چیزی برای کاوش نیست</string>
-    <string name="no_youtube_music_results">نتیجه‌ای از یوتیوب موزیک یافت نشد</string>
+    <string name="no_youtube_music_results">نتیجه‌ای از اسپاتیفای یافت نشد</string>
     <string name="library_empty">هنوز چیزی در کتابخانهٔ شما نیست</string>
     <string name="history_sign_in_required">برای دیدن تاریخچهٔ شنیداری خود وارد شوید</string>
     <string name="history_empty">هنوز چیزی پخش نشده است</string>
@@ -586,7 +586,7 @@
     <string name="downloaded_playlist_empty">چیزی از این لیست پخش روی این دستگاه باقی نمانده است</string>
     <string name="no_local_audio_found">هیچ فایل صوتی روی این دستگاه پیدا نشد</string>
     <string name="no_internet_connection">اتصال اینترنت برقرار نیست</string>
-    <string name="youtube_request_rejected">یوتیوب موزیک درخواست را رد کرد. دوباره وارد شوید.</string>
+    <string name="youtube_request_rejected">اسپاتیفای درخواست را رد کرد. دوباره وارد شوید.</string>
     <string name="something_went_wrong">مشکلی پیش آمد</string>
     <string name="unknown_artist">هنرمند ناشناس</string>
     <plurals name="downloads_failed_count">
@@ -720,7 +720,7 @@
     <string name="save_name">ذخیرهٔ نام</string>
     <string name="save_order">ذخیره</string>
     <string name="saved_to_downloads">در دانلودها ذخیره شد</string>
-    <string name="saved_to_youtube_music_account">در حساب یوتیوب موزیک شما ذخیره شد</string>
+    <string name="saved_to_youtube_music_account">در حساب اسپاتیفای شما ذخیره شد</string>
     <string name="scrobble_delay">تاخیر اسکرابل</string>
     <string name="scrobble_delay_subtitle">پس از چه مقدار از شروع آهنگ ثبت شود</string>
     <string name="scrobble_timing">زمان‌بندی اسکرابل</string>
@@ -963,8 +963,8 @@
     <string name="swipe_plays_next">کشیدن آهنگ آن را بعدی پخش می‌کند</string>
     <string name="swipe_adds_to_queue">وقتی غیرفعال باشد، کشیدن آهنگ را به انتهای صف اضافه می‌کند</string>
     <string name="import_backup_warning">این کار تنظیمات و تاریخچهٔ شنیداری این دستگاه را با محتوای فایل جایگزین می‌کند. اگر می‌خواهید داده‌های فعلی را حفظ کنید، ابتدا از آن‌ها خروجی بگیرید.</string>
-    <string name="youtube_music_account">حساب یوتیوب موزیک</string>
-    <string name="tap_to_sign_in_google">برای ورود با گوگل ضربه بزنید</string>
+    <string name="youtube_music_account">حساب اسپاتیفای</string>
+    <string name="tap_to_sign_in_google">برای ورود با اسپاتیفای ضربه بزنید</string>
     <string name="export_succeeded">تنظیمات و %1$s استخراج شدند</string>
     <string name="export_failed">استخراج ناموفق بود: %1$s</string>
     <string name="import_succeeded">%1$s از نسخهٔ %2$s وارد شد</string>

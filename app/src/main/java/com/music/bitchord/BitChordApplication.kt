@@ -28,6 +28,7 @@ import com.music.bitchord.data.canvas.CanvasCache
 import com.music.bitchord.data.smb.SmbCoverFetcher
 import com.music.bitchord.data.webdav.WebDavCoilAuth
 import com.music.bitchord.data.canvas.SpotifyToken
+import com.music.bitchord.data.spotify.SpotifyApi
 import com.music.bitchord.data.spotify.SpotifyLibrary
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.LastPlayed
@@ -106,58 +107,50 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // asks for its refresh rate itself (MainActivity.applyPerformanceMode),
         // so those votes buy nothing — and they kept resetting that request.
         ComposeUiFlags.isAdaptiveRefreshRateEnabled = false
-        // The Spotify library and import live in the shared module; the tokens are the WebView's.
+        // Install Spotify Web Player token provider and app language for the shared Spotify client.
+        val languageProvider: () -> String? = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }
+        SpotifyApi.appLanguage = languageProvider
+        Innertube.appLanguage = languageProvider
+        SpotifyApi.auth = object : SpotifyApi.AuthProvider {
+            override suspend fun userTokens(): SpotifyApi.Tokens? {
+                val bearer = SpotifyToken.accessToken() ?: return null
+                return SpotifyApi.Tokens(bearer = bearer, clientToken = SpotifyToken.clientToken())
+            }
+
+            override fun invalidate() {
+                SpotifyToken.invalidate()
+            }
+
+            override fun hasSession(): Boolean = SpotifyToken.currentSpDc().isNotBlank()
+
+            override fun sessionIdentity(): String? =
+                SpotifyToken.currentSpDc().takeIf { it.isNotBlank() }?.hashCode()?.toString()
+        }
         SpotifyLibrary.auth = SpotifyLibrary.Auth {
             SpotifyToken.accessToken()?.let { SpotifyLibrary.Tokens(it, SpotifyToken.clientToken()) }
         }
-        // The per-app language picker, which YouTube Music's `hl` follows.
-        // Full tag (zh-Hant / zh-Hans preserved); Innertube maps to hl/gl.
-        Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }
         migrateScriptOnlyAppLocale()
         LyricsTranslation.cacheDir = cacheDir
-        // PlaybackService shares this process, so seeding the cookie here means
-        // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)
         com.music.bitchord.data.discord.SuperProperties.init(this)
-        // Opened off the main thread, alongside everything below: none of these
-        // reads a setting or the session, and between them they are the slowest
-        // opens at startup — SourceRegistry's encrypted store most of all.
-        // Started only once [AuthStore] exists, because both encrypted stores
-        // share one keystore master key and a first launch must not have two
-        // threads racing to create it. Joined before onCreate returns, so
-        // nothing that runs after startup can see any of them half open.
         val backgroundInit = thread(name = "startup-init") {
             SourceRegistry.init(this)
             AndroidStreamHooks.initInnerTubeX(this)
-            // Its own directory: canvas clips are looping video, not audio, and
-            // belong in a cache AudioCache's own limit and eviction policy were
-            // never sized for. See CanvasCache's doc for why this one exists at
-            // all — it is the fix for canvas clips re-fetching the same few
-            // seconds of video from the network on every loop.
             CanvasCache.init(this)
         }
-        // Migration-safe: an old single cookie becomes the first encrypted
-        // session, while newer installs restore the profile the listener chose.
+        // Restore active Spotify session (migrates any legacy spotify_spdc_token automatically).
         val restoredSession = authStore.activeSession
         if (restoredSession != null && authStore.activeAccountId == null) {
             authStore.select(restoredSession.accountId, restoredSession.activeProfileId)
         }
-        authStore.cookie = restoredSession?.cookie
-        Innertube.cookie = restoredSession?.cookie
-        // Which account that cookie actually acts as. Read here rather than on
-        // demand so the answer is usually in hand before the first request needs
-        // it: a play registered under the wrong account is indistinguishable, to
-        // the listener, from one that was never registered at all. Fire and
-        // forget — every caller works without it, just less precisely.
-        if (restoredSession != null) {
-            // After the cookie, never before: setting the cookie clears any
-            // channel the last session was acting as, so restoring the choice
-            // first would restore it into the value about to be wiped.
-            restoredSession.profiles.firstOrNull { it.profileId == restoredSession.activeProfileId }
-                ?.let { Innertube.selectChannel(it.pageId, it.dataSyncId, it.authUser) }
-            CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
-        }
+        val restoredSpDc = AuthStore.extractSpDc(restoredSession?.cookie)
+        SpotifyToken.setActiveSpDc(restoredSpDc)
+        // Anonymous YouTube audio fallback never uses a Google user cookie.
+        Innertube.cookie = null
         AppSettings.init(this, authStore)
+        if (!restoredSpDc.isNullOrBlank() && AppSettings.spotifySpdcToken.value != restoredSpDc) {
+            AppSettings.setSpotifySpdcToken(restoredSpDc)
+        }
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.
         ScrobbleRetry.install(this)

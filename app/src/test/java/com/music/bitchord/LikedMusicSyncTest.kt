@@ -1,8 +1,8 @@
 package com.music.bitchord
 
 import com.music.bitchord.data.LikeState
-import com.music.bitchord.data.YtMusicRepository
-import com.music.bitchord.data.YtMusicRepository.SongPage
+import com.music.bitchord.data.SpotifyRepository
+import com.music.bitchord.data.SpotifyRepository.SongPage
 import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
@@ -51,7 +51,7 @@ class LikedMusicSyncTest {
             pages[token] = SongPage(songs = songs(perPage, p * perPage), continuation = next)
         }
 
-        YtMusicRepository.syncLikedMusic("page-0") { pages[it] }
+        SpotifyRepository.syncLikedMusic("page-0") { pages[it] }
 
         // Every id across every page — well past the old MAX_PAGES=10 — must
         // be recognised as liked, not just the first ten pages' worth.
@@ -74,7 +74,7 @@ class LikedMusicSyncTest {
         // the loop ends the moment a token it has already consumed comes
         // back around, instead of running until cancelled from outside.
         val job = launch {
-            YtMusicRepository.syncLikedMusic("t0") { calls++; pages[it] }
+            SpotifyRepository.syncLikedMusic("t0") { calls++; pages[it] }
         }
         withTimeout(1000) { job.join() }
 
@@ -92,7 +92,7 @@ class LikedMusicSyncTest {
         pages["t1"] = SongPage(songs = songs(3, 3), continuation = null)
         var calls = 0
 
-        YtMusicRepository.syncLikedMusic("t0") {
+        SpotifyRepository.syncLikedMusic("t0") {
             calls++
             pages[it]
         }
@@ -107,7 +107,7 @@ class LikedMusicSyncTest {
     fun `liked sync is a no-op with no continuation`() = runBlocking {
         LikeState.clear()
         var calls = 0
-        YtMusicRepository.syncLikedMusic(null) { calls++; error("never called") }
+        SpotifyRepository.syncLikedMusic(null) { calls++; error("never called") }
         assertEquals(0, calls)
         assertTrue(LikeState.overrides.value.isEmpty())
     }
@@ -130,7 +130,7 @@ class LikedMusicSyncTest {
 
         // Background: the continuation sync, blocked on its next page. It must
         // not be required to finish before the first page is usable.
-        val background = launch { YtMusicRepository.syncLikedMusic("t0") { gate.await() } }
+        val background = launch { SpotifyRepository.syncLikedMusic("t0") { gate.await() } }
         try {
             // Foreground: what fetchLibrary does with the first page — seed it
             // and render it — completes while the background sync is suspended.
@@ -155,7 +155,7 @@ class LikedMusicSyncTest {
         val pages = LinkedHashMap<String, SongPage>()
         pages["t0"] = SongPage(songs = songs(3, 0), continuation = "t1")
 
-        YtMusicRepository.syncLikedMusic("t0") {
+        SpotifyRepository.syncLikedMusic("t0") {
             // Once the continuation to t1 is refused, the loop ends quietly —
             // like the default `moreSongs(it).getOrNull()` returning null on a
             // failed request. IDs already seeded stay put.
@@ -173,7 +173,7 @@ class LikedMusicSyncTest {
         val reachedSecond = Channel<Unit>(1)
 
         val job = launch {
-            YtMusicRepository.syncLikedMusic("t0") {
+            SpotifyRepository.syncLikedMusic("t0") {
                 if (it == "t1") {
                     reachedSecond.trySend(Unit)
                     yield()

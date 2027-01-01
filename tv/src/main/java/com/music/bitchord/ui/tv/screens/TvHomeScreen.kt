@@ -234,16 +234,16 @@ internal fun TvShelfFeed(
 private fun ShelfItem.itemKey(): String = videoId ?: browseId ?: title
 
 private fun HomeShelf.isArtistShelf(): Boolean =
-    items.isNotEmpty() && items.count { it.browseId?.startsWith("UC") == true } * 2 > items.size
+    items.isNotEmpty() && items.count { com.music.bitchord.data.model.SpotifyIds.isArtist(it.browseId) } * 2 > items.size
 
 internal fun ShelfItem.toSong(): Song? = videoId?.let {
     Song(videoId = it, title = title, artist = subtitle, thumbnailUrl = thumbnailUrl)
 }
 
 internal fun browseTypeOf(browseId: String): BrowseType = when {
-    browseId.startsWith("UC") || browseId.startsWith("FEmusic_artist") -> BrowseType.ARTIST
-    browseId.startsWith("MPRE") || browseId.startsWith("FEmusic_album") -> BrowseType.ALBUM
-    browseId.startsWith("VL") || browseId.startsWith("PL") || browseId.startsWith("RD") || browseId == "LM" -> BrowseType.PLAYLIST
+    com.music.bitchord.data.model.SpotifyIds.isArtist(browseId) || browseId.startsWith("FEmusic_artist") -> BrowseType.ARTIST
+    com.music.bitchord.data.model.SpotifyIds.isAlbum(browseId) || browseId.startsWith("FEmusic_album") -> BrowseType.ALBUM
+    com.music.bitchord.data.model.SpotifyIds.isPlaylist(browseId) || browseId.startsWith("RD") -> BrowseType.PLAYLIST
     else -> BrowseType.OTHER
 }
 
