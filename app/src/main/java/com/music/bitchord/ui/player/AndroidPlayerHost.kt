@@ -204,9 +204,15 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         val cast by CastController.state.collectAsStateWithLifecycle()
         val watch by WearBridge.watchOutput.collectAsStateWithLifecycle()
         val pc by LanConnect.speakerPeer.collectAsStateWithLifecycle()
+        val spotifyDevices by com.music.bitchord.data.spotify.SpotifyRepository.devices.collectAsStateWithLifecycle()
+        val remoteConnectActive = spotifyDevices.any { it.active }
         // While a receiver is the speaker no output of this phone is the one
         // playing, so none of them is lit; the Cast, watch or PC row is.
-        return if (cast.casting || watch.active || pc != null) outputs.map { it.copy(isActive = false) } else outputs
+        return if (cast.casting || watch.active || pc != null || remoteConnectActive) {
+            outputs.map { it.copy(isActive = false) }
+        } else {
+            outputs
+        }
     }
 
     @Composable
@@ -256,8 +262,11 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun selectConnectOutput(id: String) {
         if (id.startsWith("spotify-connect:")) {
             val deviceId = id.removePrefix("spotify-connect:")
+            // Stop local phone Spotify audio before transferring to avoid double playback.
+            com.music.bitchord.playback.spotify.SpotifyPlaybackManager.stopAllSpotify()
             scope.launch {
                 com.music.bitchord.data.spotify.SpotifyRepository.transferToDevice(deviceId)
+                com.music.bitchord.data.spotify.SpotifyRepository.refreshDevices()
             }
         } else {
             LanConnect.selectPeer(id)

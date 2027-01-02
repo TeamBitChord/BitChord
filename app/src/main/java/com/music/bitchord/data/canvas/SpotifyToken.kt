@@ -98,11 +98,29 @@ object SpotifyToken {
      * enough.
      */
     suspend fun accessToken(): String? {
-        val cookie = AppSettings.spotifySpdcToken.value
-        if (cookie.isBlank()) return null
-
         val now = System.currentTimeMillis()
         cachedAccessToken?.let { if (now < accessTokenExpiresAtMs - 30_000) return it }
+
+        if (app.myspoti.host.android.MyspotiRuntime.isStarted &&
+            app.myspoti.host.android.MyspotiRuntime.spotify.ready.value
+        ) {
+            val creds = runCatching {
+                app.myspoti.host.android.MyspotiRuntime.spotify.http.credentials()
+            }.getOrNull()
+            if (creds != null && creds.accessToken.isNotBlank()) {
+                cachedAccessToken = creds.accessToken
+                accessTokenExpiresAtMs = creds.accessExpiresAtMs
+                cachedClientId = creds.clientId
+                if (creds.clientToken.isNotBlank()) {
+                    cachedClientToken = creds.clientToken
+                    clientTokenExpiresAtMs = creds.accessExpiresAtMs
+                }
+                return creds.accessToken
+            }
+        }
+
+        val cookie = AppSettings.spotifySpdcToken.value
+        if (cookie.isBlank()) return null
 
         return harvestMutex.withLock {
             val stillNow = System.currentTimeMillis()

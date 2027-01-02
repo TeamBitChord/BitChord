@@ -2311,21 +2311,79 @@ fun SettingsScreen(
                     }
                 }
             }
-            val driveDebugTitle = "Copy Spotify drive debug log"
-            row(driveDebugTitle, "spotify", "thermal", "drive", "debug", "log", divided = false) {
+            val activeEngine by com.music.bitchord.playback.spotify.SpotifyPlaybackManager.activeEngine.collectAsStateWithLifecycle()
+            val thermalThrottled by com.music.bitchord.playback.spotify.ThermalAndPowerManager.thermalThrottled.collectAsStateWithLifecycle()
+            val thermalStatus by com.music.bitchord.playback.spotify.ThermalAndPowerManager.thermalStatus.collectAsStateWithLifecycle()
+            var showDiagnostics by remember { mutableStateOf(false) }
+
+            val driveDebugTitle = "Spotify Engine & Thermal Diagnostics"
+            row(driveDebugTitle, "spotify", "thermal", "drive", "debug", "log", "engine", divided = false) {
                 SettingsRow(
                     icon = SfIcons.Info,
                     title = driveDebugTitle,
-                    subtitle = "Thermal status, active engine, restarts and stalls",
-                    onClick = {
-                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        clipboard.setPrimaryClip(
-                            android.content.ClipData.newPlainText(
-                                "Spotify Drive Debug Log",
-                                com.music.bitchord.playback.spotify.ThermalAndPowerManager.dumpReport(),
-                            ),
-                        )
-                        Toast.makeText(context, "Copied Spotify drive debug log", Toast.LENGTH_SHORT).show()
+                    subtitle = "Engine: $activeEngine · ${if (thermalThrottled) "Thermal throttle active" else "Thermal OK"}",
+                    onClick = { showDiagnostics = true },
+                )
+            }
+            if (showDiagnostics) {
+                val soloistState by com.music.spotui.soloist.SoloistEngine.state.collectAsStateWithLifecycle()
+                val bridgeReady = app.myspoti.host.android.MyspotiRuntime.isStarted &&
+                    app.myspoti.host.android.MyspotiRuntime.spotify.ready.collectAsStateWithLifecycle().value
+                val loginReq = app.myspoti.host.android.MyspotiRuntime.isStarted &&
+                    app.myspoti.host.android.MyspotiRuntime.loginRequired.collectAsStateWithLifecycle().value
+                val report = remember(showDiagnostics, activeEngine, thermalStatus, soloistState.status) {
+                    com.music.bitchord.playback.spotify.ThermalAndPowerManager.dumpReport()
+                }
+                AlertDialog(
+                    onDismissRequest = { showDiagnostics = false },
+                    title = { Text("Spotify Engine & Thermal") },
+                    text = {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text("Active engine: $activeEngine", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Thermal: status=$thermalStatus (${if (thermalThrottled) "THROTTLED — Very High cap, Spatial/Canvas off" else "Normal"})",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(
+                                "Soloist: ${soloistState.status} · playing=${soloistState.playing}" +
+                                    (soloistState.error?.let { " · err=$it" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(
+                                "Web bridge: ready=$bridgeReady · loginRequired=$loginReq",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = report,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(
+                                android.content.ClipData.newPlainText(
+                                    "Spotify Drive Debug Log",
+                                    com.music.bitchord.playback.spotify.ThermalAndPowerManager.dumpReport(),
+                                ),
+                            )
+                            Toast.makeText(context, "Copied Spotify drive debug log", Toast.LENGTH_SHORT).show()
+                        }) {
+                            Text("Copy log")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDiagnostics = false }) {
+                            Text("Close")
+                        }
                     },
                 )
             }

@@ -356,7 +356,9 @@ fun SongActionsMenu(
                 onClick = onAddToQueue,
             )
         }
-        DownloadRow(song, palette, isOffline, onDownload)
+        if (!song.videoId.startsWith("spotify:") || isOffline) {
+            DownloadRow(song, palette, isOffline, onDownload)
+        }
         onRemoveFromCache?.let {
             ActionRow(
                 icon = SfIcons.Trash,

@@ -99,7 +99,7 @@ object SpotifyPlaybackManager {
                 override val pitch: Float get() = 1.0f
                 override val crossfadeSeconds: Int get() = AppSettings.crossfadeSeconds.value
                 override val effectiveCrossfadeSeconds: Int get() = AppSettings.crossfadeSeconds.value
-                override val autoMixOn: Boolean get() = false
+                override val autoMixOn: Boolean get() = AppSettings.smartFadeEnabled.value
                 override val isSingleTrackRepeating: Boolean
                     get() = AppSettings.repeatMode.value == Player.REPEAT_MODE_ONE
                 override val isShuffleOn: Boolean get() = AppSettings.shuffleEnabled.value
@@ -171,7 +171,10 @@ object SpotifyPlaybackManager {
 
     private fun observeSettings() {
         ioScope.launch {
-            AppSettings.crossfadeSeconds.collect { onCrossfadeChanged() }
+            kotlinx.coroutines.flow.merge(
+                AppSettings.crossfadeSeconds,
+                AppSettings.smartFadeEnabled,
+            ).collect { onCrossfadeChanged() }
         }
         ioScope.launch {
             AppSettings.playbackSpeed.collect { onSpeedOrPitchChanged() }
@@ -232,7 +235,7 @@ object SpotifyPlaybackManager {
     fun onCrossfadeChanged() {
         SoloistEngine.syncCrossfadeConfig(
             seconds = AppSettings.crossfadeSeconds.value,
-            autoMixOn = false,
+            autoMixOn = AppSettings.smartFadeEnabled.value,
         )
     }
 
