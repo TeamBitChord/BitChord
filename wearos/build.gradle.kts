@@ -36,6 +36,7 @@ android {
 
     defaultConfig {
         applicationId = "com.music.bitchord"
+        applicationIdSuffix = ".spotify"
         // Wear OS 3, the oldest a Galaxy Watch 4 ever shipped with.
         minSdk = 30
         targetSdk = 36
