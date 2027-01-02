@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -130,11 +131,17 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val karaokeMix get() = AppSettings.karaokeMix
         override val karaokeStatus get() = AppSettings.karaokeStatus
         override val karaokeUnsupported get() = com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported
+        override val karaokeSpotifyDisabled: StateFlow<Boolean> by lazy {
+            com.music.bitchord.playback.spotify.SpotifyPlaybackManager.activeEngine
+                .map { it != com.music.bitchord.playback.spotify.SpotifyPlaybackManager.ActiveEngine.NONE }
+                .stateIn(scope, SharingStarted.Eagerly, false)
+        }
         override val karaokeVocalsOnly get() = com.music.bitchord.playback.karaoke.KaraokeDevice.vocalsOnly
         override fun setKaraokeEnabled(on: Boolean) {
-            // A phone that can't run it never switches it on; the button says why instead.
+            // A phone that can't run it (or a Spotify stream) never switches it on; the button says why instead.
             AppSettings.karaokeEnabled.value = on && AppSettings.karaokeFeature.value &&
-                !com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported.value
+                !com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported.value &&
+                !karaokeSpotifyDisabled.value
         }
         override fun setKaraokeLevel(stem: com.music.bitchord.ui.player.KaraokeStem, value: Float) =
             AppSettings.setKaraokeLevel(stem, value)
@@ -143,9 +150,19 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         }
     }
 
-    override fun cachedCanvas(song: Song): CanvasArtwork? = CanvasRepository.cached(song)
+    override fun cachedCanvas(song: Song): CanvasArtwork? {
+        if (com.music.bitchord.playback.spotify.ThermalAndPowerManager.thermalThrottled.value ||
+            com.music.bitchord.playback.spotify.ThermalAndPowerManager.suppressUiAnimations
+        ) return null
+        return CanvasRepository.cached(song)
+    }
 
-    override suspend fun canvasFor(song: Song): CanvasArtwork? = CanvasRepository.canvasFor(song)
+    override suspend fun canvasFor(song: Song): CanvasArtwork? {
+        if (com.music.bitchord.playback.spotify.ThermalAndPowerManager.thermalThrottled.value ||
+            com.music.bitchord.playback.spotify.ThermalAndPowerManager.suppressUiAnimations
+        ) return null
+        return CanvasRepository.canvasFor(song)
+    }
 
     override suspend fun bestPartMs(song: Song): Long? =
         com.music.bitchord.ui.replay.year.BestParts.startFor(app, song)
@@ -153,7 +170,11 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
             ?.startMs
 
     @Composable
-    override fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) = AndroidCanvasVideo(spec, modifier)
+    override fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
+        val throttled by com.music.bitchord.playback.spotify.ThermalAndPowerManager.thermalThrottled.collectAsStateWithLifecycle()
+        if (throttled || com.music.bitchord.playback.spotify.ThermalAndPowerManager.suppressUiAnimations) return
+        AndroidCanvasVideo(spec, modifier)
+    }
 
     override val musicVideoSupported: Boolean get() = true
 
@@ -183,9 +204,15 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         val cast by CastController.state.collectAsStateWithLifecycle()
         val watch by WearBridge.watchOutput.collectAsStateWithLifecycle()
         val pc by LanConnect.speakerPeer.collectAsStateWithLifecycle()
+        val spotifyDevices by com.music.bitchord.data.spotify.SpotifyRepository.devices.collectAsStateWithLifecycle()
+        val remoteConnectActive = spotifyDevices.any { it.active }
         // While a receiver is the speaker no output of this phone is the one
         // playing, so none of them is lit; the Cast, watch or PC row is.
-        return if (cast.casting || watch.active || pc != null) outputs.map { it.copy(isActive = false) } else outputs
+        return if (cast.casting || watch.active || pc != null || remoteConnectActive) {
+            outputs.map { it.copy(isActive = false) }
+        } else {
+            outputs
+        }
     }
 
     @Composable
@@ -201,8 +228,12 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     }
 
     override val connectOutputs: StateFlow<List<ConnectOutputUi>> by lazy {
-        combine(LanConnect.peers, LanConnect.speakerPeer) { peers, speaker ->
-            peers.map { peer ->
+        combine(
+            LanConnect.peers,
+            LanConnect.speakerPeer,
+            com.music.bitchord.data.spotify.SpotifyRepository.devices,
+        ) { peers, speaker, spotifyDevices ->
+            val lan = peers.map { peer ->
                 ConnectOutputUi(
                     id = peer.id,
                     name = peer.name,
@@ -211,10 +242,36 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
                     playing = peer.state?.takeIf { it.active && it.playing && peer.id != speaker }?.track?.title,
                 )
             }
+            val spotify = spotifyDevices.map { device ->
+                ConnectOutputUi(
+                    id = "spotify-connect:${device.id}",
+                    name = device.name,
+                    form = when (device.type.lowercase()) {
+                        "computer", "desktop" -> "desktop"
+                        "speaker", "cast_audio", "avr", "tv" -> "speaker"
+                        else -> "laptop"
+                    },
+                    active = device.active,
+                    playing = if (device.active) null else "Spotify Connect",
+                )
+            }
+            lan + spotify
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
     }
 
-    override fun selectConnectOutput(id: String) = LanConnect.selectPeer(id)
+    override fun selectConnectOutput(id: String) {
+        if (id.startsWith("spotify-connect:")) {
+            val deviceId = id.removePrefix("spotify-connect:")
+            // Stop local phone Spotify audio before transferring to avoid double playback.
+            com.music.bitchord.playback.spotify.SpotifyPlaybackManager.stopAllSpotify()
+            scope.launch {
+                com.music.bitchord.data.spotify.SpotifyRepository.transferToDevice(deviceId)
+                com.music.bitchord.data.spotify.SpotifyRepository.refreshDevices()
+            }
+        } else {
+            LanConnect.selectPeer(id)
+        }
+    }
 
     override val watchOutput: StateFlow<WatchOutputUi> by lazy {
         WearBridge.watchOutput
@@ -222,7 +279,12 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
             .stateIn(scope, SharingStarted.Eagerly, WatchOutputUi())
     }
 
-    override fun refreshWatchOutput() = WearBridge.refreshWatchOutput(app)
+    override fun refreshWatchOutput() {
+        WearBridge.refreshWatchOutput(app)
+        scope.launch {
+            com.music.bitchord.data.spotify.SpotifyRepository.refreshDevices()
+        }
+    }
 
     override fun selectWatchOutput() {
         // One speaker at a time: a receiver lets go first, quietly, and the
@@ -298,7 +360,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     // Android 12 there is no RenderEffect to blur it with.
     @Composable
     override fun rememberPlayerFrost(): PlayerFrost? {
-        if (!isGlassSupported()) return null
+        val throttled by com.music.bitchord.playback.spotify.ThermalAndPowerManager.thermalThrottled.collectAsStateWithLifecycle()
+        if (throttled || !isGlassSupported()) return null
         val backdrop = rememberSnapshotBackdrop()
         return remember(backdrop) { BackdropPlayerFrost(backdrop) }
     }
@@ -306,6 +369,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     // The phone is the platform that can turn picked lyrics into a picture: a
     // bitmap, a canvas, the gallery and the chooser are all Android's here. The
     // desktop has no answer to it, so it never sees the pick mode at all.
+    override val lyricsFrameIntervalMs: Long
+        get() = com.music.bitchord.playback.spotify.ThermalAndPowerManager.lyricsTargetFrameMs
+
     override val lyricsShareAvailable: Boolean get() = true
 
     @Composable

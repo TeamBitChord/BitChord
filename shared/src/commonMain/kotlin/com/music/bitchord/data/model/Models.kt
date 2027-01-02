@@ -813,3 +813,24 @@ sealed interface UiState<out T> {
     data class Success<T>(val data: T) : UiState<T>
     data class Error(val message: String) : UiState<Nothing>
 }
+
+data class BrowseHeader(
+    val title: String,
+    val subtitle: String,
+    val thumbnailUrl: String?,
+)
+
+data class SongPage(
+    val songs: List<Song>,
+    val continuation: String?,
+    val suggested: List<Song> = emptyList(),
+    val library: LibraryState? = null,
+    val owned: Boolean? = null,
+    val header: BrowseHeader? = null,
+    val description: String? = null,
+)
+
+data class SearchPage(
+    val rows: List<SearchResult>,
+    val continuation: String?,
+)

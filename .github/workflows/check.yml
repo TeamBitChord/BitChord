@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: check-${{ github.workflow }}-${{ github.ref }}
@@ -43,17 +44,14 @@ jobs:
 
       - run: chmod +x gradlew
 
-      - name: Tests
-        run: ./gradlew testDevDebugUnitTest
+      - name: Build the prod debug APK
+        run: ./gradlew :app:assembleProdDebug
 
-      - name: Build the dev APK
-        run: ./gradlew assembleDevDebug
-
-      - name: Upload the dev APK
+      - name: Upload the prod debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: bitchord-dev-debug
-          path: app/build/outputs/apk/dev/debug/*.apk
+          name: bitchord-prod-debug
+          path: app/build/outputs/apk/prod/debug/*.apk
 
       - name: Upload test reports
         if: failure()

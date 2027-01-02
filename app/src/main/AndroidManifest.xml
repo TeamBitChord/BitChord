@@ -228,31 +228,18 @@
               Schemes and paths still multiply out: every scheme × every path
               prefix listed here is one accepted shape.
             -->
+            <!-- Spotify links: track, album, artist, or playlist tapped anywhere on the device. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="http" />
                 <data android:scheme="https" />
-                <data android:host="music.youtube.com" />
-                <data android:pathPrefix="/watch" />
+                <data android:host="open.spotify.com" />
+                <data android:pathPrefix="/track" />
+                <data android:pathPrefix="/album" />
+                <data android:pathPrefix="/artist" />
                 <data android:pathPrefix="/playlist" />
-                <data android:pathPrefix="/browse" />
-                <data android:pathPrefix="/channel" />
-                <data android:pathPrefix="/search" />
-            </intent-filter>
-            <!--
-              youtu.be short links, which are a bare video id and nothing else.
-              Kept in their own filter because the path there *is* the id, so it
-              can't share the path prefixes above.
-            -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-                <data android:host="youtu.be" />
             </intent-filter>
 
             <!-- Public Listen Together invites. autoVerify makes a tap open

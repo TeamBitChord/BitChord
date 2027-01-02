@@ -1,7 +1,6 @@
 package com.music.bitchord.playback
 
 import com.music.bitchord.data.TrackLog
-import com.music.bitchord.data.innertube.PlayerClient
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -282,7 +281,7 @@ internal open class SmartBufferFetcher(
             configuredChunkBytes = chunkBytes,
             profile = plan,
             remaining = total.coerceAtLeast(1L),
-            clientCap = PlayerClient.rangeBytesFor(url),
+            clientCap = Long.MAX_VALUE,
         )
         val maxParallel = SmartBufferProtocol.maxParallelRanges(
             profile = plan,
@@ -766,7 +765,7 @@ internal open class SmartBufferFetcher(
             configuredChunkBytes = chunkBytes,
             profile = plan,
             remaining = (total - position).coerceAtLeast(1L),
-            clientCap = PlayerClient.rangeBytesFor(url),
+            clientCap = Long.MAX_VALUE,
         ).coerceAtLeast(1)
 
     private fun bodyOf(response: Response): InputStream =

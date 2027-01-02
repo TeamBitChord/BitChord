@@ -1,155 +1,141 @@
+/*
+ * Copyright (C) 2026 BitChord Project
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
 package com.music.bitchord.auth
 
-import android.annotation.SuppressLint
-import android.net.Uri
-import android.view.View
 import android.view.ViewGroup
-import android.webkit.CookieManager
-import android.webkit.WebResourceRequest
-import android.webkit.WebStorage
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.activity.compose.BackHandler
+import android.widget.FrameLayout
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.net.toUri
-import com.music.bitchord.data.web.QuietWebChromeClient
-
-private const val LOGIN_URL =
-    "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
-
-private val SPOTIFY_COOKIE_URLS = listOf(
-    "https://open.spotify.com",
-    "https://accounts.spotify.com",
-    "https://www.spotify.com",
-    "https://spotify.com",
-)
-
-private val LOGIN_HOST_SUFFIXES = listOf(
-    "spotify.com", "scdn.co", "google.com", "gstatic.com", "facebook.com", "apple.com",
-)
-
-private fun hostMatches(uri: Uri?, suffixes: List<String>): Boolean {
-    if (uri?.scheme != "https") return false
-    val host = uri.host?.lowercase() ?: return false
-    return suffixes.any { host == it || host.endsWith(".$it") }
-}
-
-private fun isLoginHost(uri: Uri?) = hostMatches(uri, LOGIN_HOST_SUFFIXES)
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.myspoti.host.android.LoginLoad
+import app.myspoti.host.android.MyspotiRuntime
 
 /**
- * Signs the login WebView out of Spotify. Disconnecting only forgot the
- * stored cookie, and the WebView's own jar would have signed the next
- * "Sign in" straight back in. Only Spotify's cookies go — the same jar holds
- * the YouTube Music sign-in.
+ * Hosts `:host-android`'s Web Player WebView when Spotify login is needed.
+ * One shared session for playback, library, Canvas, and Soloist.
  */
-fun clearSpotifyWebSession() {
-    val cookies = CookieManager.getInstance()
-    for (url in SPOTIFY_COOKIE_URLS) {
-        val names = cookies.getCookie(url)?.split(";")
-            ?.map { it.substringBefore("=").trim() }
-            ?.filter { it.isNotEmpty() }
-            .orEmpty()
-        for (name in names) {
-            val expired = "$name=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/"
-            cookies.setCookie(url, expired)
-            cookies.setCookie(url, "$expired; Domain=.spotify.com")
-        }
-    }
-    cookies.flush()
-    // Spotify's player also keeps session data in WebStorage. Expiring the
-    // cookies alone leaves that behind for the next account on a shared device.
-    runCatching {
-        val storage = WebStorage.getInstance()
-        SPOTIFY_COOKIE_URLS.forEach { storage.deleteOrigin(it) }
-    }
-}
-
-/**
- * In-app Spotify sign-in. Lets the real accounts.spotify.com page handle the
- * login, then hands the `sp_dc` cookie to [onConnected] once the page lands on
- * open.spotify.com.
- *
- * Must be hosted as a root overlay, like [DiscordLoginScreen], never inside the
- * page content: that subtree is the `hazeSource` and the glass backdrop, both of
- * which record it into a layer and draw it a second time. A WebView drawn twice
- * flickers, drops parts of the page, and on some devices takes the app down in
- * Chromium's draw functor.
- */
-@SuppressLint("SetJavaScriptEnabled")
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpotifyLoginScreen(
-    onConnected: (String) -> Unit,
+    onSignedIn: () -> Unit = {},
+    onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onConnected: ((String) -> Unit)? = null,
 ) {
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    var canGoBack by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    MyspotiRuntime.start(context.applicationContext)
+    val loginRequired by MyspotiRuntime.loginRequired.collectAsStateWithLifecycle()
+    val loginLoad by MyspotiRuntime.host.loginLoad.collectAsStateWithLifecycle()
+    val ready by MyspotiRuntime.spotify.ready.collectAsStateWithLifecycle()
+    val container = remember(context) {
+        FrameLayout(context).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+    }
 
-    AndroidView(
-        modifier = modifier.fillMaxSize(),
-        factory = { context ->
-            WebView(context).apply {
-                // MATCH_PARENT, not the WRAP_CONTENT Compose hands a bare view:
-                // see DiscordLoginScreen — a zero layout viewport collapses
-                // any page sized off `height: 100%`, and Spotify's is.
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                // The device's own mobile Chrome, minus the WebView markers. A
-                // desktop user agent served the desktop layout scaled into a
-                // phone, where part of the page fell off screen.
-                settings.userAgentString = browserUserAgent(settings.userAgentString)
-                // The user agent alone no longer gets past the email step:
-                // client hints and X-Requested-With have to agree with it.
-                applySpotifySignInIdentity(this, settings)
-                setBackgroundColor(0xFF121212.toInt())
-                CookieManager.getInstance().setAcceptCookie(true)
-                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+    LaunchedEffect(ready, loginRequired) {
+        if (ready && !loginRequired) {
+            onConnected?.invoke("")
+            onSignedIn()
+        }
+    }
 
-                webChromeClient = QuietWebChromeClient()
-                var sent = false
-                webViewClient = object : WebViewClient() {
-                    // Spotify's own pages and the identity providers its sign-in
-                    // hands off to; anything else is not part of logging in.
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView,
-                        request: WebResourceRequest,
-                    ): Boolean = !isLoginHost(request.url)
+    DisposableEffect(container) {
+        MyspotiRuntime.host.setUseful(true)
+        MyspotiRuntime.host.attach(container, visible = true)
+        if (!ready || loginRequired) {
+            MyspotiRuntime.host.openLogin()
+        }
+        onDispose {
+            MyspotiRuntime.host.detach(container)
+            MyspotiRuntime.host.setUseful(false)
+        }
+    }
 
-                    override fun onPageFinished(view: WebView, url: String?) {
-                        canGoBack = view.canGoBack()
-                        if (sent || url?.startsWith("https://open.spotify.com") != true) return
-                        val raw = CookieManager.getInstance().getCookie("https://open.spotify.com") ?: return
-                        val token = raw.split(";")
-                            .map { it.trim() }
-                            .firstOrNull { it.startsWith("sp_dc=") }
-                            ?.substringAfter("=")
-                            ?.takeIf { it.isNotBlank() }
-                            ?: return
-                        sent = true
-                        // Hide before handing over, so the web player this
-                        // landed on doesn't flash up as the overlay tears down.
-                        view.visibility = View.GONE
-                        onConnected(token)
+    Column(modifier = modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text("Sign in to Spotify") },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                }
+            },
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) {
+            AndroidView(
+                factory = { container },
+                modifier = Modifier.fillMaxSize(),
+            )
+            when (loginLoad) {
+                LoginLoad.LOADING -> {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+                LoginLoad.FAILED -> {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "Could not load Spotify sign-in",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = { MyspotiRuntime.host.retryLogin() }) {
+                            Text("Retry")
+                        }
                     }
                 }
-                webView = this
-                loadUrl(LOGIN_URL)
+                LoginLoad.NONE, LoginLoad.SHOWN -> Unit
             }
-        },
-        onRelease = { it.destroy() },
-    )
+        }
+    }
+}
 
-    BackHandler(enabled = canGoBack) {
-        webView?.goBack()
+fun clearSpotifyWebSession() {
+    runCatching {
+        android.webkit.CookieManager.getInstance().apply {
+            removeAllCookies(null)
+            flush()
+        }
     }
 }

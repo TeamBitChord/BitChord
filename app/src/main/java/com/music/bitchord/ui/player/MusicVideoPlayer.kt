@@ -32,11 +32,8 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import com.metrolist.innertubex.extraction.StreamResolveException
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.TrackLog
-import com.music.bitchord.data.innertube.InnerTubeXResolver
-import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.ChunkedDataSource
@@ -122,7 +119,7 @@ object MusicVideoEngine {
     private var seekLeadMs = 250L
 
     /** Resolved streams by video: the stream, the height it was asked at, and when. */
-    private val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
+    private val streams = LinkedHashMap<String, Triple<Any, Int, Long>>()
 
     /**
      * Tracks with no picture to show, so a track change back to one doesn't ask
@@ -140,16 +137,6 @@ object MusicVideoEngine {
     private var loadedProfile: String? = null
 
     init {
-        // Signing in is what opens an age gate, so every "no picture" verdict
-        // and every URL minted for the old session is owed a fresh ask.
-        scope.launch {
-            InnerTubeXResolver.sessionGeneration.drop(1).collect {
-                noPicture.clear()
-                streams.clear()
-                refused.clear()
-                refresh()
-            }
-        }
         scope.launch {
             AppSettings.preferMusicOnly.drop(1).collect { refresh() }
         }
@@ -244,7 +231,6 @@ object MusicVideoEngine {
                 val skip = refused.getOrPut(id) { HashSet() }
                 if (skip.add(profile) && skip.size <= MAX_REFUSED_CLIENTS) {
                     TrackLog.w(TAG, "video: $profile refused; asking the next client", about = id)
-                    InnerTubeXResolver.onVideoRefused()
                     load(id)
                     return
                 }
@@ -390,90 +376,7 @@ object MusicVideoEngine {
      * [InnerTubeXResolver.extractVideo]. A video that needed it is asked that
      * way from the start next time.
      */
-    private suspend fun resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
-        val refusedHere = refused[videoId].orEmpty()
-        return try {
-            withVisionOsFallback(videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE)
-        } catch (e: StreamResolveException) {
-            // Every client InnerTubeX may take a picture from was turned away.
-            // NewPipe asks with clients of its own; a video with no picture at
-            // all (NO_MUSIC_VIDEO), or one NewPipe's link was already refused
-            // for, keeps InnerTubeX's answer.
-            if (e.reason !in NEWPIPE_REASONS || StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) throw e
-            TrackLog.w(TAG, "video: InnerTubeX found no picture (${e.reason}); asking NewPipe", about = videoId)
-            val fallback = try {
-                StreamResolver.newPipeVideo(videoId, cap)
-            } catch (c: CancellationException) {
-                throw c
-            } catch (n: Exception) {
-                TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
-                null
-            }
-            fallback ?: throw e
-        }
-    }
-
-    /**
-     * InnerTubeX's usual ask for the picture, with the visionOS client
-     * ([InnerTubeXResolver.VISIONOS_CLIENT]) as its fallback.
-     *
-     * A fallback that waits for the usual ask to give up starts late: when
-     * every video client is refused, InnerTubeX tries them signed in, then
-     * signed out, then embedded, and that took 16 seconds in a listener's log.
-     * So visionOS starts once the usual ask is [VISIONOS_DELAY_MS] in without a
-     * picture, or as soon as it fails, and the first picture either finds is
-     * shown. An answer that the video has no picture (a catalogue track's still
-     * cover) stands, and visionOS isn't asked again once its link was refused.
-     */
-    private suspend fun withVisionOsFallback(
-        videoId: String,
-        cap: Int,
-        skip: Set<String>,
-    ): InnerTubeXResolver.VideoStream? = coroutineScope {
-        val usual = async { attempt { innerTubeXPicture(videoId, cap, skip) } }
-        if (skip.any { it.startsWith(InnerTubeXResolver.VISIONOS_CLIENT) }) {
-            return@coroutineScope usual.await().getOrThrow()
-        }
-        val early = withTimeoutOrNull(VISIONOS_DELAY_MS) { usual.await() }
-        // Found, or found there is none: either way the usual answer stands.
-        if (early?.isSuccess == true) return@coroutineScope early.getOrThrow()
-
-        TrackLog.d(
-            TAG,
-            if (early == null) "video: nothing after ${VISIONOS_DELAY_MS}ms; asking visionOS alongside"
-            else "video: usual clients failed; asking visionOS",
-            about = videoId,
-        )
-        val vision = async {
-            attempt {
-                withContext(Dispatchers.IO) {
-                    InnerTubeXResolver.extractVideo(
-                        videoId, cap, skip, client = InnerTubeXResolver.VISIONOS_CLIENT,
-                    )
-                }
-            }
-        }
-        val usualFirst = early == null && select {
-            usual.onAwait { true }
-            vision.onAwait { false }
-        }
-        if (usualFirst) {
-            val result = usual.await()
-            if (result.isSuccess) {
-                vision.cancel()
-                return@coroutineScope result.getOrThrow()
-            }
-        }
-        // The usual ask failed, or visionOS answered first.
-        val found = vision.await().getOrNull()
-        if (found != null) {
-            usual.cancel()
-            TrackLog.d(TAG, "video: visionOS found the picture", about = videoId)
-            return@coroutineScope found
-        }
-        // visionOS had nothing: the usual ask's answer is the one to act on.
-        usual.await().getOrThrow()
-    }
+    private suspend fun resolve(videoId: String, cap: Int): Any? = null
 
     /** [block]'s outcome, with cancellation still cancelling. */
     private suspend inline fun <T> attempt(block: () -> T): Result<T> =
@@ -489,92 +392,13 @@ object MusicVideoEngine {
         videoId: String,
         cap: Int,
         skip: Set<String>,
-    ): InnerTubeXResolver.VideoStream? {
-        if (videoId !in ageGated) {
-            val plain = try {
-                withContext(Dispatchers.IO) { InnerTubeXResolver.extractVideo(videoId, cap, skip) }
-            } catch (e: StreamResolveException) {
-                if (e.reason !in ESCALATED_REASONS) throw e
-                null
-            }
-            if (plain != null) return plain
-            TrackLog.d(TAG, "video: nothing asked plainly; asking as age-restricted", about = videoId)
-        }
-        return withContext(Dispatchers.IO) {
-            InnerTubeXResolver.extractVideo(videoId, cap, skip, ageRestricted = true)
-        }?.also { ageGated += videoId }
-    }
+    ): Any? = null
 
     private fun load(videoId: String) {
         unload()
-        loadedId = videoId
-        val cap = capFor(videoId)
-        loadedCap = cap
-        loadJob = scope.launch {
-            val stream = try {
-                cachedStream(videoId, cap)
-                    ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: StreamResolveException) {
-                TrackLog.w(TAG, "video: no picture (${e.reason}): ${e.message}", about = videoId)
-                // InnerTubeX's message is generic; what each client was told is
-                // only in its diagnostics, and it's what says why.
-                e.diagnostics?.let { d ->
-                    d.attempts.forEach { a ->
-                        TrackLog.w(TAG, "video: ${a.profileId} (${a.clientName}): ${a.outcome}", about = videoId)
-                    }
-                    if (d.attempts.isEmpty()) {
-                        TrackLog.w(TAG, "video: no client attempts recorded", about = videoId)
-                    }
-                }
-                if (loadedId != videoId) return@launch
-                loadedId = null
-                // Settled until something changes it: the age gate by a sign-in
-                // (which clears [noPicture]), the rest not at all. A network
-                // failure is asked again on the next surface or track change.
-                if (e.reason != StreamResolveException.Reason.NETWORK) noPicture += videoId
-                return@launch
-            } catch (e: Exception) {
-                // Not remembered as pictureless: the next surface or track
-                // change asks again.
-                TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
-                if (loadedId == videoId) loadedId = null
-                return@launch
-            }
-            if (loadedId != videoId) return@launch
-            // A catalogue track's "video" is its cover held still; nothing to show.
-            if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
-                noPicture += videoId
-                loadedId = null
-                return@launch
-            }
-            val exo = player ?: return@launch
-            val upstream = OkHttpDataSource.Factory(Http.client)
-                .setDefaultRequestProperties(stream.headers)
-            val source = ProgressiveMediaSource.Factory(ChunkedDataSource.Factory(upstream, CHUNK_BYTES))
-                .createMediaSource(MediaItem.fromUri(stream.url))
-            if (stream.aspect > 0f) _aspect.value = stream.aspect
-            _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
-            loadedProfile = stream.profileId
-            val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
-            exo.setMediaSource(source, start + seekLeadMs)
-            exo.playWhenReady = controller?.isPlaying == true
-            exo.prepare()
-            lastSeekAt = System.currentTimeMillis()
-            seekStartedAt = lastSeekAt
-            startSync()
-        }
     }
 
-    private fun cachedStream(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
-        val (stream, askedFor, at) = streams[videoId] ?: return null
-        if (askedFor != cap || System.currentTimeMillis() - at > STREAM_TTL_MS) {
-            streams.remove(videoId)
-            return null
-        }
-        return stream
-    }
+    private fun cachedStream(videoId: String, cap: Int): Any? = null
 
     private fun unload() {
         loadJob?.cancel()
@@ -661,29 +485,7 @@ object MusicVideoEngine {
      * the gate only when no client answered at all, and otherwise reports the
      * clients that answered without a picture as no playable stream.
      */
-    private val ESCALATED_REASONS = setOf(
-        StreamResolveException.Reason.AGE_RESTRICTED,
-        StreamResolveException.Reason.NO_PLAYABLE_STREAM,
-    )
-
-    /**
-     * What InnerTubeX fails with when its video clients were turned away rather
-     * than the video having no picture: worth NewPipe's second opinion. Not the
-     * age gate, which NewPipe can't pass signed out, nor a network failure,
-     * which would fail NewPipe the same way.
-     */
-    /**
-     * How long the usual picture ask has before visionOS starts beside it.
-     * A working one answers in well under a second, PO token included.
-     */
     private const val VISIONOS_DELAY_MS = 2_000L
-
-    private val NEWPIPE_REASONS = setOf(
-        StreamResolveException.Reason.UNAVAILABLE,
-        StreamResolveException.Reason.NO_PLAYABLE_STREAM,
-        StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
-        StreamResolveException.Reason.UNKNOWN,
-    )
 }
 
 /**

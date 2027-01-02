@@ -651,7 +651,7 @@ fun SettingsScreen(
         // does this minute cost"; these answer "what am I keeping, and when may
         // it be fetched" — and those two questions only make sense read
         // together, which is what puts them side by side here.
-        if (shows(SettingsCategory.DOWNLOADS)) SearchableSettingsGroup(search, header = stringResource(R.string.downloads)) {
+        if (false && shows(SettingsCategory.DOWNLOADS)) SearchableSettingsGroup(search, header = stringResource(R.string.downloads)) {
             val downloadQualityTitle = stringResource(R.string.download_quality)
             row(downloadQualityTitle, "offline", "lossless") {
                 SettingsRow(
@@ -1125,6 +1125,7 @@ fun SettingsScreen(
             val spatialAudioTitle = stringResource(R.string.spatial_audio)
             row(spatialAudioTitle, "surround", "3d") {
                 BypassedByBitPerfect(bitPerfectReady) {
+                    val thermalThrottled by com.music.bitchord.playback.spotify.ThermalAndPowerManager.thermalThrottled.collectAsStateWithLifecycle()
                     SettingsRow(
                         icon = SfIcons.SurroundSound,
                         title = spatialAudioTitle,
@@ -1136,10 +1137,10 @@ fun SettingsScreen(
                         // and a switch reading "on" over an effect that is not
                         // running is the same silent lie the equaliser screen used
                         // to tell.
-                        subtitle = if (playingDolbyAtmos) {
-                            stringResource(R.string.spatial_audio_atmos_subtitle)
-                        } else {
-                            stringResource(R.string.spatial_audio_subtitle)
+                        subtitle = when {
+                            spatialAudio && thermalThrottled -> "Paused due to thermal throttling"
+                            playingDolbyAtmos -> stringResource(R.string.spatial_audio_atmos_subtitle)
+                            else -> stringResource(R.string.spatial_audio_subtitle)
                         },
                         trailing = {
                             IosSwitch(
@@ -1193,21 +1194,6 @@ fun SettingsScreen(
                     onClick = { AppSettings.setHomeSpeedDial(!homeSpeedDial) },
                 )
             }
-            val replaceVideosTitle = stringResource(R.string.prefer_music_only)
-            row(replaceVideosTitle, "video", "audio", "music video", "convert", "song", "replace", "track") {
-                SettingsRow(
-                    icon = SfIcons.Video,
-                    title = replaceVideosTitle,
-                    subtitle = stringResource(R.string.prefer_music_only_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = preferMusicOnly,
-                            onCheckedChange = AppSettings::setPreferMusicOnly,
-                        )
-                    },
-                    onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
-                )
-            }
             val hideRecentsTitle = stringResource(R.string.hide_recents)
             row(hideRecentsTitle, "recents", "recent", "history", "feed", "home") {
                 SettingsRow(
@@ -1220,21 +1206,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setHideRecents(!hideRecents) },
-                )
-            }
-            val hideHomeVideosTitle = stringResource(R.string.hide_home_videos)
-            row(hideHomeVideosTitle, "video", "music video", "feed", "home") {
-                SettingsRow(
-                    icon = SfIcons.VisibilityOff,
-                    title = hideHomeVideosTitle,
-                    subtitle = stringResource(R.string.hide_home_videos_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = hideHomeVideos,
-                            onCheckedChange = AppSettings::setHideHomeVideos,
-                        )
-                    },
-                    onClick = { AppSettings.setHideHomeVideos(!hideHomeVideos) },
                 )
             }
             val hideTopPicksTitle = stringResource(R.string.hide_top_picks)
@@ -1277,21 +1248,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setHideHomeChips(!hideHomeChips) },
-                )
-            }
-            val squareVideoThumbnailsTitle = stringResource(R.string.square_video_thumbnails)
-            row(squareVideoThumbnailsTitle, "video", "thumbnail", "cover", "artwork", "player") {
-                SettingsRow(
-                    icon = SfIcons.Apps,
-                    title = squareVideoThumbnailsTitle,
-                    subtitle = stringResource(R.string.square_video_thumbnails_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = squareVideoThumbnails,
-                            onCheckedChange = AppSettings::setSquareVideoThumbnails,
-                        )
-                    },
-                    onClick = { AppSettings.setSquareVideoThumbnails(!squareVideoThumbnails) },
                 )
             }
         }
@@ -2354,6 +2310,82 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+            val activeEngine by com.music.bitchord.playback.spotify.SpotifyPlaybackManager.activeEngine.collectAsStateWithLifecycle()
+            val thermalThrottled by com.music.bitchord.playback.spotify.ThermalAndPowerManager.thermalThrottled.collectAsStateWithLifecycle()
+            val thermalStatus by com.music.bitchord.playback.spotify.ThermalAndPowerManager.thermalStatus.collectAsStateWithLifecycle()
+            var showDiagnostics by remember { mutableStateOf(false) }
+
+            val driveDebugTitle = "Spotify Engine & Thermal Diagnostics"
+            row(driveDebugTitle, "spotify", "thermal", "drive", "debug", "log", "engine", divided = false) {
+                SettingsRow(
+                    icon = SfIcons.Info,
+                    title = driveDebugTitle,
+                    subtitle = "Engine: $activeEngine · ${if (thermalThrottled) "Thermal throttle active" else "Thermal OK"}",
+                    onClick = { showDiagnostics = true },
+                )
+            }
+            if (showDiagnostics) {
+                val soloistState by com.music.spotui.soloist.SoloistEngine.state.collectAsStateWithLifecycle()
+                val bridgeReady = app.myspoti.host.android.MyspotiRuntime.isStarted &&
+                    app.myspoti.host.android.MyspotiRuntime.spotify.ready.collectAsStateWithLifecycle().value
+                val loginReq = app.myspoti.host.android.MyspotiRuntime.isStarted &&
+                    app.myspoti.host.android.MyspotiRuntime.loginRequired.collectAsStateWithLifecycle().value
+                val report = remember(showDiagnostics, activeEngine, thermalStatus, soloistState.status) {
+                    com.music.bitchord.playback.spotify.ThermalAndPowerManager.dumpReport()
+                }
+                AlertDialog(
+                    onDismissRequest = { showDiagnostics = false },
+                    title = { Text("Spotify Engine & Thermal") },
+                    text = {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text("Active engine: $activeEngine", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Thermal: status=$thermalStatus (${if (thermalThrottled) "THROTTLED — Very High cap, Spatial/Canvas off" else "Normal"})",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(
+                                "Soloist: ${soloistState.status} · playing=${soloistState.playing}" +
+                                    (soloistState.error?.let { " · err=$it" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(
+                                "Web bridge: ready=$bridgeReady · loginRequired=$loginReq",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = report,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(
+                                android.content.ClipData.newPlainText(
+                                    "Spotify Drive Debug Log",
+                                    com.music.bitchord.playback.spotify.ThermalAndPowerManager.dumpReport(),
+                                ),
+                            )
+                            Toast.makeText(context, "Copied Spotify drive debug log", Toast.LENGTH_SHORT).show()
+                        }) {
+                            Text("Copy log")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDiagnostics = false }) {
+                            Text("Close")
+                        }
+                    },
+                )
             }
         }
 
