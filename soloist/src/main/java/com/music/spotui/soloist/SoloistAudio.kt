@@ -177,36 +177,10 @@ object SoloistAudio {
     private val hwTimestamp = AudioTimestamp()
     private var delayedPauseFlush: Runnable? = null
     private var prefillTimeoutRunnable: Runnable? = null
-    @Volatile private var playbackWakeLock: android.os.PowerManager.WakeLock? = null
-    @Volatile private var playbackWifiLock: android.net.wifi.WifiManager.WifiLock? = null
+    // Wake and Wi-Fi locks are owned by ThermalAndPowerManager via PlaybackLocks (short-hold policy).
+    private fun acquirePlaybackLocks() {}
 
-    private fun acquirePlaybackLocks() {
-        val ctx = appContext ?: return
-        runCatching {
-            if (playbackWakeLock == null) {
-                val pm = ctx.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
-                playbackWakeLock = pm?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "revera:soloist_audio")?.apply {
-                    setReferenceCounted(false)
-                }
-            }
-            playbackWakeLock?.takeIf { !it.isHeld }?.acquire(4 * 60 * 60 * 1000L)
-        }
-        runCatching {
-            if (playbackWifiLock == null) {
-                val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
-                @Suppress("DEPRECATION")
-                playbackWifiLock = wm?.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "revera:soloist_wifi")?.apply {
-                    setReferenceCounted(false)
-                }
-            }
-            playbackWifiLock?.takeIf { !it.isHeld }?.acquire()
-        }
-    }
-
-    private fun releasePlaybackLocks() {
-        runCatching { playbackWakeLock?.takeIf { it.isHeld }?.release() }
-        runCatching { playbackWifiLock?.takeIf { it.isHeld }?.release() }
-    }
+    private fun releasePlaybackLocks() {}
 
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {

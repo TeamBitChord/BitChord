@@ -184,13 +184,11 @@ object SpotifyPlaybackManager {
             }
         }
         ioScope.launch {
-            AppSettings.equalizerEnabled.collect { applyEqToSpotify() }
-        }
-        ioScope.launch {
-            AppSettings.equalizerBands.collect { applyEqToSpotify() }
-        }
-        ioScope.launch {
-            AppSettings.equalizerBalance.collect { applyEqToSpotify() }
+            kotlinx.coroutines.flow.merge(
+                AppSettings.equalizerEnabled,
+                AppSettings.equalizerBands,
+                AppSettings.equalizerBalance,
+            ).collect { applyEqToSpotify() }
         }
         ioScope.launch {
             AppSettings.loudnessNormalization.collect { enabled ->
@@ -240,6 +238,7 @@ object SpotifyPlaybackManager {
 
     fun onSpeedOrPitchChanged() {
         SoloistAudio.applyPlaybackParams()
+        if (_activeEngine.value != ActiveEngine.NATIVE) return
         val spd = if (com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput.status.value.active) 1f
         else AppSettings.playbackSpeed.value
         ioScope.launch {

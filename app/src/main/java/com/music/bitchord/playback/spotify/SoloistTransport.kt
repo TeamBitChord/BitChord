@@ -61,8 +61,9 @@ class SoloistTransport(
                 }
 
                 val items = currentItems
-                val matchedIdx = if (activeUri != null) {
-                    items.indexOfFirst { normalizeUri(it.mediaId) == normalizeUri(activeUri) }
+                val normalizedActive = activeUri?.let(::normalizeUri)
+                val matchedIdx = if (normalizedActive != null) {
+                    items.indexOfFirst { normalizeUri(it.mediaId) == normalizedActive }
                 } else {
                     -1
                 }

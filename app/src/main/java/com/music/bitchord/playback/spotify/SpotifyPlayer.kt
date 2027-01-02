@@ -75,10 +75,21 @@ class SpotifyPlayer(
 
     // Authoritative queue owned by BitChord; transports follow this.
     private var authoritativeQueue: MutableList<MediaItem> = mutableListOf()
+    private var authoritativeQueueSnapshot: List<MediaItem> = emptyList()
     private var authoritativeIndex: Int = 0
     private var authoritativeRepeatMode: Int = Player.REPEAT_MODE_OFF
     private var authoritativeShuffle: Boolean = false
     private var unshuffledContextOrder: List<MediaItem> = emptyList()
+
+    // Cached playlist MediaItemData list so position-only ticks do not rebuild every item.
+    private var cachedPlaylistQueue: List<MediaItem> = emptyList()
+    private var cachedPlaylistIndex: Int = -1
+    private var cachedPlaylistDurationMs: Long = C.TIME_UNSET
+    private var cachedPlaylist: List<MediaItemData> = emptyList()
+
+    private var lastLockTrackId: String? = null
+    private var lastLockPlaying: Boolean? = null
+    private var lastLockBuffering: Boolean? = null
 
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private var focusRequest: AudioFocusRequest? = null
@@ -131,7 +142,7 @@ class SpotifyPlayer(
     }
 
     fun onSnapshot(next: SpotifySnapshot) {
-        val mergedQueue = if (authoritativeQueue.isNotEmpty()) authoritativeQueue.toList() else next.queue
+        val mergedQueue = if (authoritativeQueueSnapshot.isNotEmpty()) authoritativeQueueSnapshot else next.queue
         val mergedIndex = if (mergedQueue.isNotEmpty()) {
             val activeId = next.queue.getOrNull(next.index)?.mediaId
             val matchedIdx = activeId?.let { id -> mergedQueue.indexOfFirst { it.mediaId == id } }
@@ -154,46 +165,34 @@ class SpotifyPlayer(
             unregisterNoisyReceiver()
         }
         val currentId = updated.queue.getOrNull(updated.index)?.mediaId
-        ThermalAndPowerManager.updateLocks(
-            state = currentId?.let {
-                app.myspoti.host.android.PlaybackLocks.LockState(
-                    id = it,
-                    playing = updated.playing,
-                    buffering = updated.buffering,
-                    streamed = true,
-                    positionMs = updated.positionMs,
-                )
-            },
-            sounding = updated.playing || updated.buffering,
-            remote = false,
-        )
+        if (currentId != lastLockTrackId ||
+            updated.playing != lastLockPlaying ||
+            updated.buffering != lastLockBuffering
+        ) {
+            lastLockTrackId = currentId
+            lastLockPlaying = updated.playing
+            lastLockBuffering = updated.buffering
+            ThermalAndPowerManager.updateLocks(
+                state = currentId?.let {
+                    app.myspoti.host.android.PlaybackLocks.LockState(
+                        id = it,
+                        playing = updated.playing,
+                        buffering = updated.buffering,
+                        streamed = true,
+                        positionMs = updated.positionMs,
+                    )
+                },
+                sounding = updated.playing || updated.buffering,
+                remote = false,
+            )
+        }
         invalidateState()
     }
 
     override fun getState(): State {
         val s = snapshot
-        val commands = Player.Commands.Builder().addAll(
-            Player.COMMAND_PLAY_PAUSE,
-            Player.COMMAND_PREPARE,
-            Player.COMMAND_STOP,
-            Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
-            Player.COMMAND_SEEK_TO_MEDIA_ITEM,
-            Player.COMMAND_SEEK_TO_NEXT,
-            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
-            Player.COMMAND_SEEK_TO_PREVIOUS,
-            Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
-            Player.COMMAND_SET_MEDIA_ITEM,
-            Player.COMMAND_CHANGE_MEDIA_ITEMS,
-            Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
-            Player.COMMAND_GET_TIMELINE,
-            Player.COMMAND_GET_METADATA,
-            Player.COMMAND_SET_REPEAT_MODE,
-            Player.COMMAND_SET_SHUFFLE_MODE,
-            Player.COMMAND_SET_SPEED_AND_PITCH,
-        ).build()
-
         val builder = State.Builder()
-            .setAvailableCommands(commands)
+            .setAvailableCommands(AVAILABLE_COMMANDS)
             .setPlayWhenReady(s.playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .setRepeatMode(s.repeatMode)
             .setShuffleModeEnabled(s.shuffleModeEnabled)
@@ -206,22 +205,34 @@ class SpotifyPlayer(
         }
 
         val currentIdx = s.index.coerceIn(s.queue.indices)
+        val playlist = if (
+            s.queue === cachedPlaylistQueue &&
+            currentIdx == cachedPlaylistIndex &&
+            s.durationMs == cachedPlaylistDurationMs
+        ) {
+            cachedPlaylist
+        } else {
+            s.queue.mapIndexed { i, item ->
+                MediaItemData.Builder("$i:${item.mediaId}")
+                    .setMediaItem(item)
+                    .setDurationUs(
+                        if (i == currentIdx && s.durationMs != C.TIME_UNSET && s.durationMs > 0L) {
+                            s.durationMs * 1000L
+                        } else {
+                            C.TIME_UNSET
+                        },
+                    )
+                    .build()
+            }.also {
+                cachedPlaylistQueue = s.queue
+                cachedPlaylistIndex = currentIdx
+                cachedPlaylistDurationMs = s.durationMs
+                cachedPlaylist = it
+            }
+        }
         val speed = s.playbackParameters.speed.takeIf { it > 0f } ?: 1f
         return builder
-            .setPlaylist(
-                s.queue.mapIndexed { i, item ->
-                    MediaItemData.Builder("$i:${item.mediaId}")
-                        .setMediaItem(item)
-                        .setDurationUs(
-                            if (i == currentIdx && s.durationMs != C.TIME_UNSET && s.durationMs > 0L) {
-                                s.durationMs * 1000L
-                            } else {
-                                C.TIME_UNSET
-                            },
-                        )
-                        .build()
-                },
-            )
+            .setPlaylist(playlist)
             .setCurrentMediaItemIndex(currentIdx)
             .setPlaybackState(if (s.buffering) Player.STATE_BUFFERING else Player.STATE_READY)
             .setContentPositionMs(
@@ -278,6 +289,7 @@ class SpotifyPlayer(
             return Futures.immediateVoidFuture()
         }
         authoritativeQueue = items.toMutableList()
+        authoritativeQueueSnapshot = authoritativeQueue.toList()
         authoritativeIndex = idx
         unshuffledContextOrder = items.filter { it.queueTier == QueueTier.CONTEXT }
         if (items.isNotEmpty()) requestAudioFocusIfNeeded()
@@ -291,9 +303,9 @@ class SpotifyPlayer(
         if (insertAt <= authoritativeIndex && authoritativeQueue.size > mediaItems.size) {
             authoritativeIndex += mediaItems.size
         }
-        snapshot = snapshot.copy(queue = authoritativeQueue.toList(), index = authoritativeIndex)
+        val q = authoritativeQueue.toList().also { authoritativeQueueSnapshot = it }
+        snapshot = snapshot.copy(queue = q, index = authoritativeIndex)
         invalidateState()
-        val q = authoritativeQueue.toList()
         val idx = authoritativeIndex
         return act { updateQueue(q, idx) }
     }
@@ -311,9 +323,9 @@ class SpotifyPlayer(
             val found = authoritativeQueue.indexOfFirst { it.mediaId == currentId }
             if (found >= 0) authoritativeIndex = found
         }
-        snapshot = snapshot.copy(queue = authoritativeQueue.toList(), index = authoritativeIndex)
+        val q = authoritativeQueue.toList().also { authoritativeQueueSnapshot = it }
+        snapshot = snapshot.copy(queue = q, index = authoritativeIndex)
         invalidateState()
-        val q = authoritativeQueue.toList()
         val idx = authoritativeIndex
         return act { updateQueue(q, idx) }
     }
@@ -330,9 +342,9 @@ class SpotifyPlayer(
         } else if (authoritativeIndex >= fromIndex) {
             authoritativeIndex = fromIndex.coerceAtMost(authoritativeQueue.lastIndex)
         }
-        snapshot = snapshot.copy(queue = authoritativeQueue.toList(), index = authoritativeIndex)
+        val q = authoritativeQueue.toList().also { authoritativeQueueSnapshot = it }
+        snapshot = snapshot.copy(queue = q, index = authoritativeIndex)
         invalidateState()
-        val q = authoritativeQueue.toList()
         val idx = authoritativeIndex
         return act { updateQueue(q, idx) }
     }
@@ -356,9 +368,10 @@ class SpotifyPlayer(
                 if (unshuffledContextOrder.isEmpty()) unshuffledContextOrder = context
                 context.shuffled()
             } else if (unshuffledContextOrder.isNotEmpty()) {
-                val remainingSet = context.mapTo(HashSet()) { it.mediaId }
+                val remainingSet = context.mapTo(HashSet(context.size)) { it.mediaId }
                 val restored = unshuffledContextOrder.filter { it.mediaId in remainingSet }
-                val extras = context.filter { item -> restored.none { it.mediaId == item.mediaId } }
+                val restoredIds = restored.mapTo(HashSet(restored.size)) { it.mediaId }
+                val extras = context.filter { it.mediaId !in restoredIds }
                 restored + extras
             } else {
                 context
@@ -366,12 +379,12 @@ class SpotifyPlayer(
             // User-queued items stay ahead of context and are never reordered by shuffle.
             authoritativeQueue = (head + userQueue + reorderedContext + autoplay).toMutableList()
         }
+        val q = authoritativeQueue.toList().also { authoritativeQueueSnapshot = it }
         snapshot = snapshot.copy(
-            queue = authoritativeQueue.toList(),
+            queue = q,
             shuffleModeEnabled = shuffleModeEnabled,
         )
         invalidateState()
-        val q = authoritativeQueue.toList()
         val idx = authoritativeIndex
         return act {
             setShuffleModeEnabled(shuffleModeEnabled)
@@ -441,5 +454,27 @@ class SpotifyPlayer(
         if (!noisyReceiverRegistered) return
         noisyReceiverRegistered = false
         runCatching { context.applicationContext.unregisterReceiver(noisyReceiver) }
+    }
+
+    private companion object {
+        val AVAILABLE_COMMANDS: Player.Commands = Player.Commands.Builder().addAll(
+            Player.COMMAND_PLAY_PAUSE,
+            Player.COMMAND_PREPARE,
+            Player.COMMAND_STOP,
+            Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_NEXT,
+            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_PREVIOUS,
+            Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+            Player.COMMAND_SET_MEDIA_ITEM,
+            Player.COMMAND_CHANGE_MEDIA_ITEMS,
+            Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
+            Player.COMMAND_GET_TIMELINE,
+            Player.COMMAND_GET_METADATA,
+            Player.COMMAND_SET_REPEAT_MODE,
+            Player.COMMAND_SET_SHUFFLE_MODE,
+            Player.COMMAND_SET_SPEED_AND_PITCH,
+        ).build()
     }
 }

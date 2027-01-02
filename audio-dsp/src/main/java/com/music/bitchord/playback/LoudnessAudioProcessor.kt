@@ -44,16 +44,17 @@ class LoudnessAudioProcessor(
         if (frames > block.capacityFrames) block = AudioBlock(2, frames)
         block.setFrameCount(frames)
         val inOrder = inputBuffer.order()
-        inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
+        if (inOrder != ByteOrder.LITTLE_ENDIAN) inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
         val s = block.samples
-        for (i in 0 until frames * 2) {
-            s[i] = inputBuffer.short / 32768f
+        val sampleCount = frames * 2
+        for (i in 0 until sampleCount) {
+            s[i] = inputBuffer.short * INV_INT16
         }
-        inputBuffer.order(inOrder)
+        if (inOrder != ByteOrder.LITTLE_ENDIAN) inputBuffer.order(inOrder)
         processor.process(block)
         val out = replaceOutputBuffer(frames * 4)
         out.order(ByteOrder.LITTLE_ENDIAN)
-        for (i in 0 until frames * 2) {
+        for (i in 0 until sampleCount) {
             val v = s[i].coerceIn(-1f, 1f)
             out.putShort((v * 32767f).toInt().toShort())
         }
@@ -66,5 +67,9 @@ class LoudnessAudioProcessor(
 
     override fun onReset() {
         processor.reset()
+    }
+
+    private companion object {
+        const val INV_INT16 = 1f / 32768f
     }
 }

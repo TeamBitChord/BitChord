@@ -132,6 +132,9 @@ object ThermalAndPowerManager {
         evaluateLocks(lastLockState, lastSounding, lastRemote)
     }
 
+    @Volatile private var lastHeldCpu: Boolean? = null
+    @Volatile private var lastHeldWifi: Boolean? = null
+
     private fun evaluateLocks(state: PlaybackLocks.LockState?, sounding: Boolean, remote: Boolean) {
         val ctx = appContext ?: return
         val held = playbackLocks.decide(state, sounding, remote, SystemClock.elapsedRealtime())
@@ -140,29 +143,37 @@ object ThermalAndPowerManager {
             mainHandler.postDelayed(recheckRunnable, delayMs)
         }
 
-        if (held.cpu) {
-            val wake = cpuLock ?: ctx.getSystemService(PowerManager::class.java)
-                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BitChord:spotifyPlayback")
-                ?.apply { setReferenceCounted(false) }
-                ?.also { cpuLock = it }
-            if (wake != null && !wake.isHeld) runCatching { wake.acquire() }
-        } else {
-            cpuLock?.let { if (it.isHeld) runCatching { it.release() } }
+        if (lastHeldCpu != held.cpu) {
+            lastHeldCpu = held.cpu
+            if (held.cpu) {
+                val wake = cpuLock ?: ctx.getSystemService(PowerManager::class.java)
+                    ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BitChord:spotifyPlayback")
+                    ?.apply { setReferenceCounted(false) }
+                    ?.also { cpuLock = it }
+                if (wake != null && !wake.isHeld) runCatching { wake.acquire() }
+            } else {
+                cpuLock?.let { if (it.isHeld) runCatching { it.release() } }
+            }
         }
 
-        if (held.wifi) {
-            val wifi = wifiLock ?: ctx.getSystemService(WifiManager::class.java)
-                ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "BitChord:spotifyWifi")
-                ?.apply { setReferenceCounted(false) }
-                ?.also { wifiLock = it }
-            if (wifi != null && !wifi.isHeld) runCatching { wifi.acquire() }
-        } else {
-            wifiLock?.let { if (it.isHeld) runCatching { it.release() } }
+        if (lastHeldWifi != held.wifi) {
+            lastHeldWifi = held.wifi
+            if (held.wifi) {
+                val wifi = wifiLock ?: ctx.getSystemService(WifiManager::class.java)
+                    ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "BitChord:spotifyWifi")
+                    ?.apply { setReferenceCounted(false) }
+                    ?.also { wifiLock = it }
+                if (wifi != null && !wifi.isHeld) runCatching { wifi.acquire() }
+            } else {
+                wifiLock?.let { if (it.isHeld) runCatching { it.release() } }
+            }
         }
     }
 
     fun releaseLocks() {
         mainHandler.removeCallbacks(recheckRunnable)
+        lastHeldCpu = false
+        lastHeldWifi = false
         cpuLock?.let { if (it.isHeld) runCatching { it.release() } }
         wifiLock?.let { if (it.isHeld) runCatching { it.release() } }
     }

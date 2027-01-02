@@ -109,8 +109,9 @@ class NativeEngineTransport(
                 }
 
                 val items = currentItems
+                val normalizedNow = SoloistTransport.normalizeUri(now.uri)
                 val matchedIdx = items.indexOfFirst {
-                    SoloistTransport.normalizeUri(it.mediaId) == SoloistTransport.normalizeUri(now.uri)
+                    SoloistTransport.normalizeUri(it.mediaId) == normalizedNow
                 }
                 val idx = if (matchedIdx >= 0) matchedIdx else currentIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
                 currentIndex = idx
