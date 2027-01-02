@@ -5830,81 +5830,39 @@ private fun BitChordApp(
             )
         }
 
-        // ---- Google sign-in (full screen WebView) ----
-        webSession?.let { mode ->
-            BackHandler { webSession = null }
-            // Raised by "Use this channel", read by the browser as "take the
-            // session from the page as it now stands". A counter rather than a
-            // flag so a second tap, after a failed first one, is still a new
-            // request rather than a value that was already true.
-            var captureRequest by remember(mode) { mutableIntStateOf(0) }
-            var captureFailed by remember(mode) { mutableStateOf(false) }
-            var pageReady by remember(mode) { mutableStateOf(false) }
-            var confirmingProfile by remember(mode) { mutableStateOf(false) }
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { webSession = null }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = when (mode) {
-                                    WebSessionMode.SIGN_IN -> stringResource(R.string.sign_in_youtube_music)
-                                    WebSessionMode.SWITCH_CHANNEL -> stringResource(R.string.choose_profile)
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                            )
-                            if (pageReady) {
-                                Text(
-                                    text = if (captureFailed) {
-                                         stringResource(R.string.profile_unavailable)
-                                     } else {
-                                         stringResource(R.string.switch_profile_hint)
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                )
-                            }
-                        }
-                        if (pageReady) {
-                            TextButton(onClick = {
-                                captureFailed = false
-                                confirmingProfile = true
-                                captureRequest++
-                            }, enabled = !confirmingProfile) {
-                                Text(
-                                    if (confirmingProfile) stringResource(R.string.checking)
-                                    else stringResource(R.string.use_this_profile),
-                                )
-                            }
-                        }
-                    }
-                    SpotifyLoginScreen(
-                        onSignedIn = {
-                            confirmingProfile = false
-                            webSession = null
-                            navigator.clear()
-                            selectedTab = TAB_LIBRARY
-                        },
-                        onBack = {
-                            confirmingProfile = false
-                            webSession = null
-                        },
-                    )
+        // Keep the hidden Spotify Web Player WebView attached to the window so
+        // Chromium runs the page and injects window.Myspoti for bridge calls.
+        if (webSession == null && !showSpotifyLogin) {
+            val hostContainer = remember(context) {
+                android.widget.FrameLayout(context)
+            }
+            DisposableEffect(hostContainer) {
+                app.myspoti.host.android.MyspotiRuntime.host.attach(hostContainer, visible = false)
+                onDispose {
+                    app.myspoti.host.android.MyspotiRuntime.host.detach(hostContainer)
                 }
+            }
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { hostContainer },
+                modifier = Modifier.size(1.dp),
+            )
+        }
+
+        // ---- Spotify sign-in (full screen WebView) ----
+        webSession?.let { _ ->
+            BackHandler { webSession = null }
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                SpotifyLoginScreen(
+                    modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                    onSignedIn = {
+                        webSession = null
+                        navigator.clear()
+                        selectedTab = TAB_LIBRARY
+                    },
+                    onBack = {
+                        webSession = null
+                    },
+                )
             }
         }
 
@@ -6217,35 +6175,14 @@ private fun BitChordApp(
         if (showSpotifyLogin) {
             BackHandler { showSpotifyLogin = false }
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { showSpotifyLogin = false }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                        Text(
-                            stringResource(R.string.spotify_sign_in),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    SpotifyLoginScreen(
-                        modifier = Modifier.navigationBarsPadding(),
-                        onConnected = { token ->
-                            AppSettings.setSpotifySpdcToken(token)
-                            showSpotifyLogin = false
-                        },
-                    )
-                }
+                SpotifyLoginScreen(
+                    modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                    onBack = { showSpotifyLogin = false },
+                    onConnected = { token ->
+                        AppSettings.setSpotifySpdcToken(token)
+                        showSpotifyLogin = false
+                    },
+                )
             }
         }
 

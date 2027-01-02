@@ -150,6 +150,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         }
         authStore.cookie = restoredSession?.cookie
         AppSettings.init(this, authStore)
+        app.myspoti.host.android.MyspotiRuntime.start(this)
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.
         ScrobbleRetry.install(this)
